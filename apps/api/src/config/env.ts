@@ -41,6 +41,48 @@ const envSchema = z
     SMTP_SECURE: z.stringbool().default(false),
     SMTP_USER: z.string().optional(),
     SMTP_PASS: z.string().optional(),
+
+    // --- Almacenamiento de imágenes ---
+    /** s3 = Cloudflare R2 / MinIO / S3. local = disco (solo desarrollo y tests). */
+    STORAGE_DRIVER: z.enum(['s3', 'local']).default('s3'),
+    STORAGE_LOCAL_DIR: z.string().min(1).default('.storage'),
+    S3_ENDPOINT: httpUrl.optional(),
+    S3_REGION: z.string().min(1).default('auto'),
+    S3_BUCKET: z.string().min(1).optional(),
+    S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    /** true para MinIO; false para R2 y S3. */
+    S3_FORCE_PATH_STYLE: z.stringbool().default(false),
+    /** Vida de las URLs firmadas, entre 2 y 5 minutos. */
+    ORIGINAL_URL_TTL_SECONDS: z.coerce.number().int().min(120).max(300).default(120),
+    PREVIEW_URL_TTL_SECONDS: z.coerce.number().int().min(120).max(300).default(300),
+
+    // --- Imágenes (valores a confirmar con el cliente) ---
+    MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(15),
+    /** Límite de píxeles: protege contra "bombas de descompresión". */
+    MAX_IMAGE_PIXELS: z.coerce.number().int().min(1_000_000).default(50_000_000),
+    PRICE_MIN_COINS: z.coerce.number().int().min(1).default(1),
+    PRICE_MAX_COINS: z.coerce.number().int().min(1).max(1_000_000).default(10_000),
+    /** Cómo se ve la vista previa de una imagen de pago. */
+    PREVIEW_STYLE: z.enum(['watermark', 'blur']).default('watermark'),
+  })
+  .refine((env) => env.PRICE_MIN_COINS <= env.PRICE_MAX_COINS, {
+    path: ['PRICE_MAX_COINS'],
+    error: 'PRICE_MAX_COINS tiene que ser mayor o igual que PRICE_MIN_COINS',
+  })
+  .refine(
+    (env) =>
+      env.STORAGE_DRIVER !== 's3' ||
+      Boolean(env.S3_ENDPOINT && env.S3_BUCKET && env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY),
+    {
+      path: ['STORAGE_DRIVER'],
+      error:
+        'Con STORAGE_DRIVER=s3 hacen falta S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID y S3_SECRET_ACCESS_KEY',
+    },
+  )
+  .refine((env) => env.NODE_ENV !== 'production' || env.STORAGE_DRIVER === 's3', {
+    path: ['STORAGE_DRIVER'],
+    error: 'En producción las imágenes tienen que ir a R2/S3',
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.MAIL_TRANSPORT === 'smtp', {
     path: ['MAIL_TRANSPORT'],
@@ -58,7 +100,9 @@ export type Env = z.infer<typeof envSchema>;
  * Si falta algo o es inválido, la API no arranca (mejor fallar temprano que a mitad de un pago).
  */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = envSchema.safeParse(source);
+  // Una variable vacía (`S3_BUCKET=` en el .env) cuenta como "no definida".
+  const defined = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ''));
+  const result = envSchema.safeParse(defined);
   if (!result.success) {
     throw new Error(`Variables de entorno inválidas:\n${z.prettifyError(result.error)}`);
   }

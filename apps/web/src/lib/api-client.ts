@@ -17,6 +17,7 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 interface RequestOptions<TSchema extends z.ZodType> {
   method?: Method;
+  /** Objeto (se envía como JSON) o FormData (para subir archivos). */
   body?: unknown;
   /** Esquema para validar la respuesta. Si se omite, la respuesta se ignora. */
   schema?: TSchema;
@@ -47,13 +48,15 @@ async function toApiError(response: Response): Promise<ApiError> {
 async function send(method: Method, path: string, body: unknown): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (method !== 'GET') headers['X-CSRF-Token'] = await getCsrfToken();
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // Con FormData (subida de archivos) el navegador arma el Content-Type con su "boundary".
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
 
   return fetch(`/api${path}`, {
     method,
     credentials: 'include',
     headers,
-    ...(body !== undefined && { body: JSON.stringify(body) }),
+    ...(body !== undefined && { body: isForm ? body : JSON.stringify(body) }),
   });
 }
 

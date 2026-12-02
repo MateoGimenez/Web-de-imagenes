@@ -6,6 +6,7 @@ const validEnv = {
   WEB_ORIGINS: 'http://localhost:5173, https://ejemplo.com',
   APP_URL: 'http://localhost:5173/',
   SESSION_SECRET: 'x'.repeat(32),
+  STORAGE_DRIVER: 'local',
 };
 
 describe('loadEnv', () => {
@@ -17,6 +18,19 @@ describe('loadEnv', () => {
     expect(env.WEB_ORIGINS).toEqual(['http://localhost:5173', 'https://ejemplo.com']);
     expect(env.APP_URL).toBe('http://localhost:5173');
     expect(env.SMTP_SECURE).toBe(false);
+  });
+
+  it('trata las variables vacías como no definidas (como quedan al copiar .env.example)', () => {
+    const env = loadEnv({
+      ...validEnv,
+      S3_ENDPOINT: '',
+      S3_BUCKET: '',
+      SMTP_USER: '',
+      LOG_LEVEL: '',
+    });
+    expect(env.S3_ENDPOINT).toBeUndefined();
+    expect(env.SMTP_USER).toBeUndefined();
+    expect(env.LOG_LEVEL).toBe('info');
   });
 
   it('falla si falta DATABASE_URL', () => {
@@ -38,6 +52,22 @@ describe('loadEnv', () => {
 
   it('exige un SESSION_SECRET de al menos 32 caracteres', () => {
     expect(() => loadEnv({ ...validEnv, SESSION_SECRET: 'corto' })).toThrow(/SESSION_SECRET/);
+  });
+
+  it('con almacenamiento S3 exige sus credenciales; en producción prohíbe el disco local', () => {
+    expect(() => loadEnv({ ...validEnv, STORAGE_DRIVER: 's3' })).toThrow(/S3_ENDPOINT/);
+    expect(() =>
+      loadEnv({ ...validEnv, NODE_ENV: 'production', APP_URL: 'https://ejemplo.com' }),
+    ).toThrow(/R2\/S3/);
+  });
+
+  it('valida el rango de precios y la vida de las URLs firmadas (2 a 5 minutos)', () => {
+    expect(() => loadEnv({ ...validEnv, PRICE_MIN_COINS: '50', PRICE_MAX_COINS: '10' })).toThrow(
+      /PRICE_MAX_COINS/,
+    );
+    expect(() => loadEnv({ ...validEnv, ORIGINAL_URL_TTL_SECONDS: '3600' })).toThrow(
+      /ORIGINAL_URL_TTL_SECONDS/,
+    );
   });
 
   it('en producción exige HTTPS y emails por SMTP', () => {

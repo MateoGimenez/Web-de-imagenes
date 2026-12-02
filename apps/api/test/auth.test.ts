@@ -5,10 +5,11 @@ import {
   type Agent,
   createAgent,
   createTestApp,
-  type MemoryMailer,
+  generousLimits,
   PASSWORD,
   prisma,
   uniqueEmail,
+  verifiedUser,
 } from './helpers.js';
 
 function setCookies(res: request.Response): string[] {
@@ -27,19 +28,6 @@ async function register(agent: Agent, csrfToken: string, email: string, password
 
 async function login(agent: Agent, csrfToken: string, email: string, password = PASSWORD) {
   return agent.post('/api/auth/login').set('X-CSRF-Token', csrfToken).send({ email, password });
-}
-
-/** Registra, verifica el email y deja la sesión iniciada en el agente. */
-async function verifiedUser(app: ReturnType<typeof createTestApp>['app'], mailer: MemoryMailer) {
-  const email = uniqueEmail();
-  const { agent, csrfToken } = await createAgent(app);
-  await register(agent, csrfToken, email);
-  await agent
-    .post('/api/auth/verify-email')
-    .set('X-CSRF-Token', csrfToken)
-    .send({ token: mailer.lastTokenFor(email) });
-  await login(agent, csrfToken, email);
-  return { agent, csrfToken, email };
 }
 
 describe('CSRF', () => {
@@ -348,10 +336,7 @@ describe('rate limiting', () => {
   it('bloquea un email tras varios logins fallidos, aunque cambie la IP', async () => {
     const { app } = createTestApp({
       config: {
-        rateLimits: {
-          ...createLimits(1000),
-          loginFailuresPerEmail: { windowMs: 60_000, limit: 3 },
-        },
+        rateLimits: generousLimits({ loginFailuresPerEmail: { windowMs: 60_000, limit: 3 } }),
       },
     });
     const { agent, csrfToken } = await createAgent(app);
@@ -372,9 +357,7 @@ describe('rate limiting', () => {
 
   it('limita el registro por IP', async () => {
     const { app } = createTestApp({
-      config: {
-        rateLimits: { ...createLimits(1000), registerPerIp: { windowMs: 60_000, limit: 2 } },
-      },
+      config: { rateLimits: generousLimits({ registerPerIp: { windowMs: 60_000, limit: 2 } }) },
     });
     const { agent, csrfToken } = await createAgent(app);
 
@@ -449,15 +432,3 @@ describe('perfil de creador', () => {
     expect((await owner.agent.get('/api/auth/me')).body.user.creatorHandle).toBe(handle);
   });
 });
-
-function createLimits(limit: number) {
-  const rule = { windowMs: 60_000, limit };
-  return {
-    loginPerIp: rule,
-    loginFailuresPerEmail: rule,
-    registerPerIp: rule,
-    passwordResetPerIp: rule,
-    emailTokenPerIp: rule,
-    resendVerificationPerUser: rule,
-  };
-}

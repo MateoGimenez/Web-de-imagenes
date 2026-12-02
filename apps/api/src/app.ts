@@ -8,6 +8,8 @@ import type { PrismaClient } from './generated/prisma/client.js';
 import type { Logger } from './lib/logger.js';
 import type { Mailer } from './lib/mailer.js';
 import { isDatabaseUp } from './lib/prisma.js';
+import { LOCAL_STORAGE_ROUTE, localStorageRouter } from './lib/storage/local-storage.js';
+import type { ObjectStorage } from './lib/storage/object-storage.js';
 import { csrfProtection } from './middlewares/csrf.js';
 import { createErrorHandler, notFoundHandler } from './middlewares/error-handler.js';
 import { loadSession } from './middlewares/session.js';
@@ -17,6 +19,8 @@ import { createAuthService } from './modules/auth/auth.service.js';
 import { createSessionService } from './modules/auth/session.service.js';
 import { creatorRouter } from './modules/creators/creator.routes.js';
 import { createCreatorService } from './modules/creators/creator.service.js';
+import { createImagesService } from './modules/images/images.service.js';
+import { publicCreatorsRouter, publicImagesRouter } from './modules/images/public.routes.js';
 import { healthRouter } from './routes/health.js';
 
 export interface AppDeps {
@@ -24,19 +28,23 @@ export interface AppDeps {
   logger: Logger;
   prisma: PrismaClient;
   mailer: Mailer;
+  storage: ObjectStorage;
+  /** Solo con el driver de disco (desarrollo/tests): sirve los archivos firmados. */
+  localStorage?: { directory: string; secret: string };
   /** Permite simular la base caída en tests. Por defecto hace `SELECT 1`. */
   checkDatabase?: () => Promise<boolean>;
 }
 
 /** Arma la app de Express. Recibe sus dependencias para poder testearla. */
 export function createApp(deps: AppDeps): Express {
-  const { config, logger, prisma, mailer } = deps;
+  const { config, logger, prisma, mailer, storage } = deps;
   const checkDatabase = deps.checkDatabase ?? (() => isDatabaseUp(prisma));
 
   const sessions = createSessionService({ prisma, sessionTtlMs: config.sessionTtlMs });
   const tokens = createAuthTokenService(prisma);
   const auth = createAuthService({ prisma, mailer, logger, config, sessions, tokens });
-  const creators = createCreatorService(prisma);
+  const creators = createCreatorService({ prisma, storage, logger, config: config.images });
+  const images = createImagesService({ prisma, storage, logger, config: config.images });
 
   const app = express();
 
@@ -53,7 +61,10 @@ export function createApp(deps: AppDeps): Express {
 
   app.use('/api/health', healthRouter({ checkDatabase }));
   app.use('/api/auth', authRouter({ auth, sessions, config }));
-  app.use('/api/creator', creatorRouter(creators));
+  app.use('/api/creator', creatorRouter({ creators, images, config }));
+  app.use('/api/creators', publicCreatorsRouter({ creators, images, config }));
+  app.use('/api/images', publicImagesRouter({ creators, images, config }));
+  if (deps.localStorage) app.use(LOCAL_STORAGE_ROUTE, localStorageRouter(deps.localStorage));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));

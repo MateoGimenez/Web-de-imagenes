@@ -16,7 +16,7 @@ packages/
 
 - Node 22.12 o superior (`nvm use`)
 - pnpm 10 (`corepack enable`)
-- Docker (para Postgres y Mailpit)
+- Docker (para Postgres, Mailpit y, opcional, MinIO)
 
 ## Puesta en marcha
 
@@ -34,6 +34,16 @@ En desarrollo, Vite redirige `/api/*` a la API, así web y API comparten origen 
 **Emails en desarrollo:** todos los emails (verificación, recuperación) llegan a Mailpit:
 http://localhost:8025. Si no tenés Docker, poné `MAIL_TRANSPORT=console` en el `.env` y
 los emails aparecen en la consola de la API.
+
+**Imágenes en desarrollo:** con `STORAGE_DRIVER=local` (el valor del `.env.example`) se guardan
+en `apps/api/.storage/` y se sirven con URLs firmadas que vencen, igual que en R2. Para probar el
+driver S3 real con MinIO:
+
+```bash
+docker compose --profile s3 up -d   # MinIO en :9000 (consola :9001) + bucket privado "imagenes"
+```
+
+y en el `.env` poné `STORAGE_DRIVER=s3` con los valores de MinIO que están comentados en `.env.example`.
 
 **Crear un admin:** no hay endpoint para eso a propósito. Registrá el usuario y después:
 
@@ -85,6 +95,37 @@ Cómo está protegido:
 - **Roles:** middlewares `requireAuth`, `requireVerifiedEmail`, `requireRole('ADMIN')` y
   `requireCreator` en `apps/api/src/middlewares/auth-guards.ts`.
 
+## Creadores e imágenes
+
+| Endpoint                                  | Qué hace                                                          | Límite              |
+| ----------------------------------------- | ----------------------------------------------------------------- | ------------------- |
+| `GET /api/creators/:handle`               | Perfil público (nombre, bio, avatar, portada)                     |                     |
+| `GET /api/creators/:handle/images`        | Galería paginada (`?cursor=&limit=`), solo vistas previas         |                     |
+| `GET /api/images/:id`                     | Ficha pública de una imagen                                       |                     |
+| `GET /api/images/:id/original`            | URL firmada del original (2 min) si hay permiso                   | 30/min por usuario  |
+| `GET /api/creator/images`                 | Mis imágenes (creador)                                            |                     |
+| `POST /api/creator/images`                | Subir imagen (multipart: `file`, `title`, `isPaid`, `priceCoins`) | 60/hora por usuario |
+| `PATCH /api/creator/images/:id`           | Editar título, precio, gratis/pago, publicar/ocultar              |                     |
+| `DELETE /api/creator/images/:id`          | Borrar (no se puede si alguien ya la compró: ocultala)            |                     |
+| `PATCH /api/creator/profile`              | Editar nombre y bio                                               |                     |
+| `POST /api/creator/profile/avatar\|cover` | Subir avatar o portada                                            | 60/hora por usuario |
+
+Pantallas (provisorias, el diseño final es la etapa 6): `/creador` (panel) y `/c/:handle` (perfil público).
+
+Cómo se protege el original:
+
+- **Bucket privado.** Ninguna imagen tiene URL pública: todo se entrega con URLs firmadas que
+  vencen (originales en 2 min, vistas previas en 5 min; configurable entre 2 y 5).
+- **La API pública nunca devuelve la clave del original.** Solo miniatura (480 px) y vista previa.
+  Si la imagen es de pago, ambas son más chicas (960 px) y llevan marca de agua o desenfoque
+  (`PREVIEW_STYLE`). Al pasar una imagen de gratis a pago se regeneran con la protección.
+- **El original solo sale** por `GET /api/images/:id/original`, y solo si la imagen es gratis,
+  quien pide es su creador o ya la desbloqueó (`apps/api/src/modules/images/image-access.ts`).
+- **Subidas:** se mira el tipo real del archivo (bytes, no la extensión), solo JPG/PNG/WebP,
+  tamaño máximo `MAX_UPLOAD_MB`, límite de píxeles contra "bombas" de descompresión, y se
+  re-codifica la imagen sin metadatos (se borran EXIF y GPS).
+- Imágenes ocultas: no aparecen en público, pero quien ya pagó las sigue pudiendo abrir.
+
 ## Reglas de integridad en la base de datos
 
 Además de la validación en la API, Postgres rechaza estados inválidos
@@ -105,7 +146,8 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - Pasarela de pago: Mercado Pago o Stripe (`PAYMENT_PROVIDER`).
 - Porcentaje de comisión de la plataforma (`PLATFORM_FEE_PERCENT`).
 - Retiros de creadores (`PAYOUT`): si existen, cómo y con qué mínimos.
-- Límites de precio por imagen y tamaño máximo de subida.
+- Límites de precio por imagen (`PRICE_MIN_COINS`/`PRICE_MAX_COINS`) y tamaño máximo de subida (`MAX_UPLOAD_MB`).
+- Vista previa de pago con marca de agua o desenfocada (`PREVIEW_STYLE`).
 - Paquetes de coins y sus precios.
 - Proveedor de emails en producción (Resend, Amazon SES, etc.): solo hace falta configurar SMTP.
 
@@ -114,3 +156,8 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - Rate limiting en memoria: con más de una instancia de la API hace falta Redis o Postgres (etapa 7).
 - Limpieza periódica de sesiones y tokens vencidos (hoy se borran al usarse o al iniciar sesión).
 - Cambiar contraseña estando logueado y cerrar las otras sesiones desde "Mi cuenta".
+- Las vistas previas se firman en cada pedido: con mucho tráfico conviene cachearlas o servirlas
+  por CDN con URLs firmadas de Cloudflare (etapa 7).
+- Cambiar `PREVIEW_STYLE` no regenera las imágenes ya subidas (haría falta un script).
+- El admin todavía no puede ver originales para moderar (etapa 7).
+- Las imágenes de MinIO en `docker-compose.yml` no se pudieron verificar desde el entorno de desarrollo.

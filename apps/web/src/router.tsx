@@ -2,6 +2,8 @@ import { createBrowserRouter } from 'react-router';
 import { RequireAuth } from './features/auth/RequireAuth';
 import { RootLayout } from './layouts/RootLayout';
 import { AccountPage } from './pages/AccountPage';
+import { CreatorDashboardPage } from './pages/CreatorDashboardPage';
+import { CreatorProfilePage } from './pages/CreatorProfilePage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
@@ -21,9 +23,13 @@ export const router = createBrowserRouter([
       { path: 'verificar-email', element: <VerifyEmailPage /> },
       { path: 'recuperar-clave', element: <ForgotPasswordPage /> },
       { path: 'restablecer-clave', element: <ResetPasswordPage /> },
+      { path: 'c/:handle', element: <CreatorProfilePage /> },
       {
         element: <RequireAuth />,
-        children: [{ path: 'cuenta', element: <AccountPage /> }],
+        children: [
+          { path: 'cuenta', element: <AccountPage /> },
+          { path: 'creador', element: <CreatorDashboardPage /> },
+        ],
       },
       { path: '*', element: <NotFoundPage /> },
     ],

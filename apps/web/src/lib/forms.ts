@@ -9,7 +9,14 @@ export function parseForm<TSchema extends z.ZodType>(
   schema: TSchema,
   form: HTMLFormElement,
 ): ParseResult<z.infer<TSchema>> {
-  const values = Object.fromEntries(new FormData(form));
+  return parseValues(schema, Object.fromEntries(new FormData(form)));
+}
+
+/** Valida valores sueltos (p. ej. un FormData ya armado) y junta un error por campo. */
+export function parseValues<TSchema extends z.ZodType>(
+  schema: TSchema,
+  values: Record<string, unknown>,
+): ParseResult<z.infer<TSchema>> {
   const result = schema.safeParse(values);
   if (result.success) return { ok: true, data: result.data };
 

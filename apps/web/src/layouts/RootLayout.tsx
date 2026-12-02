@@ -40,6 +40,7 @@ function UserMenu() {
 
   return (
     <nav className="flex items-center gap-4 text-sm">
+      {data.user.creatorHandle && <Link to="/creador">Panel</Link>}
       <Link to="/cuenta">{data.user.email}</Link>
       <button
         type="button"

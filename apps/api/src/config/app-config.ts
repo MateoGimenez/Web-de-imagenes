@@ -18,6 +18,20 @@ export interface RateLimitConfig {
   emailTokenPerIp: RateLimitRule;
   /** Reenvíos del email de verificación por usuario. */
   resendVerificationPerUser: RateLimitRule;
+  /** Pedidos de URL firmada del original, por usuario (o IP si es visitante). */
+  originalUrlPerUser: RateLimitRule;
+  /** Subidas de imágenes por creador. */
+  uploadPerUser: RateLimitRule;
+}
+
+export interface ImagesConfig {
+  maxUploadBytes: number;
+  maxImagePixels: number;
+  priceMinCoins: number;
+  priceMaxCoins: number;
+  originalUrlTtlSeconds: number;
+  previewUrlTtlSeconds: number;
+  previewStyle: 'watermark' | 'blur';
 }
 
 /** Configuración ya interpretada que usa la app. Se arma desde el entorno. */
@@ -31,6 +45,7 @@ export interface AppConfig {
   emailVerificationTtlMs: number;
   passwordResetTtlMs: number;
   rateLimits: RateLimitConfig;
+  images: ImagesConfig;
 }
 
 const MINUTE = 60_000;
@@ -44,6 +59,8 @@ export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
   passwordResetPerIp: { windowMs: 15 * MINUTE, limit: 5 },
   emailTokenPerIp: { windowMs: 15 * MINUTE, limit: 10 },
   resendVerificationPerUser: { windowMs: HOUR, limit: 3 },
+  originalUrlPerUser: { windowMs: MINUTE, limit: 30 },
+  uploadPerUser: { windowMs: HOUR, limit: 60 },
 };
 
 export function buildAppConfig(env: Env): AppConfig {
@@ -57,5 +74,14 @@ export function buildAppConfig(env: Env): AppConfig {
     emailVerificationTtlMs: DAY,
     passwordResetTtlMs: HOUR,
     rateLimits: DEFAULT_RATE_LIMITS,
+    images: {
+      maxUploadBytes: env.MAX_UPLOAD_MB * 1024 * 1024,
+      maxImagePixels: env.MAX_IMAGE_PIXELS,
+      priceMinCoins: env.PRICE_MIN_COINS,
+      priceMaxCoins: env.PRICE_MAX_COINS,
+      originalUrlTtlSeconds: env.ORIGINAL_URL_TTL_SECONDS,
+      previewUrlTtlSeconds: env.PREVIEW_URL_TTL_SECONDS,
+      previewStyle: env.PREVIEW_STYLE,
+    },
   };
 }

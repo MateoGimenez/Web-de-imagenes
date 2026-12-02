@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { USER_ROLES } from '../constants.js';
+import { creatorDisplayNameSchema } from './creators.js';
 
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
@@ -60,7 +61,7 @@ export const creatorHandleSchema = z
 
 export const activateCreatorInputSchema = z.object({
   handle: creatorHandleSchema,
-  displayName: z.string().trim().min(2, 'Nombre demasiado corto').max(60, 'Nombre demasiado largo'),
+  displayName: creatorDisplayNameSchema,
 });
 export type ActivateCreatorInput = z.infer<typeof activateCreatorInputSchema>;
 

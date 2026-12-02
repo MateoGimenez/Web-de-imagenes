@@ -1,0 +1,109 @@
+import { z } from 'zod';
+import { IMAGE_STATUSES } from '../constants.js';
+
+export const imageTitleSchema = z
+  .string()
+  .trim()
+  .min(1, 'Poné un título')
+  .max(120, 'El título puede tener hasta 120 caracteres');
+
+export const imageDescriptionSchema = z
+  .string()
+  .trim()
+  .max(2000, 'La descripción puede tener hasta 2000 caracteres');
+
+/**
+ * Campos que acompañan a la subida (multipart: todo llega como texto).
+ * Si la imagen es gratis, el precio se ignora. El rango de precio lo valida la API
+ * contra su configuración (PRICE_MIN_COINS / PRICE_MAX_COINS).
+ */
+export const createImageFieldsSchema = z
+  .object({
+    title: imageTitleSchema,
+    description: imageDescriptionSchema.optional(),
+    isPaid: z.stringbool().default(false),
+    priceCoins: z.coerce
+      .number({ error: 'El precio tiene que ser un número' })
+      .int('El precio tiene que ser un número entero de coins')
+      .positive('El precio tiene que ser mayor que 0')
+      .optional(),
+  })
+  .transform(({ isPaid, priceCoins, description, ...rest }) => ({
+    ...rest,
+    description: description === '' ? undefined : description,
+    isPaid,
+    priceCoins: isPaid ? priceCoins : undefined,
+  }))
+  .refine((value) => !value.isPaid || value.priceCoins !== undefined, {
+    path: ['priceCoins'],
+    error: 'Una imagen de pago necesita un precio',
+  });
+export type CreateImageFields = z.output<typeof createImageFieldsSchema>;
+
+/** Edición de una imagen (JSON). Todo es opcional; solo se cambia lo que viene. */
+export const updateImageInputSchema = z
+  .object({
+    title: imageTitleSchema.optional(),
+    description: imageDescriptionSchema.nullable().optional(),
+    isPaid: z.boolean().optional(),
+    priceCoins: z.number().int().positive().optional(),
+    status: z.enum(['PUBLISHED', 'HIDDEN']).optional(),
+  })
+  .strict();
+export type UpdateImageInput = z.infer<typeof updateImageInputSchema>;
+
+/**
+ * Qué puede hacer quien mira la imagen con el original:
+ * free = gratis, owner = es su creador, unlocked = la desbloqueó, locked = tiene que pagar.
+ */
+export const IMAGE_ACCESS = ['free', 'owner', 'unlocked', 'locked'] as const;
+export type ImageAccess = (typeof IMAGE_ACCESS)[number];
+
+/** Imagen tal como se muestra en público. NUNCA incluye datos del original. */
+export const publicImageSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  description: z.string().nullable(),
+  isPaid: z.boolean(),
+  priceCoins: z.number().int().nullable(),
+  width: z.number().int().nullable(),
+  height: z.number().int().nullable(),
+  thumbUrl: z.string(),
+  previewUrl: z.string(),
+  createdAt: z.iso.datetime(),
+  creatorHandle: z.string(),
+  access: z.enum(IMAGE_ACCESS),
+});
+export type PublicImage = z.infer<typeof publicImageSchema>;
+
+/** Imagen vista por su creador: agrega estado, tamaño y cantidad de desbloqueos. */
+export const creatorImageSchema = publicImageSchema.extend({
+  status: z.enum(IMAGE_STATUSES),
+  sizeBytes: z.number().int(),
+  unlockCount: z.number().int(),
+});
+export type CreatorImage = z.infer<typeof creatorImageSchema>;
+
+export const imagePageSchema = z.object({
+  items: z.array(publicImageSchema),
+  nextCursor: z.string().nullable(),
+});
+export type ImagePage = z.infer<typeof imagePageSchema>;
+
+export const creatorImageListSchema = z.object({ items: z.array(creatorImageSchema) });
+export type CreatorImageList = z.infer<typeof creatorImageListSchema>;
+
+export const imageResponseSchema = z.object({ image: publicImageSchema });
+export const creatorImageResponseSchema = z.object({ image: creatorImageSchema });
+
+export const signedUrlResponseSchema = z.object({
+  url: z.string(),
+  expiresAt: z.iso.datetime(),
+});
+export type SignedUrlResponse = z.infer<typeof signedUrlResponseSchema>;
+
+export const imageListQuerySchema = z.object({
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(60).default(24),
+});
+export type ImageListQuery = z.infer<typeof imageListQuerySchema>;

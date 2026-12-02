@@ -1,5 +1,6 @@
 import { activateCreatorInputSchema, type SessionUser } from '@app/shared';
 import { type SubmitEvent, useState } from 'react';
+import { Link } from 'react-router';
 import { Alert, SubmitButton, TextField } from '../components/form';
 import { useActivateCreator, useMe, useResendVerification } from '../features/auth/use-auth';
 import { errorMessage } from '../lib/api-client';
@@ -25,6 +26,16 @@ export function AccountPage() {
         <Row label="Email confirmado" value={user.emailVerified ? 'Sí' : 'No'} />
         {user.creatorHandle && <Row label="Perfil de creador" value={`@${user.creatorHandle}`} />}
       </dl>
+      {user.creatorHandle && (
+        <div className="flex flex-wrap gap-4">
+          <Link to="/creador" className="rounded-lg bg-neutral-900 px-4 py-2 text-white">
+            Ir al panel de creador
+          </Link>
+          <Link to={`/c/${user.creatorHandle}`} className="px-4 py-2 underline">
+            Ver mi perfil público
+          </Link>
+        </div>
+      )}
       {!user.emailVerified && <ResendVerification />}
       {user.emailVerified && !user.creatorHandle && <ActivateCreatorForm />}
     </section>

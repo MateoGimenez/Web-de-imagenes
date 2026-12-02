@@ -1,12 +1,20 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { pino } from 'pino';
 import request from 'supertest';
 import type TestAgent from 'supertest/lib/agent.js';
 import { afterAll } from 'vitest';
 import { createApp } from '../src/app.js';
-import { type AppConfig, type RateLimitConfig } from '../src/config/app-config.js';
+import {
+  type AppConfig,
+  DEFAULT_RATE_LIMITS,
+  type RateLimitConfig,
+} from '../src/config/app-config.js';
 import type { MailMessage, Mailer } from '../src/lib/mailer.js';
 import { createPrismaClient } from '../src/lib/prisma.js';
+import { createLocalStorage } from '../src/lib/storage/local-storage.js';
 
 /** Una conexión por archivo de test. */
 export const prisma = createPrismaClient(getTestDatabaseUrl());
@@ -43,15 +51,19 @@ export class MemoryMailer implements Mailer {
   }
 }
 
-const GENEROUS_LIMIT = { windowMs: 60_000, limit: 1000 };
-const TEST_RATE_LIMITS: RateLimitConfig = {
-  loginPerIp: GENEROUS_LIMIT,
-  loginFailuresPerEmail: GENEROUS_LIMIT,
-  registerPerIp: GENEROUS_LIMIT,
-  passwordResetPerIp: GENEROUS_LIMIT,
-  emailTokenPerIp: GENEROUS_LIMIT,
-  resendVerificationPerUser: GENEROUS_LIMIT,
-};
+/** Todos los límites muy altos (para que no molesten); cada test baja el que quiere probar. */
+export function generousLimits(overrides: Partial<RateLimitConfig> = {}): RateLimitConfig {
+  const generous = Object.fromEntries(
+    Object.keys(DEFAULT_RATE_LIMITS).map((key) => [key, { windowMs: 60_000, limit: 1000 }]),
+  ) as unknown as RateLimitConfig;
+  return { ...generous, ...overrides };
+}
+
+/** Carpeta temporal para el almacenamiento local de este archivo de tests. */
+export const storageDir = mkdtempSync(path.join(tmpdir(), 'imagenes-test-'));
+afterAll(() => {
+  rmSync(storageDir, { recursive: true, force: true });
+});
 
 export const TEST_ORIGIN = 'http://localhost:5173';
 
@@ -65,7 +77,16 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     sessionTtlMs: 30 * 24 * 60 * 60 * 1000,
     emailVerificationTtlMs: 24 * 60 * 60 * 1000,
     passwordResetTtlMs: 60 * 60 * 1000,
-    rateLimits: TEST_RATE_LIMITS,
+    rateLimits: generousLimits(),
+    images: {
+      maxUploadBytes: 2 * 1024 * 1024,
+      maxImagePixels: 50_000_000,
+      priceMinCoins: 1,
+      priceMaxCoins: 1000,
+      originalUrlTtlSeconds: 120,
+      previewUrlTtlSeconds: 300,
+      previewStyle: 'watermark',
+    },
     ...overrides,
   };
 }
@@ -74,14 +95,19 @@ export function createTestApp(
   options: { config?: Partial<AppConfig>; checkDatabase?: () => Promise<boolean> } = {},
 ) {
   const mailer = new MemoryMailer();
+  const config = testConfig(options.config);
+  const localStorage = { directory: storageDir, secret: config.sessionSecret };
+  const storage = createLocalStorage(localStorage);
   const app = createApp({
-    config: testConfig(options.config),
+    config,
     logger: pino({ level: 'silent' }),
     prisma,
     mailer,
+    storage,
+    localStorage,
     ...(options.checkDatabase && { checkDatabase: options.checkDatabase }),
   });
-  return { app, mailer };
+  return { app, mailer, storage };
 }
 
 export type Agent = TestAgent;
@@ -96,3 +122,36 @@ export async function createAgent(app: ReturnType<typeof createTestApp>['app']) 
 
 export const uniqueEmail = () => `user-${randomUUID()}@test.com`;
 export const PASSWORD = 'clave-segura-123';
+
+type TestApp = ReturnType<typeof createTestApp>['app'];
+
+/** Registra, confirma el email y deja la sesión iniciada en un agente nuevo. */
+export async function verifiedUser(app: TestApp, mailer: MemoryMailer) {
+  const email = uniqueEmail();
+  const { agent, csrfToken } = await createAgent(app);
+  await agent
+    .post('/api/auth/register')
+    .set('X-CSRF-Token', csrfToken)
+    .send({ email, password: PASSWORD });
+  await agent
+    .post('/api/auth/verify-email')
+    .set('X-CSRF-Token', csrfToken)
+    .send({ token: mailer.lastTokenFor(email) });
+  await agent
+    .post('/api/auth/login')
+    .set('X-CSRF-Token', csrfToken)
+    .send({ email, password: PASSWORD });
+  return { agent, csrfToken, email };
+}
+
+/** Usuario verificado con perfil de creador activo. */
+export async function verifiedCreator(app: TestApp, mailer: MemoryMailer) {
+  const user = await verifiedUser(app, mailer);
+  const handle = `c${randomUUID().replaceAll('-', '').slice(0, 20)}`;
+  const res = await user.agent
+    .post('/api/creator/activate')
+    .set('X-CSRF-Token', user.csrfToken)
+    .send({ handle, displayName: 'Creador de prueba' });
+  if (res.status !== 201) throw new Error(`No se pudo activar el creador: ${String(res.status)}`);
+  return { ...user, handle };
+}

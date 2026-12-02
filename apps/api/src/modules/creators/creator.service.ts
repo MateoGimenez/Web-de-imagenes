@@ -1,8 +1,13 @@
-import type { ActivateCreatorInput } from '@app/shared';
+import { randomUUID } from 'node:crypto';
+import type { ActivateCreatorInput, PublicCreator, UpdateCreatorProfileInput } from '@app/shared';
+import type { ImagesConfig } from '../../config/app-config.js';
 import type { PrismaClient } from '../../generated/prisma/client.js';
-import { conflict } from '../../lib/http-error.js';
+import { conflict, HttpError } from '../../lib/http-error.js';
+import type { Logger } from '../../lib/logger.js';
 import { isUniqueViolation } from '../../lib/prisma.js';
+import type { ObjectStorage } from '../../lib/storage/object-storage.js';
 import { AUTH_USER_SELECT, type AuthUser } from '../auth/auth-context.js';
+import { processProfileImage } from '../images/image-processing.js';
 
 /** Handles que no se pueden usar porque chocan con rutas o confunden a los usuarios. */
 const RESERVED_HANDLES = new Set([
@@ -20,7 +25,19 @@ const RESERVED_HANDLES = new Set([
   'www',
 ]);
 
-export function createCreatorService(prisma: PrismaClient) {
+export interface CreatorServiceDeps {
+  prisma: PrismaClient;
+  storage: ObjectStorage;
+  logger: Logger;
+  config: Pick<ImagesConfig, 'maxImagePixels' | 'previewUrlTtlSeconds'>;
+}
+
+const notFound = () => new HttpError(404, 'NOT_FOUND', 'Creador no encontrado');
+
+export function createCreatorService({ prisma, storage, logger, config }: CreatorServiceDeps) {
+  const sign = (key: string | null) =>
+    key ? storage.signedUrl(key, config.previewUrlTtlSeconds) : Promise.resolve(null);
+
   return {
     /**
      * Activa el perfil de creador. El rol pasa a CREATOR (un ADMIN conserva su rol
@@ -49,6 +66,65 @@ export function createCreatorService(prisma: PrismaClient) {
         if (!isUniqueViolation(error)) throw error;
         // Puede chocar el handle o el user_id (dos pedidos simultáneos del mismo usuario).
         throw conflict('HANDLE_TAKEN', 'Ese nombre de usuario no está disponible');
+      }
+    },
+
+    /** Perfil público. Solo creadores activos. */
+    async getPublic(handle: string): Promise<PublicCreator> {
+      const profile = await prisma.creatorProfile.findFirst({
+        where: { handle, isActive: true },
+        select: {
+          handle: true,
+          displayName: true,
+          bio: true,
+          avatarKey: true,
+          coverKey: true,
+          _count: { select: { images: { where: { status: 'PUBLISHED' } } } },
+        },
+      });
+      if (!profile) throw notFound();
+      const [avatarUrl, coverUrl] = await Promise.all([
+        sign(profile.avatarKey),
+        sign(profile.coverKey),
+      ]);
+      return {
+        handle: profile.handle,
+        displayName: profile.displayName,
+        bio: profile.bio,
+        avatarUrl,
+        coverUrl,
+        imageCount: profile._count.images,
+      };
+    },
+
+    async updateProfile(creatorId: string, input: UpdateCreatorProfileInput): Promise<void> {
+      await prisma.creatorProfile.update({
+        where: { id: creatorId },
+        data: {
+          ...(input.displayName !== undefined && { displayName: input.displayName }),
+          ...(input.bio !== undefined && { bio: input.bio === '' ? null : input.bio }),
+        },
+      });
+    },
+
+    /** Reemplaza el avatar o la portada: procesa, sube la nueva y borra la anterior. */
+    async setProfileImage(creatorId: string, kind: 'avatar' | 'cover', file: Buffer) {
+      const body = await processProfileImage(file, kind, config.maxImagePixels);
+      const key = `${kind}s/${creatorId}/${randomUUID()}.webp`;
+      await storage.put(key, body, 'image/webp');
+
+      const field = kind === 'avatar' ? 'avatarKey' : 'coverKey';
+      const previous = await prisma.creatorProfile.findUniqueOrThrow({
+        where: { id: creatorId },
+        select: { avatarKey: true, coverKey: true },
+      });
+      await prisma.creatorProfile.update({ where: { id: creatorId }, data: { [field]: key } });
+
+      const oldKey = previous[field];
+      if (oldKey) {
+        await storage.delete([oldKey]).catch((error: unknown) => {
+          logger.error({ err: error, key: oldKey }, 'No se pudo borrar la imagen de perfil vieja');
+        });
       }
     },
   };

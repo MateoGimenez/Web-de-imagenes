@@ -4,13 +4,24 @@ import { loadEnv } from './config/env.js';
 import { createLogger } from './lib/logger.js';
 import { createMailer } from './lib/mailer.js';
 import { createPrismaClient } from './lib/prisma.js';
+import { createStorageFromEnv } from './lib/storage/index.js';
 
 const env = loadEnv();
 const logger = createLogger(env);
 const prisma = createPrismaClient(env.DATABASE_URL);
 const mailer = createMailer(env, logger);
+const storage = createStorageFromEnv(env);
 
-const app = createApp({ config: buildAppConfig(env), logger, prisma, mailer });
+const app = createApp({
+  config: buildAppConfig(env),
+  logger,
+  prisma,
+  mailer,
+  storage,
+  ...(env.STORAGE_DRIVER === 'local' && {
+    localStorage: { directory: env.STORAGE_LOCAL_DIR, secret: env.SESSION_SECRET },
+  }),
+});
 
 const server = app.listen(env.API_PORT, () => {
   logger.info(`API escuchando en http://localhost:${env.API_PORT}`);
