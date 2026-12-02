@@ -16,20 +16,33 @@ packages/
 
 - Node 22.12 o superior (`nvm use`)
 - pnpm 10 (`corepack enable`)
-- Docker (para Postgres)
+- Docker (para Postgres y Mailpit)
 
 ## Puesta en marcha
 
 ```bash
 cp .env.example .env      # revisá los valores
 pnpm install              # también genera el cliente de Prisma
-pnpm db:up                # levanta Postgres en Docker
+pnpm db:up                # levanta Postgres y Mailpit en Docker
 pnpm db:migrate           # aplica las migraciones
 pnpm dev                  # API en :4000 y web en :5173
 ```
 
 Abrí http://localhost:5173: la página de inicio muestra si la API y la base de datos están conectadas.
 En desarrollo, Vite redirige `/api/*` a la API, así web y API comparten origen (necesario para la cookie de sesión).
+
+**Emails en desarrollo:** todos los emails (verificación, recuperación) llegan a Mailpit:
+http://localhost:8025. Si no tenés Docker, poné `MAIL_TRANSPORT=console` en el `.env` y
+los emails aparecen en la consola de la API.
+
+**Crear un admin:** no hay endpoint para eso a propósito. Registrá el usuario y después:
+
+```bash
+pnpm --filter @app/api admin:promote usuario@ejemplo.com
+```
+
+**Tests:** usan una base aparte (`TEST_DATABASE_URL`, tiene que terminar en `_test`) que se
+borra y se recrea en cada corrida. Necesitan Postgres levantado.
 
 ## Scripts útiles
 
@@ -44,6 +57,33 @@ En desarrollo, Vite redirige `/api/*` a la API, así web y API comparten origen 
 | `pnpm check`      | lint + formato + tipos + tests (antes de un PR)  |
 | `pnpm db:migrate` | Crea/aplica migraciones de Prisma                |
 | `pnpm db:studio`  | Abre Prisma Studio para ver los datos            |
+
+## Autenticación y roles
+
+| Endpoint                             | Qué hace                                         | Límite                                       |
+| ------------------------------------ | ------------------------------------------------ | -------------------------------------------- |
+| `GET /api/auth/csrf`                 | Devuelve el token CSRF                           |                                              |
+| `GET /api/auth/me`                   | Usuario actual o `null`                          |                                              |
+| `POST /api/auth/register`            | Crea la cuenta y envía el email de verificación  | 5/hora por IP                                |
+| `POST /api/auth/login`               | Inicia sesión (cookie)                           | 20/15 min por IP y 5 fallos/15 min por email |
+| `POST /api/auth/logout`              | Cierra la sesión                                 |                                              |
+| `POST /api/auth/verify-email`        | Confirma el email con el token del enlace        | 10/15 min por IP                             |
+| `POST /api/auth/resend-verification` | Reenvía el email de verificación                 | 3/hora por usuario                           |
+| `POST /api/auth/forgot-password`     | Envía el enlace para restablecer la contraseña   | 5/15 min por IP                              |
+| `POST /api/auth/reset-password`      | Cambia la contraseña y cierra todas las sesiones | 10/15 min por IP                             |
+| `POST /api/creator/activate`         | Activa el perfil de creador (email confirmado)   |                                              |
+
+Cómo está protegido:
+
+- **Contraseñas** con argon2id. El login tarda lo mismo exista o no el email, y el error es el mismo.
+- **Sesión** en cookie `httpOnly`, `SameSite=Lax` y `Secure` en producción (con prefijo `__Host-`).
+  En la base se guarda solo el hash SHA-256 del token. Dura 30 días y se renueva sola con el uso.
+- **CSRF:** todo `POST/PUT/PATCH/DELETE` necesita la cabecera `X-CSRF-Token` (el frontend la
+  agrega solo). Los webhooks de pago (`/api/webhooks/*`) quedan exentos porque se verifican por firma.
+- **Tokens de email** de un solo uso, guardados como hash: verificación (24 h) y recuperación (1 h).
+- **Sin enumeración de cuentas:** registro y "olvidé mi contraseña" responden igual exista o no el email.
+- **Roles:** middlewares `requireAuth`, `requireVerifiedEmail`, `requireRole('ADMIN')` y
+  `requireCreator` en `apps/api/src/middlewares/auth-guards.ts`.
 
 ## Reglas de integridad en la base de datos
 
@@ -67,3 +107,10 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - Retiros de creadores (`PAYOUT`): si existen, cómo y con qué mínimos.
 - Límites de precio por imagen y tamaño máximo de subida.
 - Paquetes de coins y sus precios.
+- Proveedor de emails en producción (Resend, Amazon SES, etc.): solo hace falta configurar SMTP.
+
+## Pendientes técnicos
+
+- Rate limiting en memoria: con más de una instancia de la API hace falta Redis o Postgres (etapa 7).
+- Limpieza periódica de sesiones y tokens vencidos (hoy se borran al usarse o al iniciar sesión).
+- Cambiar contraseña estando logueado y cerrar las otras sesiones desde "Mi cuenta".

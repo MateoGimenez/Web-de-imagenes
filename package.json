@@ -15,7 +15,7 @@
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "test": "pnpm -r test",
-    "db:up": "docker compose up -d db",
+    "db:up": "docker compose up -d db mail",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @app/api db:migrate",
     "db:studio": "pnpm --filter @app/api db:studio",

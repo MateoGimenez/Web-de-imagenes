@@ -42,6 +42,11 @@ enum CoinPurchaseStatus {
   REFUNDED
 }
 
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
 enum ReportStatus {
   OPEN
   RESOLVED
@@ -57,15 +62,52 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  creatorProfile         CreatorProfile?
-  wallet                 Wallet?
-  unlocks                Unlock[]
-  coinPurchases          CoinPurchase[]
-  reportsFiled           Report[]          @relation("ReportReporter")
-  reportsResolved        Report[]          @relation("ReportResolver")
-  adjustmentsCreated     CoinTransaction[] @relation("TransactionCreatedBy")
+  creatorProfile     CreatorProfile?
+  wallet             Wallet?
+  sessions           Session[]
+  authTokens         AuthToken[]
+  unlocks            Unlock[]
+  coinPurchases      CoinPurchase[]
+  reportsFiled       Report[]          @relation("ReportReporter")
+  reportsResolved    Report[]          @relation("ReportResolver")
+  adjustmentsCreated CoinTransaction[] @relation("TransactionCreatedBy")
 
   @@map("users")
+}
+
+// Sesión de login. La cookie lleva un token aleatorio; acá solo se guarda su hash SHA-256,
+// así una filtración de la base no permite secuestrar sesiones.
+model Session {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  tokenHash  String   @unique @map("token_hash")
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+  userAgent  String?  @map("user_agent")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// Tokens de un solo uso enviados por email (verificación y recuperación de contraseña).
+// Igual que las sesiones: solo se guarda el hash.
+model AuthToken {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  type      AuthTokenType
+  tokenHash String        @unique @map("token_hash")
+  expiresAt DateTime      @map("expires_at")
+  usedAt    DateTime?     @map("used_at")
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("auth_tokens")
 }
 
 model CreatorProfile {

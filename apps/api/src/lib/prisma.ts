@@ -1,5 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../generated/prisma/client.js';
+import { Prisma, PrismaClient } from '../generated/prisma/client.js';
 
 export type { PrismaClient };
 
@@ -16,4 +16,9 @@ export async function isDatabaseUp(prisma: PrismaClient): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** True si el error es una violación de restricción UNIQUE (código P2002 de Prisma). */
+export function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }

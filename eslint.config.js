@@ -57,5 +57,19 @@ export default tseslint.config(
     files: ['apps/web/vite.config.ts', 'apps/*/vitest.config.ts', 'apps/api/prisma.config.ts'],
     languageOptions: { globals: globals.node },
   },
+  {
+    // En los tests, `res.body` de supertest es `any` y se arman objetos falsos de Express.
+    files: ['**/*.test.ts', 'apps/api/test/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
+    },
+  },
+  {
+    // Scripts de línea de comandos: escriben en la consola a propósito.
+    files: ['apps/api/src/scripts/**/*.ts'],
+    rules: { 'no-console': 'off' },
+  },
   prettier,
 );

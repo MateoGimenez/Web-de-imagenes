@@ -1,13 +1,16 @@
 import { createApp } from './app.js';
+import { buildAppConfig } from './config/app-config.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './lib/logger.js';
-import { createPrismaClient, isDatabaseUp } from './lib/prisma.js';
+import { createMailer } from './lib/mailer.js';
+import { createPrismaClient } from './lib/prisma.js';
 
 const env = loadEnv();
 const logger = createLogger(env);
 const prisma = createPrismaClient(env.DATABASE_URL);
+const mailer = createMailer(env, logger);
 
-const app = createApp({ env, logger, checkDatabase: () => isDatabaseUp(prisma) });
+const app = createApp({ config: buildAppConfig(env), logger, prisma, mailer });
 
 const server = app.listen(env.API_PORT, () => {
   logger.info(`API escuchando en http://localhost:${env.API_PORT}`);

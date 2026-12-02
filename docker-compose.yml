@@ -16,5 +16,13 @@ services:
       timeout: 3s
       retries: 10
 
+  # Atrapa todos los emails en desarrollo. Bandeja: http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+
 volumes:
   pgdata:
