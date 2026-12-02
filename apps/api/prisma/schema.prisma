@@ -1,0 +1,230 @@
+// Modelo de datos de la plataforma.
+// Convenciones: tablas y columnas en snake_case en Postgres, camelCase en TypeScript.
+// Las coins y los montos de dinero son SIEMPRE enteros (Int). Nunca float.
+// Restricciones que Prisma no sabe expresar (CHECK, triggers) están en las migraciones SQL.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  USER
+  CREATOR
+  ADMIN
+}
+
+enum ImageStatus {
+  PROCESSING // subida, Sharp todavía generando preview/miniatura
+  PUBLISHED
+  HIDDEN // ocultada por el creador
+  REMOVED // retirada por moderación
+}
+
+enum CoinTransactionType {
+  PURCHASE // compra de coins acreditada por webhook
+  UNLOCK_SPEND // usuario gasta coins al desbloquear
+  UNLOCK_EARN // creador recibe coins (precio - comisión)
+  FEE // comisión de la plataforma
+  REFUND
+  ADJUSTMENT // ajuste manual de un admin (con nota y autor)
+  PAYOUT // retiro del creador (PENDIENTE de definir con el cliente)
+}
+
+enum CoinPurchaseStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+model User {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  email           String    @unique // se guarda normalizado en minúsculas
+  passwordHash    String    @map("password_hash")
+  role            UserRole  @default(USER)
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  creatorProfile         CreatorProfile?
+  wallet                 Wallet?
+  unlocks                Unlock[]
+  coinPurchases          CoinPurchase[]
+  reportsFiled           Report[]          @relation("ReportReporter")
+  reportsResolved        Report[]          @relation("ReportResolver")
+  adjustmentsCreated     CoinTransaction[] @relation("TransactionCreatedBy")
+
+  @@map("users")
+}
+
+model CreatorProfile {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  userId      String   @unique @map("user_id") @db.Uuid
+  handle      String   @unique // slug público: /c/:handle
+  displayName String   @map("display_name")
+  bio         String?
+  avatarKey   String?  @map("avatar_key")
+  coverKey    String?  @map("cover_key")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  images Image[]
+
+  @@map("creator_profiles")
+}
+
+model Image {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  creatorId   String      @map("creator_id") @db.Uuid
+  title       String
+  description String?
+  // original_key apunta al archivo original en el bucket PRIVADO. Nunca se expone en la API pública.
+  originalKey String      @unique @map("original_key")
+  previewKey  String?     @map("preview_key") // borrosa / con marca de agua
+  thumbKey    String?     @map("thumb_key")
+  mimeType    String      @map("mime_type")
+  width       Int?
+  height      Int?
+  sizeBytes   Int         @map("size_bytes")
+  isPaid      Boolean     @default(false) @map("is_paid")
+  priceCoins  Int?        @map("price_coins") // obligatorio y > 0 si is_paid (CHECK en SQL)
+  status      ImageStatus @default(PROCESSING)
+  publishedAt DateTime?   @map("published_at")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  creator      CreatorProfile    @relation(fields: [creatorId], references: [id], onDelete: Restrict)
+  unlocks      Unlock[]
+  transactions CoinTransaction[]
+  reports      Report[]
+
+  @@index([creatorId, status, createdAt(sort: Desc)])
+  @@map("images")
+}
+
+model Wallet {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  userId       String   @unique @map("user_id") @db.Uuid
+  balanceCoins Int      @default(0) @map("balance_coins") // CHECK >= 0 en SQL
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  transactions CoinTransaction[]
+
+  @@map("wallets")
+}
+
+// Libro contable INMUTABLE: un trigger en SQL impide UPDATE y DELETE.
+// Para corregir un error se agrega un movimiento nuevo (REFUND o ADJUSTMENT), nunca se edita.
+model CoinTransaction {
+  id             String              @id @default(uuid(7)) @db.Uuid
+  walletId       String              @map("wallet_id") @db.Uuid
+  type           CoinTransactionType
+  amount         Int // positivo = entra a la wallet, negativo = sale. Nunca 0.
+  balanceAfter   Int                 @map("balance_after") // saldo resultante, para auditoría
+  imageId        String?             @map("image_id") @db.Uuid
+  unlockId       String?             @map("unlock_id") @db.Uuid
+  coinPurchaseId String?             @map("coin_purchase_id") @db.Uuid
+  createdById    String?             @map("created_by_id") @db.Uuid // admin que hizo un ADJUSTMENT
+  note           String?
+  createdAt      DateTime            @default(now()) @map("created_at")
+
+  wallet       Wallet        @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  image        Image?        @relation(fields: [imageId], references: [id], onDelete: Restrict)
+  unlock       Unlock?       @relation(fields: [unlockId], references: [id], onDelete: Restrict)
+  coinPurchase CoinPurchase? @relation(fields: [coinPurchaseId], references: [id], onDelete: Restrict)
+  createdBy    User?         @relation("TransactionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([walletId, createdAt(sort: Desc)])
+  @@map("coin_transactions")
+}
+
+model Unlock {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  imageId    String   @map("image_id") @db.Uuid
+  priceCoins Int      @map("price_coins") // precio pagado (foto del momento)
+  feeCoins   Int      @map("fee_coins") // comisión cobrada
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  image        Image             @relation(fields: [imageId], references: [id], onDelete: Restrict)
+  transactions CoinTransaction[]
+
+  // Idempotencia: un usuario desbloquea cada imagen una sola vez.
+  @@unique([userId, imageId])
+  @@index([imageId])
+  @@map("unlocks")
+}
+
+model CoinPackage {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  name       String
+  coins      Int
+  priceCents Int      @map("price_cents") // precio en centavos (entero)
+  currency   String   @db.Char(3) // ISO 4217, p. ej. ARS, USD
+  isActive   Boolean  @default(true) @map("is_active")
+  sortOrder  Int      @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  purchases CoinPurchase[]
+
+  @@map("coin_packages")
+}
+
+model CoinPurchase {
+  id                String             @id @default(uuid(7)) @db.Uuid
+  userId            String             @map("user_id") @db.Uuid
+  packageId         String?            @map("package_id") @db.Uuid
+  provider          String // mock | mercadopago | stripe
+  // Único: el mismo pago del proveedor nunca se acredita dos veces.
+  providerPaymentId String?            @unique @map("provider_payment_id")
+  coins             Int
+  priceCents        Int                @map("price_cents")
+  currency          String             @db.Char(3)
+  status            CoinPurchaseStatus @default(PENDING)
+  paidAt            DateTime?          @map("paid_at")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  package      CoinPackage?      @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  transactions CoinTransaction[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("coin_purchases")
+}
+
+model Report {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  reporterId   String?      @map("reporter_id") @db.Uuid
+  imageId      String       @map("image_id") @db.Uuid
+  reason       String
+  details      String?
+  status       ReportStatus @default(OPEN)
+  resolvedById String?      @map("resolved_by_id") @db.Uuid
+  resolvedAt   DateTime?    @map("resolved_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  reporter   User? @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  resolvedBy User? @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  image      Image @relation(fields: [imageId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@map("reports")
+}
