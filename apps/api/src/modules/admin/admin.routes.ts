@@ -1,5 +1,6 @@
 import {
   adjustmentInputSchema,
+  adminActionQuerySchema,
   adminImageQuerySchema,
   adminPurchaseQuerySchema,
   adminReportQuerySchema,
@@ -135,8 +136,7 @@ export function adminRouter({
   // ---------------- Registro ----------------
 
   router.get('/actions', async (req, res) => {
-    const targetId = z.uuid().optional().parse(req.query.targetId);
-    res.json({ items: await admin.listActions(targetId) });
+    res.json(await admin.listActions(adminActionQuerySchema.parse(req.query)));
   });
 
   return router;

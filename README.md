@@ -82,34 +82,39 @@ La primera vez: `pnpm --filter @app/e2e exec playwright install chromium`. Contr
 
 ## Scripts útiles
 
-| Comando                              | Qué hace                                                  |
-| ------------------------------------ | --------------------------------------------------------- |
-| `pnpm dev`                           | API y web en modo desarrollo                              |
-| `pnpm build`                         | Compila todo                                              |
-| `pnpm test`                          | Corre los tests                                           |
-| `pnpm lint`                          | ESLint (TypeScript estricto con reglas de tipos)          |
-| `pnpm typecheck`                     | Chequeo de tipos de todos los paquetes                    |
-| `pnpm format`                        | Formatea con Prettier                                     |
-| `pnpm check`                         | lint + formato + tipos + tests (antes de un PR)           |
-| `pnpm db:migrate`                    | Crea/aplica migraciones de Prisma                         |
-| `pnpm db:studio`                     | Abre Prisma Studio para ver los datos                     |
-| `pnpm --filter @app/api maintenance` | Corre la limpieza una vez (sesiones, compras abandonadas) |
-| `pnpm --filter @app/e2e e2e`         | Pruebas de punta a punta en el navegador (Playwright)     |
+| Comando                                    | Qué hace                                                        |
+| ------------------------------------------ | --------------------------------------------------------------- |
+| `pnpm dev`                                 | API y web en modo desarrollo                                    |
+| `pnpm build`                               | Compila todo                                                    |
+| `pnpm test`                                | Corre los tests                                                 |
+| `pnpm lint`                                | ESLint (TypeScript estricto con reglas de tipos)                |
+| `pnpm typecheck`                           | Chequeo de tipos de todos los paquetes                          |
+| `pnpm format`                              | Formatea con Prettier                                           |
+| `pnpm check`                               | lint + formato + tipos + tests (antes de un PR)                 |
+| `pnpm db:migrate`                          | Crea/aplica migraciones de Prisma                               |
+| `pnpm db:studio`                           | Abre Prisma Studio para ver los datos                           |
+| `pnpm --filter @app/api maintenance`       | Corre la limpieza una vez (sesiones, compras abandonadas)       |
+| `pnpm --filter @app/api images:regenerate` | Rehace miniaturas y vistas previas (ver "Creadores e imágenes") |
+| `pnpm --filter @app/e2e e2e`               | Pruebas de punta a punta en el navegador (Playwright)           |
 
 ## Autenticación y roles
 
-| Endpoint                             | Qué hace                                         | Límite                                       |
-| ------------------------------------ | ------------------------------------------------ | -------------------------------------------- |
-| `GET /api/auth/csrf`                 | Devuelve el token CSRF                           |                                              |
-| `GET /api/auth/me`                   | Usuario actual o `null`                          |                                              |
-| `POST /api/auth/register`            | Crea la cuenta y envía el email de verificación  | 5/hora por IP                                |
-| `POST /api/auth/login`               | Inicia sesión (cookie)                           | 20/15 min por IP y 5 fallos/15 min por email |
-| `POST /api/auth/logout`              | Cierra la sesión                                 |                                              |
-| `POST /api/auth/verify-email`        | Confirma el email con el token del enlace        | 10/15 min por IP                             |
-| `POST /api/auth/resend-verification` | Reenvía el email de verificación                 | 3/hora por usuario                           |
-| `POST /api/auth/forgot-password`     | Envía el enlace para restablecer la contraseña   | 5/15 min por IP                              |
-| `POST /api/auth/reset-password`      | Cambia la contraseña y cierra todas las sesiones | 10/15 min por IP                             |
-| `POST /api/creator/activate`         | Activa el perfil de creador (email confirmado)   |                                              |
+| Endpoint                                | Qué hace                                                          | Límite                                       |
+| --------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------- |
+| `GET /api/auth/csrf`                    | Devuelve el token CSRF                                            |                                              |
+| `GET /api/auth/me`                      | Usuario actual o `null`                                           |                                              |
+| `POST /api/auth/register`               | Crea la cuenta y envía el email de verificación                   | 5/hora por IP                                |
+| `POST /api/auth/login`                  | Inicia sesión (cookie)                                            | 20/15 min por IP y 5 fallos/15 min por email |
+| `POST /api/auth/logout`                 | Cierra la sesión                                                  |                                              |
+| `POST /api/auth/verify-email`           | Confirma el email con el token del enlace                         | 10/15 min por IP                             |
+| `POST /api/auth/resend-verification`    | Reenvía el email de verificación                                  | 3/hora por usuario                           |
+| `POST /api/auth/forgot-password`        | Envía el enlace para restablecer la contraseña                    | 5/15 min por IP                              |
+| `POST /api/auth/reset-password`         | Cambia la contraseña y cierra todas las sesiones                  | 10/15 min por IP                             |
+| `POST /api/auth/change-password`        | Cambia la contraseña (pide la actual) y cierra las otras sesiones | 5 fallos/15 min por usuario                  |
+| `GET /api/auth/sessions`                | Dispositivos con la sesión abierta                                |                                              |
+| `DELETE /api/auth/sessions/:id`         | Cierra la sesión de otro dispositivo                              |                                              |
+| `POST /api/auth/sessions/revoke-others` | Cierra todas las sesiones menos la actual                         |                                              |
+| `POST /api/creator/activate`            | Activa el perfil de creador (email confirmado)                    |                                              |
 
 Cómo está protegido:
 
@@ -120,6 +125,9 @@ Cómo está protegido:
   agrega solo). Los webhooks de pago (`/api/webhooks/*`) quedan exentos porque se verifican por firma.
 - **Tokens de email** de un solo uso, guardados como hash: verificación (24 h) y recuperación (1 h).
 - **Sin enumeración de cuentas:** registro y "olvidé mi contraseña" responden igual exista o no el email.
+- **Mi cuenta:** se cambia la contraseña con la actual; las otras sesiones se cierran y llega
+  un email de aviso. También se ven los dispositivos con la sesión abierta (navegador, sistema y
+  última actividad, que se actualiza como mucho cada 10 minutos) y se pueden cerrar.
 - **Roles:** middlewares `requireAuth`, `requireVerifiedEmail`, `requireRole('ADMIN')` y
   `requireCreator` en `apps/api/src/middlewares/auth-guards.ts`.
 
@@ -151,6 +159,21 @@ Cómo se protege el original:
 - **La API pública nunca devuelve la clave del original.** Solo miniatura (480 px) y vista previa.
   Si la imagen es de pago, ambas son más chicas (960 px) y llevan marca de agua o desenfoque
   (`PREVIEW_STYLE`). Al pasar una imagen de gratis a pago se regeneran con la protección.
+- **Miniatura limpia:** cada foto de pago guarda además una miniatura **sin** marca (480 px),
+  que la API solo firma para su creador y para quien ya la desbloqueó. Así en las grillas
+  (perfil, "Mis fotos") esas personas ven la foto limpia; el resto ve la protegida. La base
+  impide que una foto gratis tenga miniatura limpia.
+- **Regenerar** (`images:regenerate`): vuelve a crear miniaturas y vistas previas desde los
+  originales. Usarlo después de cambiar `PREVIEW_STYLE` (todas las fotos) o, una sola vez
+  después de actualizar, con `--solo-faltantes` para las fotos de pago subidas antes de que
+  existiera la miniatura limpia. Va de a una foto, se puede cortar y volver a correr, y si una
+  falla sigue con las demás (termina con código 1). En producción:
+
+  ```bash
+  docker compose -f docker-compose.prod.yml --env-file .env.production run --rm migrate \
+    pnpm exec tsx src/scripts/regenerate-images.ts --solo-faltantes
+  ```
+
 - **El original solo sale** por `GET /api/images/:id/original`, y solo si la imagen es gratis,
   quien pide es su creador o ya la desbloqueó (`apps/api/src/modules/images/image-access.ts`).
 - **Subidas:** se mira el tipo real del archivo (bytes, no la extensión), solo JPG/PNG/WebP,
@@ -271,7 +294,7 @@ Ninguna respuesta del panel se cachea (`Cache-Control: private, no-store`).
 | `POST /api/admin/users/:id/adjustments`       | Ajuste de coins (`ADJUSTMENT`) con motivo e `idempotencyKey`            |
 | `GET /api/admin/purchases`                    | Compras (filtros: estado, "sin recuperar", email)                       |
 | `GET/POST /api/admin/packages`, `PATCH …/:id` | Paquetes de coins: listar, crear, editar, pausar                        |
-| `GET /api/admin/actions`                      | Registro de acciones del equipo                                         |
+| `GET /api/admin/actions`                      | Registro de acciones del equipo, paginado (`cursor`, `targetId`)        |
 | `POST /api/images/:id/reports`                | Cualquier usuario con sesión denuncia una foto (10 por hora)            |
 
 Reglas:
@@ -471,6 +494,7 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - Compra devuelta (`REFUNDED`) ⇔ tiene `refunded_at`; las coins no recuperadas van de 0 a las compradas.
 - Un `ADJUSTMENT` exige el admin que lo hizo y una nota.
 - Imagen gratis ⇒ sin precio; imagen de pago ⇒ precio entero > 0. Solo JPG, PNG y WebP.
+- Solo una imagen de pago puede tener miniatura limpia (`clean_thumb_key`).
 - `unlocks` es único por `(user_id, image_id)` y `coin_purchases.provider_payment_id` es único:
   no se cobra ni se acredita dos veces.
 - Emails en minúsculas; coins y montos siempre enteros.
@@ -508,20 +532,16 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 
 ## Pendientes técnicos
 
-- Cambiar contraseña estando logueado y cerrar las otras sesiones desde "Mi cuenta".
 - CDN real para vistas previas: necesita un bucket **aparte** solo con vistas previas y
   miniaturas (el de originales nunca puede ser público). Hoy se cachean en el navegador.
-- Cambiar `PREVIEW_STYLE` no regenera las imágenes ya subidas (haría falta un script).
 - Ganancias del creador y coins compradas están en la **misma** wallet (las ganancias se pueden
   gastar). Si se habilitan retiros, hace falta separar el saldo "retirable".
 - Si un contracargo se gana después (Stripe `charge.dispute.closed` con `won`), las coins no se
   devuelven solas: el admin las devuelve con un ajuste.
 - Devoluciones parciales: siguen quedando solo en los logs; el panel todavía no las muestra.
 - Stripe: no se aceptan monedas sin decimales (JPY, CLP, etc.) porque los precios están en centavos.
-- En las grillas (perfil y "Mis fotos") las miniaturas de fotos desbloqueadas siguen siendo la vista
-  previa con marca de agua; el visor sí carga el original. Mostrar miniaturas limpias requiere
-  una miniatura firmada aparte para quien la desbloqueó.
-- El registro de acciones muestra las últimas acciones; si crece mucho va a hacer falta paginarlo.
+- La ficha de un usuario en el panel muestra solo las últimas 30 acciones sobre esa cuenta (el
+  registro general sí se recorre entero con "Cargar más").
 - Los errores del navegador llegan a Sentry con el código minificado: para ver el código
   original hay que subir los source maps de la web en el CI (necesita un token de Sentry).
 - Las copias de la base no van cifradas aparte (R2 cifra todo lo que guarda). Si se quiere un

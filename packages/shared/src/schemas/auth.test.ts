@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { creatorHandleSchema, emailSchema, emailTokenSchema, passwordSchema } from './auth.js';
+import {
+  changePasswordInputSchema,
+  creatorHandleSchema,
+  emailSchema,
+  emailTokenSchema,
+  passwordSchema,
+} from './auth.js';
 
 describe('emailSchema', () => {
   it('normaliza espacios y mayúsculas', () => {
@@ -32,5 +38,25 @@ describe('creatorHandleSchema', () => {
     expect(creatorHandleSchema.parse('Ana_Foto')).toBe('ana_foto');
     expect(creatorHandleSchema.safeParse('ab').success).toBe(false);
     expect(creatorHandleSchema.safeParse('con espacio').success).toBe(false);
+  });
+});
+
+describe('changePasswordInputSchema', () => {
+  it('pide la actual y una nueva válida y distinta', () => {
+    const ok = { currentPassword: 'vieja-clave', newPassword: 'nueva-clave-123' };
+    expect(changePasswordInputSchema.parse(ok)).toEqual(ok);
+    expect(changePasswordInputSchema.safeParse({ ...ok, currentPassword: '' }).success).toBe(false);
+    expect(changePasswordInputSchema.safeParse({ ...ok, newPassword: 'corta' }).success).toBe(
+      false,
+    );
+  });
+
+  it('rechaza repetir la misma contraseña', () => {
+    const result = changePasswordInputSchema.safeParse({
+      currentPassword: 'misma-clave-1',
+      newPassword: 'misma-clave-1',
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['newPassword']);
   });
 });

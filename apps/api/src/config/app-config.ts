@@ -17,6 +17,8 @@ export interface RateLimitConfig {
   passwordResetPerIp: RateLimitRule;
   /** Uso de tokens de email (verificar / restablecer) por IP: evita adivinar tokens. */
   emailTokenPerIp: RateLimitRule;
+  /** Intentos FALLIDOS de cambiar la contraseña (contraseña actual incorrecta) por usuario. */
+  changePasswordFailuresPerUser: RateLimitRule;
   /** Reenvíos del email de verificación por usuario. */
   resendVerificationPerUser: RateLimitRule;
   /** Pedidos de URL firmada del original, por usuario (o IP si es visitante). */
@@ -90,6 +92,7 @@ export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
   passwordResetPerIp: { windowMs: 15 * MINUTE, limit: 5 },
   emailTokenPerIp: { windowMs: 15 * MINUTE, limit: 10 },
   resendVerificationPerUser: { windowMs: HOUR, limit: 3 },
+  changePasswordFailuresPerUser: { windowMs: 15 * MINUTE, limit: 5 },
   originalUrlPerUser: { windowMs: MINUTE, limit: 30 },
   uploadPerUser: { windowMs: HOUR, limit: 60 },
   unlockPerUser: { windowMs: MINUTE, limit: 30 },

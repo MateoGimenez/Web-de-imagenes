@@ -164,9 +164,20 @@ export function useSavePackage() {
 }
 
 /** Registro de acciones (todas, o las de un usuario/foto/paquete). */
-export function useAdminActions(targetId?: string, enabled = true) {
+/** Registro completo, de a páginas ("Cargar más"). */
+export function useAdminActionLog() {
+  return useInfiniteQuery({
+    queryKey: [...ADMIN, 'actions', 'all'],
+    queryFn: ({ pageParam }) => adminApi.actions(undefined, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: nextCursor,
+  });
+}
+
+/** Últimas acciones sobre un objetivo (una cuenta o un fotógrafo): alcanza con la primera página. */
+export function useAdminActions(targetId: string | undefined, enabled = true) {
   return useQuery({
-    queryKey: [...ADMIN, 'actions', enabled ? (targetId ?? 'all') : 'off'],
+    queryKey: [...ADMIN, 'actions', enabled ? targetId : 'off'],
     queryFn: () => adminApi.actions(targetId),
     enabled,
   });

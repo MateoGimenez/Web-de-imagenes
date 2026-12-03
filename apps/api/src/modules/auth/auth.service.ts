@@ -1,4 +1,5 @@
 import type {
+  ChangePasswordInput,
   ForgotPasswordInput,
   LoginInput,
   RegisterInput,
@@ -132,6 +133,31 @@ export function createAuthService(deps: AuthServiceDeps) {
       }
       await sessions.revokeAllForUser(userId);
       await sendMail(passwordChangedEmail(user.email));
+    },
+
+    /**
+     * Cambio de contraseña con la sesión iniciada. Pide la actual (una sesión robada sola no
+     * alcanza para cambiarla) y cierra las sesiones de los OTROS dispositivos: quien la cambió
+     * sigue adentro. Devuelve cuántas sesiones se cerraron.
+     */
+    async changePassword(
+      user: AuthUser,
+      currentSessionId: string,
+      { currentPassword, newPassword }: ChangePasswordInput,
+    ): Promise<number> {
+      const record = await prisma.user.findUnique({
+        where: { id: user.id },
+        select: { passwordHash: true },
+      });
+      if (!(await verifyPassword(record?.passwordHash, currentPassword))) {
+        throw badRequest('WRONG_PASSWORD', 'La contraseña actual no es correcta');
+      }
+
+      const passwordHash = await hashPassword(newPassword);
+      await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+      const revoked = await sessions.revokeOthers(user.id, currentSessionId);
+      await sendMail(passwordChangedEmail(user.email, true));
+      return revoked;
     },
   };
 }

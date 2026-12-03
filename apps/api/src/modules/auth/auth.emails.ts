@@ -51,9 +51,15 @@ export function passwordResetEmail(to: string, appUrl: string, token: string): M
   );
 }
 
-export function passwordChangedEmail(to: string): MailMessage {
+/**
+ * Aviso de contraseña cambiada. Con `keptCurrentSession` (cambio desde "Mi cuenta") la sesión
+ * de quien la cambió sigue abierta; con el enlace de recuperación se cierran todas.
+ */
+export function passwordChangedEmail(to: string, keptCurrentSession = false): MailMessage {
   return buildMessage(to, 'Tu contraseña cambió', [
-    'Tu contraseña se cambió y se cerraron todas tus sesiones.',
-    'Si no fuiste vos, escribinos de inmediato.',
+    keptCurrentSession
+      ? 'Tu contraseña se cambió desde "Mi cuenta" y se cerraron tus sesiones en los otros dispositivos.'
+      : 'Tu contraseña se cambió y se cerraron todas tus sesiones.',
+    'Si no fuiste vos, restablecé tu contraseña con "Olvidé mi contraseña" y escribinos de inmediato.',
   ]);
 }

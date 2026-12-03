@@ -16,6 +16,7 @@ export const PUBLIC_IMAGE_SELECT = {
   height: true,
   thumbKey: true,
   previewKey: true,
+  cleanThumbKey: true,
   status: true,
   createdAt: true,
   creator: { select: { handle: true } },
@@ -32,9 +33,19 @@ export interface PublicImageRow {
   height: number | null;
   thumbKey: string | null;
   previewKey: string | null;
+  cleanThumbKey: string | null;
   status: ImageStatus;
   createdAt: Date;
   creator: { handle: string };
+}
+
+/**
+ * Miniatura a mostrar: la limpia (sin marca de agua) solo para el creador y para quien la
+ * desbloqueó; el resto ve la protegida. Las gratis no tienen limpia: su miniatura ya lo es.
+ */
+export function thumbKeyFor(row: PublicImageRow, access: ImageAccess): string | null {
+  const canSeeClean = access === 'owner' || access === 'unlocked';
+  return canSeeClean && row.cleanThumbKey ? row.cleanThumbKey : row.thumbKey;
 }
 
 export async function toPublicImage(
@@ -43,11 +54,14 @@ export async function toPublicImage(
   storage: ObjectStorage,
   ttlSeconds: number,
 ): Promise<PublicImage> {
-  if (!row.thumbKey || !row.previewKey) {
+  const thumbKey = thumbKeyFor(row, access);
+  if (!thumbKey || !row.previewKey) {
     throw new Error(`La imagen ${row.id} no tiene versiones públicas`);
   }
+  // La limpia también se firma "reutilizable" (para que el navegador la cachee): solo la
+  // recibe quien puede verla y vence en minutos, igual que el resto.
   const [thumbUrl, previewUrl] = await Promise.all([
-    storage.signedUrl(row.thumbKey, ttlSeconds, { reusable: true }),
+    storage.signedUrl(thumbKey, ttlSeconds, { reusable: true }),
     storage.signedUrl(row.previewKey, ttlSeconds, { reusable: true }),
   ]);
   return {

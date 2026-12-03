@@ -49,6 +49,37 @@ export const resetPasswordInputSchema = z.object({
 });
 export type ResetPasswordInput = z.infer<typeof resetPasswordInputSchema>;
 
+/** Cambio de contraseña con la sesión iniciada: pide la actual. */
+export const changePasswordInputSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Ingresá tu contraseña actual').max(PASSWORD_MAX_LENGTH),
+    newPassword: passwordSchema,
+  })
+  .refine((input) => input.currentPassword !== input.newPassword, {
+    path: ['newPassword'],
+    error: 'La contraseña nueva tiene que ser distinta de la actual',
+  });
+export type ChangePasswordInput = z.infer<typeof changePasswordInputSchema>;
+
+/** Una sesión abierta (un navegador o dispositivo), para la lista de "Mi cuenta". */
+export const sessionInfoSchema = z.object({
+  id: z.uuid(),
+  /** User-Agent del navegador que inició la sesión (la web lo resume: "Chrome en Android"). */
+  userAgent: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  lastSeenAt: z.iso.datetime(),
+  /** La sesión desde la que se hace el pedido. */
+  current: z.boolean(),
+});
+export type SessionInfo = z.infer<typeof sessionInfoSchema>;
+
+export const sessionListResponseSchema = z.object({ items: z.array(sessionInfoSchema) });
+export type SessionListResponse = z.infer<typeof sessionListResponseSchema>;
+
+/** Respuesta de "cerrar las otras sesiones": cuántas se cerraron. */
+export const revokeSessionsResponseSchema = z.object({ revoked: z.number().int().min(0) });
+export type RevokeSessionsResponse = z.infer<typeof revokeSessionsResponseSchema>;
+
 /** Handle público del creador: igual que el CHECK de la base. */
 export const creatorHandleSchema = z
   .string()

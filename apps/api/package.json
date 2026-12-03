@@ -17,6 +17,7 @@
     "db:studio": "prisma studio",
     "admin:promote": "tsx --env-file-if-exists=../../.env src/scripts/promote-admin.ts",
     "maintenance": "tsx --env-file-if-exists=../../.env src/scripts/maintenance.ts",
+    "images:regenerate": "tsx --env-file-if-exists=../../.env src/scripts/regenerate-images.ts",
     "packages:seed": "tsx --env-file-if-exists=../../.env src/scripts/seed-coin-packages.ts",
     "watermark:generate": "tsx src/scripts/generate-watermark.ts"
   },

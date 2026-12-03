@@ -23,7 +23,7 @@ import {
   toCreatorImage,
   toPublicImage,
 } from './image-mapper.js';
-import { processUpload, renderPublicVersions } from './image-processing.js';
+import { processUpload, type PublicVersions, renderPublicVersions } from './image-processing.js';
 
 export interface ImagesServiceDeps {
   prisma: PrismaClient;
@@ -83,18 +83,55 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
     }
   }
 
-  const publicKeys = (creatorId: string) => {
+  /** Claves nuevas para las versiones generadas (nombres al azar: nunca se reescribe un objeto). */
+  const versionKeys = (creatorId: string, versions: PublicVersions) => {
     const token = randomUUID();
     return {
       preview: `previews/${creatorId}/${token}.webp`,
       thumb: `thumbs/${creatorId}/${token}.webp`,
+      cleanThumb: versions.cleanThumb ? `cleanthumbs/${creatorId}/${token}.webp` : null,
     };
   };
+  type VersionKeys = ReturnType<typeof versionKeys>;
+
+  const keyList = (keys: Record<string, string | null>) =>
+    Object.values(keys).filter((key): key is string => key !== null);
+
+  /** Objetos a subir para las versiones generadas. */
+  function versionObjects(keys: VersionKeys, versions: PublicVersions) {
+    const webp = (key: string, body: Buffer) => ({ key, body, contentType: 'image/webp' });
+    return [
+      webp(keys.preview, versions.preview),
+      webp(keys.thumb, versions.thumb),
+      ...(keys.cleanThumb && versions.cleanThumb
+        ? [webp(keys.cleanThumb, versions.cleanThumb)]
+        : []),
+    ];
+  }
+
+  /** Genera y sube las versiones públicas desde el original guardado. */
+  async function renderAndStore(creatorId: string, originalKey: string, isPaid: boolean) {
+    const original = await storage.get(originalKey);
+    const versions = await renderPublicVersions(original, {
+      isPaid,
+      maxPixels: config.maxImagePixels,
+      previewStyle: config.previewStyle,
+    });
+    const keys = versionKeys(creatorId, versions);
+    await putAll(versionObjects(keys, versions));
+    return keys;
+  }
+
+  const versionColumns = (keys: VersionKeys) => ({
+    previewKey: keys.preview,
+    thumbKey: keys.thumb,
+    cleanThumbKey: keys.cleanThumb,
+  });
 
   async function findOwnImage(creatorId: string, imageId: string) {
     const image = await prisma.image.findFirst({
       where: { id: imageId, creatorId },
-      select: { ...CREATOR_IMAGE_SELECT, originalKey: true },
+      select: { ...CREATOR_IMAGE_SELECT, originalKey: true, cleanThumbKey: true },
     });
     if (!image) throw notFound();
     if (image.status === 'REMOVED') {
@@ -240,18 +277,15 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
         previewStyle: config.previewStyle,
       });
 
-      const keys = {
-        original: `originals/${creatorId}/${randomUUID()}.${processed.extension}`,
-        ...publicKeys(creatorId),
-      };
+      const originalKey = `originals/${creatorId}/${randomUUID()}.${processed.extension}`;
+      const keys = versionKeys(creatorId, processed);
       await putAll([
         {
-          key: keys.original,
+          key: originalKey,
           body: processed.original,
           contentType: CONTENT_TYPE_BY_EXTENSION[processed.extension],
         },
-        { key: keys.preview, body: processed.preview, contentType: 'image/webp' },
-        { key: keys.thumb, body: processed.thumb, contentType: 'image/webp' },
+        ...versionObjects(keys, processed),
       ]);
 
       try {
@@ -260,9 +294,8 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
             creatorId,
             title: fields.title,
             description: fields.description ?? null,
-            originalKey: keys.original,
-            previewKey: keys.preview,
-            thumbKey: keys.thumb,
+            originalKey,
+            ...versionColumns(keys),
             mimeType: processed.mimeType,
             width: processed.width,
             height: processed.height,
@@ -276,7 +309,7 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
         });
         return await toCreatorImage(row, storage, ttl);
       } catch (error) {
-        await deleteQuietly(Object.values(keys));
+        await deleteQuietly([originalKey, ...keyList(keys)]);
         throw error;
       }
     },
@@ -299,20 +332,8 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
 
       // Si cambia entre gratis y pago, las versiones públicas se regeneran:
       // una imagen que pasa a ser de pago NO puede quedar con vistas previas sin marca.
-      let newKeys: ReturnType<typeof publicKeys> | null = null;
-      if (isPaid !== image.isPaid) {
-        const original = await storage.get(image.originalKey);
-        const versions = await renderPublicVersions(original, {
-          isPaid,
-          maxPixels: config.maxImagePixels,
-          previewStyle: config.previewStyle,
-        });
-        newKeys = publicKeys(creatorId);
-        await putAll([
-          { key: newKeys.preview, body: versions.preview, contentType: 'image/webp' },
-          { key: newKeys.thumb, body: versions.thumb, contentType: 'image/webp' },
-        ]);
-      }
+      const newKeys =
+        isPaid !== image.isPaid ? await renderAndStore(creatorId, image.originalKey, isPaid) : null;
 
       try {
         const row = await prisma.image.update({
@@ -327,16 +348,18 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
             ...(input.status === 'PUBLISHED' && { publishedAt: new Date() }),
             isPaid,
             priceCoins,
-            ...(newKeys && { previewKey: newKeys.preview, thumbKey: newKeys.thumb }),
+            ...(newKeys && versionColumns(newKeys)),
           },
           select: CREATOR_IMAGE_SELECT,
         });
         if (newKeys) {
-          await deleteQuietly([image.previewKey, image.thumbKey].filter((k) => k !== null));
+          await deleteQuietly(
+            keyList({ p: image.previewKey, t: image.thumbKey, c: image.cleanThumbKey }),
+          );
         }
         return await toCreatorImage(row, storage, ttl);
       } catch (error) {
-        if (newKeys) await deleteQuietly(Object.values(newKeys));
+        if (newKeys) await deleteQuietly(keyList(newKeys));
         if (isRecordNotFound(error)) {
           throw forbidden('IMAGE_REMOVED', 'Esta imagen fue retirada por moderación');
         }
@@ -364,8 +387,50 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
         throw error;
       }
       await deleteQuietly(
-        [image.originalKey, image.previewKey, image.thumbKey].filter((k) => k !== null),
+        keyList({
+          o: image.originalKey,
+          p: image.previewKey,
+          t: image.thumbKey,
+          c: image.cleanThumbKey,
+        }),
       );
+    },
+
+    /**
+     * Vuelve a generar las versiones de una imagen desde su original, con el estilo de vista
+     * previa actual (PREVIEW_STYLE). Lo usa el script `images:regenerate`.
+     * Si la imagen cambió mientras tanto (el creador la pasó a gratis, se borró), no toca nada
+     * y devuelve false.
+     */
+    async regenerateVersions(imageId: string): Promise<boolean> {
+      const image = await prisma.image.findUnique({
+        where: { id: imageId },
+        select: {
+          id: true,
+          creatorId: true,
+          isPaid: true,
+          originalKey: true,
+          previewKey: true,
+          thumbKey: true,
+          cleanThumbKey: true,
+        },
+      });
+      if (!image) return false;
+
+      const keys = await renderAndStore(image.creatorId, image.originalKey, image.isPaid);
+      // Solo si nada cambió desde la lectura (mismas claves y mismo gratis/pago).
+      const { count } = await prisma.image.updateMany({
+        where: { id: image.id, isPaid: image.isPaid, previewKey: image.previewKey },
+        data: versionColumns(keys),
+      });
+      if (count === 0) {
+        await deleteQuietly(keyList(keys));
+        return false;
+      }
+      await deleteQuietly(
+        keyList({ p: image.previewKey, t: image.thumbKey, c: image.cleanThumbKey }),
+      );
+      return true;
     },
   };
 }

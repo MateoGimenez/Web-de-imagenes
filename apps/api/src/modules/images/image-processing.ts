@@ -38,7 +38,12 @@ export interface ProcessedImage {
   preview: Buffer;
   /** WebP chico para la grilla; con marca de agua o desenfoque si es de pago. */
   thumb: Buffer;
+  /** Solo en las de pago: la misma miniatura SIN protección (para quien la desbloqueó). */
+  cleanThumb: Buffer | null;
 }
+
+/** Las versiones que se generan desde el original (al subir o al regenerar). */
+export type PublicVersions = Pick<ProcessedImage, 'preview' | 'thumb' | 'cleanThumb'>;
 
 /** Archivo que no es una imagen válida: se responde 400 sin detalles internos. */
 export class InvalidImageError extends HttpError {
@@ -123,10 +128,9 @@ export async function processUpload(
   if (!mimeType) throw new InvalidImageError('Solo se aceptan imágenes JPG, PNG o WebP');
 
   try {
-    const [{ data: original, info }, preview, thumb] = await Promise.all([
+    const [{ data: original, info }, versions] = await Promise.all([
       encodeOriginal(load(buffer, options.maxPixels), mimeType),
-      encodePublicVersion(buffer, options.isPaid ? SIZES.previewPaid : SIZES.previewFree, options),
-      encodePublicVersion(buffer, SIZES.thumb, options),
+      renderPublicVersions(buffer, options),
     ]);
 
     return {
@@ -135,8 +139,7 @@ export async function processUpload(
       width: info.width,
       height: info.height,
       original,
-      preview,
-      thumb,
+      ...versions,
     };
   } catch (error) {
     // El tipo ya se validó: si Sharp falla es porque el archivo está dañado o excede el límite.
@@ -152,12 +155,15 @@ export async function processUpload(
 export async function renderPublicVersions(
   original: Buffer,
   options: ProcessingOptions,
-): Promise<{ preview: Buffer; thumb: Buffer }> {
-  const [preview, thumb] = await Promise.all([
+): Promise<PublicVersions> {
+  const [preview, thumb, cleanThumb] = await Promise.all([
     encodePublicVersion(original, options.isPaid ? SIZES.previewPaid : SIZES.previewFree, options),
     encodePublicVersion(original, SIZES.thumb, options),
+    options.isPaid
+      ? encodePublicVersion(original, SIZES.thumb, { ...options, isPaid: false })
+      : Promise.resolve(null),
   ]);
-  return { preview, thumb };
+  return { preview, thumb, cleanThumb };
 }
 
 /** Avatar cuadrado o portada apaisada del creador (WebP, sin metadatos). */

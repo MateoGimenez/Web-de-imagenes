@@ -1,6 +1,10 @@
+import type { SessionInfo } from '@app/shared';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { generateToken, hashToken } from '../../lib/crypto.js';
 import { AUTH_USER_SELECT, type AuthUser } from './auth-context.js';
+
+/** Cada cuánto se actualiza "última actividad" (no en cada pedido, para no escribir siempre). */
+const LAST_SEEN_RESOLUTION_MS = 10 * 60_000;
 
 export interface SessionServiceDeps {
   prisma: PrismaClient;
@@ -45,7 +49,12 @@ export function createSessionService({ prisma, sessionTtlMs }: SessionServiceDep
     async validate(token: string): Promise<ValidSession | null> {
       const session = await prisma.session.findUnique({
         where: { tokenHash: hashToken(token) },
-        select: { id: true, expiresAt: true, user: { select: AUTH_USER_SELECT } },
+        select: {
+          id: true,
+          expiresAt: true,
+          lastSeenAt: true,
+          user: { select: AUTH_USER_SELECT },
+        },
       });
       if (!session) return null;
 
@@ -62,6 +71,12 @@ export function createSessionService({ prisma, sessionTtlMs }: SessionServiceDep
           where: { id: session.id },
           data: { expiresAt: renewedUntil, lastSeenAt: new Date(now) },
         });
+      } else if (now - session.lastSeenAt.getTime() > LAST_SEEN_RESOLUTION_MS) {
+        // deleteMany/updateMany: si la sesión se cerró en paralelo, no falla.
+        await prisma.session.updateMany({
+          where: { id: session.id },
+          data: { lastSeenAt: new Date(now) },
+        });
       }
 
       return { sessionId: session.id, user: session.user, renewedUntil };
@@ -75,9 +90,39 @@ export function createSessionService({ prisma, sessionTtlMs }: SessionServiceDep
       await prisma.session.deleteMany({ where: { tokenHash: hashToken(token) } });
     },
 
-    /** Cierra todas las sesiones del usuario (por ejemplo, al cambiar la contraseña). */
+    /** Cierra todas las sesiones del usuario (por ejemplo, al restablecer la contraseña). */
     async revokeAllForUser(userId: string): Promise<void> {
       await prisma.session.deleteMany({ where: { userId } });
+    },
+
+    /** Sesiones abiertas del usuario, la usada más recientemente primero. */
+    async listForUser(userId: string, currentSessionId: string): Promise<SessionInfo[]> {
+      const rows = await prisma.session.findMany({
+        where: { userId, expiresAt: { gt: new Date() } },
+        orderBy: [{ lastSeenAt: 'desc' }, { id: 'desc' }],
+        select: { id: true, userAgent: true, createdAt: true, lastSeenAt: true },
+      });
+      return rows.map((row) => ({
+        id: row.id,
+        userAgent: row.userAgent,
+        createdAt: row.createdAt.toISOString(),
+        lastSeenAt: row.lastSeenAt.toISOString(),
+        current: row.id === currentSessionId,
+      }));
+    },
+
+    /** Cierra UNA sesión del propio usuario. Devuelve false si no existe o es de otro. */
+    async revokeOwn(userId: string, sessionId: string): Promise<boolean> {
+      const { count } = await prisma.session.deleteMany({ where: { id: sessionId, userId } });
+      return count > 0;
+    },
+
+    /** Cierra todas las sesiones del usuario menos la actual. Devuelve cuántas cerró. */
+    async revokeOthers(userId: string, currentSessionId: string): Promise<number> {
+      const { count } = await prisma.session.deleteMany({
+        where: { userId, id: { not: currentSessionId } },
+      });
+      return count;
     },
   };
 }

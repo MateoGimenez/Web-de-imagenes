@@ -301,4 +301,14 @@ export const adminActionSchema = z.object({
   adminEmail: z.string(),
 });
 export type AdminAction = z.infer<typeof adminActionSchema>;
-export const adminActionListSchema = z.object({ items: z.array(adminActionSchema) });
+export const adminActionQuerySchema = z.object({
+  /** Solo las acciones sobre una foto, usuario, fotógrafo, etc. */
+  targetId: z.uuid().optional(),
+  ...cursorQuery,
+});
+export type AdminActionQuery = z.infer<typeof adminActionQuerySchema>;
+export const adminActionPageSchema = z.object({
+  items: z.array(adminActionSchema),
+  nextCursor: z.string().nullable(),
+});
+export type AdminActionPage = z.infer<typeof adminActionPageSchema>;

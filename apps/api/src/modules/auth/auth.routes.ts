@@ -1,4 +1,5 @@
 import {
+  changePasswordInputSchema,
   type CsrfResponse,
   forgotPasswordInputSchema,
   loginInputSchema,
@@ -6,10 +7,14 @@ import {
   type MessageResponse,
   registerInputSchema,
   resetPasswordInputSchema,
+  type RevokeSessionsResponse,
+  type SessionListResponse,
   verifyEmailInputSchema,
 } from '@app/shared';
+import { z } from 'zod';
 import { Router } from 'express';
 import type { AppConfig } from '../../config/app-config.js';
+import { HttpError } from '../../lib/http-error.js';
 import { getAuth, requireAuth } from '../../middlewares/auth-guards.js';
 import { issueCsrfToken } from '../../middlewares/csrf.js';
 import type { RateLimiters } from '../../middlewares/rate-limit.js';
@@ -95,6 +100,57 @@ export function authRouter({ auth, sessions, config, limits }: AuthRoutesDeps): 
     await auth.resetPassword(resetPasswordInputSchema.parse(req.body));
     clearSessionCookie(res, config);
     res.json(message('Tu contraseña cambió. Ya podés iniciar sesión.'));
+  });
+
+  // ---------- Con la sesión iniciada ("Mi cuenta") ----------
+
+  router.post(
+    '/change-password',
+    requireAuth,
+    limits.byUser('changePasswordFailuresPerUser', true),
+    async (req, res) => {
+      const { user, sessionId } = getAuth(req);
+      const revoked = await auth.changePassword(
+        user,
+        sessionId,
+        changePasswordInputSchema.parse(req.body),
+      );
+      res.json(
+        message(
+          revoked > 0
+            ? 'Tu contraseña cambió y cerramos tus sesiones en los otros dispositivos.'
+            : 'Tu contraseña cambió.',
+        ),
+      );
+    },
+  );
+
+  router.get('/sessions', requireAuth, async (req, res) => {
+    const { user, sessionId } = getAuth(req);
+    const body: SessionListResponse = { items: await sessions.listForUser(user.id, sessionId) };
+    res.set('Cache-Control', 'no-store').json(body);
+  });
+
+  router.post('/sessions/revoke-others', requireAuth, async (req, res) => {
+    const { user, sessionId } = getAuth(req);
+    const body: RevokeSessionsResponse = {
+      revoked: await sessions.revokeOthers(user.id, sessionId),
+    };
+    res.json(body);
+  });
+
+  router.delete('/sessions/:id', requireAuth, async (req, res) => {
+    const { user, sessionId } = getAuth(req);
+    const id = z.uuid().safeParse(req.params.id);
+    // Una sesión ajena o inexistente da 404 igual: no se revela si existe.
+    if (!id.success) throw new HttpError(404, 'NOT_FOUND', 'Sesión no encontrada');
+    if (id.data === sessionId) {
+      throw new HttpError(400, 'CURRENT_SESSION', 'Para cerrar esta sesión, usá "Salir"');
+    }
+    if (!(await sessions.revokeOwn(user.id, id.data))) {
+      throw new HttpError(404, 'NOT_FOUND', 'Sesión no encontrada');
+    }
+    res.status(204).end();
   });
 
   return router;

@@ -60,7 +60,7 @@ export function createRateLimiters(rules: RateLimitConfig, createStore: RateLimi
     byIp: (name: RateLimitName, onlyFailures = false) => limiter(name, byIp, onlyFailures),
     /** Si es true, solo cuentan los pedidos que terminan en error (p. ej. logins fallidos). */
     byEmail: (name: RateLimitName, onlyFailures = false) => limiter(name, byEmail, onlyFailures),
-    byUser: (name: RateLimitName) => limiter(name, byUser),
+    byUser: (name: RateLimitName, onlyFailures = false) => limiter(name, byUser, onlyFailures),
   };
 }
 

@@ -168,6 +168,38 @@ describe('ajustes de coins', () => {
     ).rejects.toThrow();
     await expect(prisma.adminAction.delete({ where: { id: action.id } })).rejects.toThrow();
   });
+
+  it('el registro se recorre de a páginas, de lo más nuevo a lo más viejo, sin repetir', async () => {
+    const admin = await adminUser();
+    const id = await userId((await verifiedUser(app, mailer)).email);
+    for (let i = 0; i < 5; i++) expect((await adjust(admin, id, 1)).status).toBe(201);
+
+    const seen: { id: string; createdAt: string }[] = [];
+    let cursor: string | null = null;
+    do {
+      const url = `/api/admin/actions?targetId=${id}&limit=2${cursor ? `&cursor=${cursor}` : ''}`;
+      const res = await admin.agent.get(url);
+      expect(res.status).toBe(200);
+      const page = res.body as {
+        items: { id: string; createdAt: string }[];
+        nextCursor: string | null;
+      };
+      expect(page.items.length).toBeLessThanOrEqual(2);
+      seen.push(...page.items);
+      cursor = page.nextCursor;
+    } while (cursor);
+
+    expect(seen).toHaveLength(5);
+    expect(new Set(seen.map((a) => a.id)).size).toBe(5);
+    const dates = seen.map((a) => a.createdAt);
+    expect(dates).toEqual([...dates].sort().reverse());
+
+    const all = await admin.agent.get('/api/admin/actions?limit=1');
+    expect(all.body.items).toHaveLength(1);
+    expect(all.body.nextCursor).toEqual(expect.any(String));
+    expect((await admin.agent.get('/api/admin/actions?limit=500')).status).toBe(400);
+    expect((await admin.agent.get('/api/admin/actions?cursor=x')).status).toBe(400);
+  });
 });
 
 describe('moderación', () => {

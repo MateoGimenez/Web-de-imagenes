@@ -6,6 +6,8 @@ import { TextField } from '../components/ui/Field';
 import { Container, PageBand, SectionHeading } from '../components/ui/Layout';
 import { Notice } from '../components/ui/Notice';
 import { useToast } from '../components/ui/toast-context';
+import { PasswordSection } from '../features/account/PasswordSection';
+import { SessionsSection } from '../features/account/SessionsSection';
 import { useActivateCreator, useMe, useResendVerification } from '../features/auth/use-auth';
 import { errorMessage } from '../lib/api-client';
 import { type FieldErrors, parseForm } from '../lib/forms';
@@ -72,6 +74,8 @@ export function AccountPage() {
             </p>
           )}
         </section>
+        <PasswordSection />
+        <SessionsSection />
       </Container>
     </>
   );

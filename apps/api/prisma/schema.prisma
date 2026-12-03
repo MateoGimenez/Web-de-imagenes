@@ -131,24 +131,27 @@ model CreatorProfile {
 }
 
 model Image {
-  id          String      @id @default(uuid(7)) @db.Uuid
-  creatorId   String      @map("creator_id") @db.Uuid
-  title       String
-  description String?
+  id            String      @id @default(uuid(7)) @db.Uuid
+  creatorId     String      @map("creator_id") @db.Uuid
+  title         String
+  description   String?
   // original_key apunta al archivo original en el bucket PRIVADO. Nunca se expone en la API pública.
-  originalKey String      @unique @map("original_key")
-  previewKey  String?     @map("preview_key") // borrosa / con marca de agua
-  thumbKey    String?     @map("thumb_key")
-  mimeType    String      @map("mime_type")
-  width       Int?
-  height      Int?
-  sizeBytes   Int         @map("size_bytes")
-  isPaid      Boolean     @default(false) @map("is_paid")
-  priceCoins  Int?        @map("price_coins") // obligatorio y > 0 si is_paid (CHECK en SQL)
-  status      ImageStatus @default(PROCESSING)
-  publishedAt DateTime?   @map("published_at")
-  createdAt   DateTime    @default(now()) @map("created_at")
-  updatedAt   DateTime    @updatedAt @map("updated_at")
+  originalKey   String      @unique @map("original_key")
+  previewKey    String?     @map("preview_key") // borrosa / con marca de agua
+  thumbKey      String?     @map("thumb_key")
+  // Miniatura SIN marca de agua de una imagen de pago. Solo se firma para el creador y para
+  // quien la desbloqueó (en las grillas). En las gratis es null: thumb_key ya está limpia.
+  cleanThumbKey String?     @map("clean_thumb_key")
+  mimeType      String      @map("mime_type")
+  width         Int?
+  height        Int?
+  sizeBytes     Int         @map("size_bytes")
+  isPaid        Boolean     @default(false) @map("is_paid")
+  priceCoins    Int?        @map("price_coins") // obligatorio y > 0 si is_paid (CHECK en SQL)
+  status        ImageStatus @default(PROCESSING)
+  publishedAt   DateTime?   @map("published_at")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
 
   creator      CreatorProfile    @relation(fields: [creatorId], references: [id], onDelete: Restrict)
   unlocks      Unlock[]

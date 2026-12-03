@@ -1,7 +1,7 @@
 import {
   type AdjustmentInput,
   adjustmentResponseSchema,
-  adminActionListSchema,
+  adminActionPageSchema,
   adminImagePageSchema,
   adminOverviewResponseSchema,
   adminPackageListSchema,
@@ -104,6 +104,8 @@ export const adminApi = {
       schema: adminPackageResponseSchema,
     }),
 
-  actions: (targetId?: string) =>
-    apiRequest(`/admin/actions${queryString({ targetId })}`, { schema: adminActionListSchema }),
+  actions: (targetId?: string, cursor?: string) =>
+    apiRequest(`/admin/actions${queryString({ targetId, cursor })}`, {
+      schema: adminActionPageSchema,
+    }),
 };

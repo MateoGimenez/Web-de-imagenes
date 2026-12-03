@@ -1,9 +1,9 @@
 import type { AdminAction } from '@app/shared';
 import { ErrorState } from '../../components/ui/States';
 import { errorMessage } from '../../lib/api-client';
-import { SheetSkeleton } from './AdminKit';
+import { LoadMore, SheetSkeleton } from './AdminKit';
 import { actionLabel, formatDateTime } from './labels';
-import { useAdminActions } from './use-admin';
+import { useAdminActionLog } from './use-admin';
 
 const TARGET_LABELS: Record<string, string> = {
   image: 'Foto',
@@ -15,7 +15,7 @@ const TARGET_LABELS: Record<string, string> = {
 
 /** Registro de todo lo que hizo el equipo (no se puede editar ni borrar). */
 export function ActionsSection() {
-  const actions = useAdminActions();
+  const actions = useAdminActionLog();
   return (
     <section aria-labelledby="registro" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -23,13 +23,23 @@ export function ActionsSection() {
           Registro de acciones
         </h2>
         <p className="text-sm text-ink-soft">
-          Las últimas acciones del equipo. Nadie puede editarlas ni borrarlas.
+          Todo lo que hizo el equipo, lo más nuevo primero. Nadie puede editarlo ni borrarlo.
         </p>
       </div>
       {actions.isError ? (
         <ErrorState message={errorMessage(actions.error)} onRetry={() => void actions.refetch()} />
       ) : (
-        <ActionList items={actions.data?.items} empty="Todavía no hay acciones registradas." />
+        <>
+          <ActionList
+            items={actions.data?.pages.flatMap((page) => page.items)}
+            empty="Todavía no hay acciones registradas."
+          />
+          <LoadMore
+            hasMore={actions.hasNextPage}
+            pending={actions.isFetchingNextPage}
+            onClick={() => void actions.fetchNextPage()}
+          />
+        </>
       )}
     </section>
   );

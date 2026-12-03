@@ -1,5 +1,6 @@
 import type {
-  AdminAction,
+  AdminActionPage,
+  AdminActionQuery,
   AdminOverview,
   AdminPackage,
   AdminPurchasePage,
@@ -231,12 +232,13 @@ export function createAdminService({
       }
     },
 
-    /** Últimas acciones del admin (todas o de un objetivo). */
-    async listActions(targetId?: string): Promise<AdminAction[]> {
+    /** Acciones del admin, de la más nueva a la más vieja (todas o de un objetivo). */
+    async listActions(query: AdminActionQuery): Promise<AdminActionPage> {
       const rows = await prisma.adminAction.findMany({
-        where: targetId ? { targetId } : {},
+        where: query.targetId ? { targetId: query.targetId } : {},
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: 50,
+        take: query.limit + 1,
+        ...(query.cursor && { cursor: { id: query.cursor }, skip: 1 }),
         select: {
           id: true,
           action: true,
@@ -247,11 +249,15 @@ export function createAdminService({
           admin: { select: { email: true } },
         },
       });
-      return rows.map(({ admin, createdAt, ...row }) => ({
-        ...row,
-        createdAt: createdAt.toISOString(),
-        adminEmail: admin.email,
-      }));
+      const page = rows.slice(0, query.limit);
+      return {
+        items: page.map(({ admin, createdAt, ...row }) => ({
+          ...row,
+          createdAt: createdAt.toISOString(),
+          adminEmail: admin.email,
+        })),
+        nextCursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
+      };
     },
   };
 }
