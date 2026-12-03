@@ -17,5 +17,8 @@ export const COIN_TRANSACTION_TYPES = [
 ] as const;
 export type CoinTransactionType = (typeof COIN_TRANSACTION_TYPES)[number];
 
+export const COIN_PURCHASE_STATUSES = ['PENDING', 'PAID', 'FAILED', 'REFUNDED'] as const;
+export type CoinPurchaseStatus = (typeof COIN_PURCHASE_STATUSES)[number];
+
 export const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export type AllowedImageMimeType = (typeof ALLOWED_IMAGE_MIME_TYPES)[number];

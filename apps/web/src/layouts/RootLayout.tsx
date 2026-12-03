@@ -1,5 +1,7 @@
 import { Link, Outlet, useNavigate } from 'react-router';
 import { useLogout, useMe } from '../features/auth/use-auth';
+import { formatCoins } from '../features/wallet/format';
+import { useWallet } from '../features/wallet/use-wallet';
 
 /** Estructura mínima. El diseño definitivo se hace en la etapa 6. */
 export function RootLayout() {
@@ -24,6 +26,7 @@ function UserMenu() {
   const { data, isPending } = useMe();
   const logout = useLogout();
   const navigate = useNavigate();
+  const wallet = useWallet(Boolean(data?.user));
 
   if (isPending) return null;
 
@@ -41,6 +44,11 @@ function UserMenu() {
   return (
     <nav className="flex items-center gap-4 text-sm">
       {data.user.creatorHandle && <Link to="/creador">Panel</Link>}
+      {wallet.data && (
+        <Link to="/cuenta" className="font-medium tabular-nums">
+          {formatCoins(wallet.data.wallet.balanceCoins)}
+        </Link>
+      )}
       <Link to="/cuenta">{data.user.email}</Link>
       <button
         type="button"

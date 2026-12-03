@@ -17,10 +17,17 @@ import { createAuthTokenService } from './modules/auth/auth-token.service.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
 import { createSessionService } from './modules/auth/session.service.js';
+import { unlockRouter } from './modules/coins/unlock.routes.js';
+import { createUnlockService } from './modules/coins/unlock.service.js';
+import { coinPackagesRouter, walletRouter } from './modules/coins/wallet.routes.js';
+import { createWalletService } from './modules/coins/wallet.service.js';
 import { creatorRouter } from './modules/creators/creator.routes.js';
 import { createCreatorService } from './modules/creators/creator.service.js';
 import { createImagesService } from './modules/images/images.service.js';
 import { publicCreatorsRouter, publicImagesRouter } from './modules/images/public.routes.js';
+import { createPaymentProvider } from './modules/payments/index.js';
+import { createPaymentsService } from './modules/payments/payments.service.js';
+import { webhooksRouter } from './modules/payments/webhooks.routes.js';
 import { healthRouter } from './routes/health.js';
 
 export interface AppDeps {
@@ -45,6 +52,10 @@ export function createApp(deps: AppDeps): Express {
   const auth = createAuthService({ prisma, mailer, logger, config, sessions, tokens });
   const creators = createCreatorService({ prisma, storage, logger, config: config.images });
   const images = createImagesService({ prisma, storage, logger, config: config.images });
+  const wallet = createWalletService(prisma);
+  const unlocks = createUnlockService({ prisma, config: config.coins });
+  const provider = createPaymentProvider(config.payments, config.appUrl);
+  const payments = createPaymentsService({ prisma, provider, logger });
 
   const app = express();
 
@@ -52,9 +63,11 @@ export function createApp(deps: AppDeps): Express {
   app.set('trust proxy', config.trustProxy);
   app.use(helmet());
   app.use(cors(buildCorsOptions(config.webOrigins)));
+  app.use(pinoHttp({ logger }));
+  // Webhooks antes de express.json(): la firma se verifica sobre el cuerpo crudo.
+  app.use('/api/webhooks', webhooksRouter({ payments, logger }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
-  app.use(pinoHttp({ logger }));
 
   app.use(loadSession(sessions, config));
   app.use(csrfProtection(config));
@@ -63,7 +76,10 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/auth', authRouter({ auth, sessions, config }));
   app.use('/api/creator', creatorRouter({ creators, images, config }));
   app.use('/api/creators', publicCreatorsRouter({ creators, images, config }));
+  app.use('/api/images', unlockRouter({ unlocks, config }));
   app.use('/api/images', publicImagesRouter({ creators, images, config }));
+  app.use('/api/wallet', walletRouter({ wallet, payments, config }));
+  app.use('/api/coin-packages', coinPackagesRouter(payments));
   if (deps.localStorage) app.use(LOCAL_STORAGE_ROUTE, localStorageRouter(deps.localStorage));
 
   app.use(notFoundHandler);

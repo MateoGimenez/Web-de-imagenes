@@ -15,6 +15,9 @@ const originListSchema = z
 
 const httpUrl = z.url({ protocol: /^https?$/ });
 
+/** La pasarela de prueba: necesita su secreto y está prohibida en producción. */
+const isMockPayments = (provider: string) => provider === 'mock';
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -65,6 +68,14 @@ const envSchema = z
     PRICE_MAX_COINS: z.coerce.number().int().min(1).max(1_000_000).default(10_000),
     /** Cómo se ve la vista previa de una imagen de pago. */
     PREVIEW_STYLE: z.enum(['watermark', 'blur']).default('watermark'),
+
+    // --- Coins y pagos (valores a confirmar con el cliente) ---
+    /** Comisión de la plataforma en cada desbloqueo, en % entero (0 a 100). */
+    PLATFORM_FEE_PERCENT: z.coerce.number().int().min(0).max(100).default(20),
+    /** Pasarela de pago. Por ahora solo la de prueba; Mercado Pago o Stripe llegan en la etapa 5. */
+    PAYMENT_PROVIDER: z.enum(['mock']).default('mock'),
+    /** Secreto con el que se firman los webhooks de la pasarela de prueba. */
+    MOCK_PAYMENT_WEBHOOK_SECRET: z.string().min(32, 'Debe tener al menos 32 caracteres').optional(),
   })
   .refine((env) => env.PRICE_MIN_COINS <= env.PRICE_MAX_COINS, {
     path: ['PRICE_MAX_COINS'],
@@ -83,6 +94,14 @@ const envSchema = z
   .refine((env) => env.NODE_ENV !== 'production' || env.STORAGE_DRIVER === 's3', {
     path: ['STORAGE_DRIVER'],
     error: 'En producción las imágenes tienen que ir a R2/S3',
+  })
+  .refine((env) => !isMockPayments(env.PAYMENT_PROVIDER) || env.MOCK_PAYMENT_WEBHOOK_SECRET, {
+    path: ['MOCK_PAYMENT_WEBHOOK_SECRET'],
+    error: 'Con PAYMENT_PROVIDER=mock hace falta MOCK_PAYMENT_WEBHOOK_SECRET',
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || !isMockPayments(env.PAYMENT_PROVIDER), {
+    path: ['PAYMENT_PROVIDER'],
+    error: 'En producción no se puede usar la pasarela de prueba (mock)',
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.MAIL_TRANSPORT === 'smtp', {
     path: ['MAIL_TRANSPORT'],

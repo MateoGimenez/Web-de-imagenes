@@ -45,6 +45,15 @@ docker compose --profile s3 up -d   # MinIO en :9000 (consola :9001) + bucket pr
 
 y en el `.env` poné `STORAGE_DRIVER=s3` con los valores de MinIO que están comentados en `.env.example`.
 
+**Paquetes de coins de ejemplo** (para probar compras en desarrollo):
+
+```bash
+pnpm --filter @app/api packages:seed
+```
+
+Con `PAYMENT_PROVIDER=mock`, al comprar te lleva a `/pagos/prueba/:id`, una pasarela de prueba
+con botones "Aprobar pago" / "Rechazar". No se cobra dinero real.
+
 **Crear un admin:** no hay endpoint para eso a propósito. Registrá el usuario y después:
 
 ```bash
@@ -126,6 +135,53 @@ Cómo se protege el original:
   re-codifica la imagen sin metadatos (se borran EXIF y GPS).
 - Imágenes ocultas: no aparecen en público, pero quien ya pagó las sigue pudiendo abrir.
 
+## Billetera, compras y desbloqueos
+
+| Endpoint                                  | Qué hace                                                     | Límite              |
+| ----------------------------------------- | ------------------------------------------------------------ | ------------------- |
+| `GET /api/coin-packages`                  | Paquetes de coins a la venta (público)                       |                     |
+| `GET /api/wallet`                         | Mi saldo                                                     |                     |
+| `GET /api/wallet/transactions`            | Mis movimientos, paginados (`?cursor=&limit=`)               |                     |
+| `POST /api/wallet/purchases`              | Inicia una compra (`{ packageId }`) y devuelve `checkoutUrl` | 20/hora por usuario |
+| `GET /api/wallet/purchases/:id`           | Estado de una compra mía                                     |                     |
+| `POST /api/wallet/purchases/:id/simulate` | **Solo pasarela de prueba:** aprobar o rechazar el pago      |                     |
+| `POST /api/webhooks/payments/mock`        | Webhook de la pasarela (firma HMAC, sin sesión ni CSRF)      |                     |
+| `POST /api/images/:id/unlock`             | Desbloquea una imagen con coins (201 nuevo / 200 ya estaba)  | 30/min por usuario  |
+
+Comprar y desbloquear exigen el email confirmado. Pantallas (provisorias, etapa 6): saldo, compra
+e historial en `/cuenta`, botón "Desbloquear" en `/c/:handle` y la pasarela de prueba en `/pagos/prueba/:id`.
+
+Cómo se protege el dinero:
+
+- **Solo el backend mueve coins.** Todos los cambios de saldo pasan por
+  `apps/api/src/modules/coins/ledger.ts`, dentro de una transacción y con la wallet bloqueada.
+  Cada cambio deja una fila inmutable en `coin_transactions` con el saldo resultante.
+- **Comprar coins** crea la compra en `PENDING` (con coins y precio "congelados") y manda al
+  usuario a la pasarela. Las coins se acreditan **solo** cuando llega el webhook con firma válida
+  (`apps/api/src/modules/payments/`): se bloquea la compra (`FOR UPDATE`), se verifica que el monto
+  y la moneda coincidan y se acredita una sola vez. Un webhook repetido no suma de nuevo; un
+  segundo pago distinto para la misma compra, o un id de pago ya usado, no acreditan y quedan
+  en el log como error para revisar a mano.
+- **Firma de la pasarela de prueba:** `X-Mock-Signature: t=<unix>,v1=<HMAC-SHA256>` sobre
+  `t.cuerpo`, con `MOCK_PAYMENT_WEBHOOK_SECRET`. Se rechazan firmas inválidas y webhooks de más
+  de 5 minutos. El botón "Aprobar pago" arma un webhook firmado y lo pasa por la misma
+  verificación que uno real. La pasarela de prueba no arranca con `NODE_ENV=production`.
+- **Desbloquear** es una sola transacción (`apps/api/src/modules/coins/unlock.service.ts`):
+  1. Lee la imagen con `FOR SHARE` (el creador no puede cambiar el precio a mitad de camino).
+  2. Bloquea las wallets del comprador y del creador con `SELECT … FOR UPDATE`, siempre en el
+     mismo orden (evita deadlocks).
+  3. Si ya estaba desbloqueada, responde 200 sin cobrar (idempotente). El `UNIQUE (user, image)`
+     de la base es la última barrera.
+  4. Verifica el saldo (402 `INSUFFICIENT_COINS` si no alcanza), crea el unlock y registra:
+     `UNLOCK_SPEND` (−precio) al comprador, `UNLOCK_EARN` (+precio) y `FEE` (−comisión) al creador.
+- **Comisión:** `PLATFORM_FEE_PERCENT` (entero de 0 a 100). Se calcula con enteros y se redondea
+  hacia abajo: la fracción queda para el creador (precio 7 al 20 % → comisión 1, creador 6).
+  La ganancia de la plataforma es la suma de los movimientos `FEE` (o de `unlocks.fee_coins`).
+- **Tests de dinero** (`apps/api/test/unlock.test.ts`, `payments.test.ts`): pedidos simultáneos
+  de la misma imagen, saldo justo para una sola de dos, desbloqueos cruzados entre creadores,
+  webhooks repetidos y simultáneos, firmas falsas o vencidas, montos que no coinciden, y que el
+  saldo siempre sea igual a la suma de los movimientos.
+
 ## Reglas de integridad en la base de datos
 
 Además de la validación en la API, Postgres rechaza estados inválidos
@@ -143,12 +199,13 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 
 ## Decisiones pendientes del cliente
 
-- Pasarela de pago: Mercado Pago o Stripe (`PAYMENT_PROVIDER`).
-- Porcentaje de comisión de la plataforma (`PLATFORM_FEE_PERCENT`).
+- Pasarela de pago: Mercado Pago o Stripe (`PAYMENT_PROVIDER`). Hoy solo existe `mock`.
+- Porcentaje de comisión de la plataforma (`PLATFORM_FEE_PERCENT`, hoy 20 % de ejemplo) y si
+  el redondeo favorece al creador (actual) o a la plataforma.
 - Retiros de creadores (`PAYOUT`): si existen, cómo y con qué mínimos.
 - Límites de precio por imagen (`PRICE_MIN_COINS`/`PRICE_MAX_COINS`) y tamaño máximo de subida (`MAX_UPLOAD_MB`).
 - Vista previa de pago con marca de agua o desenfocada (`PREVIEW_STYLE`).
-- Paquetes de coins y sus precios.
+- Paquetes de coins, sus precios y la moneda (hay 3 de ejemplo en ARS con `packages:seed`).
 - Proveedor de emails en producción (Resend, Amazon SES, etc.): solo hace falta configurar SMTP.
 
 ## Pendientes técnicos
@@ -161,3 +218,11 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - Cambiar `PREVIEW_STYLE` no regenera las imágenes ya subidas (haría falta un script).
 - El admin todavía no puede ver originales para moderar (etapa 7).
 - Las imágenes de MinIO en `docker-compose.yml` no se pudieron verificar desde el entorno de desarrollo.
+- Ganancias del creador y coins compradas están en la **misma** wallet (las ganancias se pueden
+  gastar). Si se habilitan retiros, hace falta separar el saldo "retirable" (etapa 5 o 7).
+- Devoluciones y contracargos de la pasarela (`REFUNDED`): todavía no se procesan (etapa 5).
+- Las compras `PENDING` que nunca se pagan quedan así; falta una limpieza periódica.
+- El admin todavía no ve compras, comisiones ni puede hacer ajustes (`ADJUSTMENT`) (etapa 7).
+- Quien desbloqueó una imagen sigue viendo la vista previa con marca de agua en la galería
+  (el original lo abre con "Ver original"). Falta una sección "Mis desbloqueos" (etapa 6).
+- Los paquetes de coins se cargan por script; el admin los va a gestionar en la etapa 7.

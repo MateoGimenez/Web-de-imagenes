@@ -66,6 +66,7 @@ afterAll(() => {
 });
 
 export const TEST_ORIGIN = 'http://localhost:5173';
+export const TEST_WEBHOOK_SECRET = 'secreto-de-webhooks-de-test-de-32-caracteres';
 
 export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   return {
@@ -86,6 +87,12 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
       originalUrlTtlSeconds: 120,
       previewUrlTtlSeconds: 300,
       previewStyle: 'watermark',
+    },
+    coins: { platformFeePercent: 20 },
+    payments: {
+      provider: 'mock',
+      webhookSecret: TEST_WEBHOOK_SECRET,
+      webhookToleranceSeconds: 300,
     },
     ...overrides,
   };

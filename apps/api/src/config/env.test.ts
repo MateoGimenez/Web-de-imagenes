@@ -7,6 +7,7 @@ const validEnv = {
   APP_URL: 'http://localhost:5173/',
   SESSION_SECRET: 'x'.repeat(32),
   STORAGE_DRIVER: 'local',
+  MOCK_PAYMENT_WEBHOOK_SECRET: 'y'.repeat(32),
 };
 
 describe('loadEnv', () => {
@@ -82,5 +83,24 @@ describe('loadEnv', () => {
         MAIL_TRANSPORT: 'console',
       }),
     ).toThrow(/MAIL_TRANSPORT/);
+  });
+
+  it('comisión entera entre 0 y 100 (por defecto 20)', () => {
+    expect(loadEnv(validEnv).PLATFORM_FEE_PERCENT).toBe(20);
+    expect(loadEnv({ ...validEnv, PLATFORM_FEE_PERCENT: '0' }).PLATFORM_FEE_PERCENT).toBe(0);
+    expect(() => loadEnv({ ...validEnv, PLATFORM_FEE_PERCENT: '12.5' })).toThrow(
+      /PLATFORM_FEE_PERCENT/,
+    );
+    expect(() => loadEnv({ ...validEnv, PLATFORM_FEE_PERCENT: '101' })).toThrow(
+      /PLATFORM_FEE_PERCENT/,
+    );
+  });
+
+  it('la pasarela de prueba exige su secreto y está prohibida en producción', () => {
+    const { MOCK_PAYMENT_WEBHOOK_SECRET: _omit, ...withoutSecret } = validEnv;
+    expect(() => loadEnv(withoutSecret)).toThrow(/MOCK_PAYMENT_WEBHOOK_SECRET/);
+    expect(() =>
+      loadEnv({ ...validEnv, NODE_ENV: 'production', APP_URL: 'https://ejemplo.com' }),
+    ).toThrow(/PAYMENT_PROVIDER/);
   });
 });

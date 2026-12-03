@@ -3,6 +3,7 @@ import { type SubmitEvent, useState } from 'react';
 import { Link } from 'react-router';
 import { Alert, SubmitButton, TextField } from '../components/form';
 import { useActivateCreator, useMe, useResendVerification } from '../features/auth/use-auth';
+import { WalletPanel } from '../features/wallet/WalletPanel';
 import { errorMessage } from '../lib/api-client';
 import { type FieldErrors, parseForm } from '../lib/forms';
 
@@ -26,6 +27,7 @@ export function AccountPage() {
         <Row label="Email confirmado" value={user.emailVerified ? 'Sí' : 'No'} />
         {user.creatorHandle && <Row label="Perfil de creador" value={`@${user.creatorHandle}`} />}
       </dl>
+      <WalletPanel canBuy={user.emailVerified} />
       {user.creatorHandle && (
         <div className="flex flex-wrap gap-4">
           <Link to="/creador" className="rounded-lg bg-neutral-900 px-4 py-2 text-white">

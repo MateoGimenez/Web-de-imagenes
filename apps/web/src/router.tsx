@@ -10,6 +10,7 @@ import { RegisterPage } from './pages/auth/RegisterPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage';
 import { HomePage } from './pages/HomePage';
+import { MockCheckoutPage } from './pages/MockCheckoutPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 export const router = createBrowserRouter([
@@ -29,6 +30,7 @@ export const router = createBrowserRouter([
         children: [
           { path: 'cuenta', element: <AccountPage /> },
           { path: 'creador', element: <CreatorDashboardPage /> },
+          { path: 'pagos/prueba/:purchaseId', element: <MockCheckoutPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

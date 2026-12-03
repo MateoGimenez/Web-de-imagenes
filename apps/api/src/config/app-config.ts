@@ -22,6 +22,10 @@ export interface RateLimitConfig {
   originalUrlPerUser: RateLimitRule;
   /** Subidas de imágenes por creador. */
   uploadPerUser: RateLimitRule;
+  /** Desbloqueos de imágenes por usuario. */
+  unlockPerUser: RateLimitRule;
+  /** Compras de coins iniciadas por usuario. */
+  purchasePerUser: RateLimitRule;
 }
 
 export interface ImagesConfig {
@@ -32,6 +36,19 @@ export interface ImagesConfig {
   originalUrlTtlSeconds: number;
   previewUrlTtlSeconds: number;
   previewStyle: 'watermark' | 'blur';
+}
+
+export interface CoinsConfig {
+  /** % entero de cada desbloqueo que se queda la plataforma (PENDIENTE de definir con el cliente). */
+  platformFeePercent: number;
+}
+
+/** Pasarela de pago. Etapa 5: se agregan Mercado Pago / Stripe como otras variantes. */
+export interface PaymentsConfig {
+  provider: 'mock';
+  webhookSecret: string;
+  /** Antigüedad máxima aceptada de un webhook firmado (frena reenvíos viejos). */
+  webhookToleranceSeconds: number;
 }
 
 /** Configuración ya interpretada que usa la app. Se arma desde el entorno. */
@@ -46,6 +63,8 @@ export interface AppConfig {
   passwordResetTtlMs: number;
   rateLimits: RateLimitConfig;
   images: ImagesConfig;
+  coins: CoinsConfig;
+  payments: PaymentsConfig;
 }
 
 const MINUTE = 60_000;
@@ -61,6 +80,8 @@ export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
   resendVerificationPerUser: { windowMs: HOUR, limit: 3 },
   originalUrlPerUser: { windowMs: MINUTE, limit: 30 },
   uploadPerUser: { windowMs: HOUR, limit: 60 },
+  unlockPerUser: { windowMs: MINUTE, limit: 30 },
+  purchasePerUser: { windowMs: HOUR, limit: 20 },
 };
 
 export function buildAppConfig(env: Env): AppConfig {
@@ -83,5 +104,17 @@ export function buildAppConfig(env: Env): AppConfig {
       previewUrlTtlSeconds: env.PREVIEW_URL_TTL_SECONDS,
       previewStyle: env.PREVIEW_STYLE,
     },
+    coins: { platformFeePercent: env.PLATFORM_FEE_PERCENT },
+    payments: buildPaymentsConfig(env),
+  };
+}
+
+function buildPaymentsConfig(env: Env): PaymentsConfig {
+  // loadEnv ya exige el secreto cuando la pasarela es la de prueba.
+  if (!env.MOCK_PAYMENT_WEBHOOK_SECRET) throw new Error('Falta MOCK_PAYMENT_WEBHOOK_SECRET');
+  return {
+    provider: env.PAYMENT_PROVIDER,
+    webhookSecret: env.MOCK_PAYMENT_WEBHOOK_SECRET,
+    webhookToleranceSeconds: 5 * 60,
   };
 }

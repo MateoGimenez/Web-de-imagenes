@@ -1,8 +1,12 @@
 import type { PublicImage } from '@app/shared';
-import { useParams } from 'react-router';
+import type { ReactNode } from 'react';
+import { Link, useParams } from 'react-router';
 import { Alert } from '../components/form';
+import { useMe } from '../features/auth/use-auth';
 import { canOpenOriginal, priceLabel } from '../features/images/price';
 import { useCreator, useGallery, useOpenOriginal } from '../features/images/use-images';
+import { formatCoins } from '../features/wallet/format';
+import { useUnlockImage } from '../features/wallet/use-wallet';
 import { ApiError, errorMessage } from '../lib/api-client';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -47,6 +51,8 @@ export function CreatorProfilePage() {
 function Gallery({ handle }: { handle: string }) {
   const gallery = useGallery(handle);
   const original = useOpenOriginal();
+  const unlock = useUnlockImage();
+  const isLoggedIn = Boolean(useMe().data?.user);
 
   if (gallery.isPending) return <p className="text-neutral-500">Cargando imágenes…</p>;
   if (gallery.isError) return <Alert tone="error">{errorMessage(gallery.error)}</Alert>;
@@ -57,6 +63,7 @@ function Gallery({ handle }: { handle: string }) {
   return (
     <div className="space-y-4">
       {original.error && <Alert tone="error">{errorMessage(original.error)}</Alert>}
+      <UnlockFeedback unlock={unlock} />
       <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         {images.map((image) => (
           <GalleryItem
@@ -66,6 +73,25 @@ function Gallery({ handle }: { handle: string }) {
               original.open(image.id);
             }}
             pending={original.isPending}
+            unlockAction={
+              isLoggedIn ? (
+                <UnlockButton
+                  image={image}
+                  pending={unlock.isPending && unlock.variables === image.id}
+                  disabled={unlock.isPending}
+                  onUnlock={() => {
+                    unlock.mutate(image.id);
+                  }}
+                />
+              ) : (
+                <Link
+                  to="/ingresar"
+                  className="block w-full rounded-lg border border-neutral-300 px-3 py-1.5 text-center text-sm"
+                >
+                  Ingresá para desbloquear
+                </Link>
+              )
+            }
           />
         ))}
       </ul>
@@ -87,10 +113,12 @@ function GalleryItem({
   image,
   onOpenOriginal,
   pending,
+  unlockAction,
 }: {
   image: PublicImage;
   onOpenOriginal: () => void;
   pending: boolean;
+  unlockAction: ReactNode;
 }) {
   return (
     <li className="overflow-hidden rounded-xl bg-white shadow-sm">
@@ -115,16 +143,64 @@ function GalleryItem({
             Ver original
           </button>
         ) : (
-          <button
-            type="button"
-            disabled
-            title="Los desbloqueos con coins llegan en la etapa 4"
-            className="w-full rounded-lg border border-neutral-300 px-3 py-1.5 text-sm text-neutral-500"
-          >
-            Desbloquear (próximamente)
-          </button>
+          unlockAction
         )}
       </div>
     </li>
+  );
+}
+
+function UnlockButton({
+  image,
+  pending,
+  disabled,
+  onUnlock,
+}: {
+  image: PublicImage;
+  pending: boolean;
+  disabled: boolean;
+  onUnlock: () => void;
+}) {
+  const price = formatCoins(image.priceCoins ?? 0);
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => {
+        // Se gastan coins: se pide confirmación (el diseño final llega en la etapa 6).
+        if (window.confirm(`¿Desbloquear "${image.title}" por ${price}?`)) onUnlock();
+      }}
+      className="w-full rounded-lg border border-neutral-900 px-3 py-1.5 text-sm font-medium disabled:opacity-60"
+    >
+      {pending ? 'Desbloqueando…' : `Desbloquear por ${price}`}
+    </button>
+  );
+}
+
+/** Resultado del último desbloqueo: éxito, falta de saldo (con link para comprar) u otro error. */
+function UnlockFeedback({ unlock }: { unlock: ReturnType<typeof useUnlockImage> }) {
+  if (unlock.isSuccess) {
+    return (
+      <Alert tone="success">
+        {unlock.data.alreadyUnlocked
+          ? 'Ya tenías esta imagen desbloqueada.'
+          : `¡Desbloqueada! Te quedan ${formatCoins(unlock.data.balanceCoins)}.`}
+      </Alert>
+    );
+  }
+  if (!unlock.isError) return null;
+  const needsCoins = unlock.error instanceof ApiError && unlock.error.code === 'INSUFFICIENT_COINS';
+  return (
+    <Alert tone="error">
+      {errorMessage(unlock.error)}
+      {needsCoins && (
+        <>
+          {' '}
+          <Link to="/cuenta" className="font-medium underline">
+            Comprar coins
+          </Link>
+        </>
+      )}
+    </Alert>
   );
 }
