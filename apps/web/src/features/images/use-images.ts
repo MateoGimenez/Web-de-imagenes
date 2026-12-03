@@ -1,4 +1,4 @@
-import type { UpdateImageInput } from '@app/shared';
+import type { UpdateCreatorProfileInput, UpdateImageInput } from '@app/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { imagesApi } from './images-api';
 
@@ -9,6 +9,77 @@ import { imagesApi } from './images-api';
 const SIGNED_URL_STALE_MS = 2 * 60_000;
 
 const MY_IMAGES_KEY = ['creator', 'images'] as const;
+
+/** Creadores para el inicio. */
+export function useCreators() {
+  return useInfiniteQuery({
+    queryKey: ['creators', 'list'],
+    queryFn: ({ pageParam }) => imagesApi.creators(pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    staleTime: SIGNED_URL_STALE_MS,
+    refetchInterval: SIGNED_URL_STALE_MS,
+  });
+}
+
+/** Una imagen suelta (cuando se abre un enlace ?foto= que no está en la página cargada). */
+export function useImage(id: string | null) {
+  return useQuery({
+    queryKey: ['images', id],
+    queryFn: () => imagesApi.image(id ?? ''),
+    enabled: id !== null,
+    staleTime: SIGNED_URL_STALE_MS,
+    retry: false,
+  });
+}
+
+/**
+ * URL firmada del original para mostrarlo en el visor. Vence a los 2 minutos:
+ * se reutiliza 1 minuto y después se pide otra (hay rate limit, no pedirla en cada render).
+ */
+export function useOriginalUrl(imageId: string | null) {
+  return useQuery({
+    queryKey: ['images', imageId, 'original'],
+    queryFn: () => imagesApi.originalUrl(imageId ?? ''),
+    enabled: imageId !== null,
+    staleTime: 60_000,
+    gcTime: 90_000,
+    retry: false,
+  });
+}
+
+/** "Mis fotos". */
+export function useMyUnlocks() {
+  return useInfiniteQuery({
+    queryKey: ['unlocks'],
+    queryFn: ({ pageParam }) => imagesApi.myUnlocks(pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    staleTime: SIGNED_URL_STALE_MS,
+    refetchInterval: SIGNED_URL_STALE_MS,
+  });
+}
+
+export function useCreatorStats() {
+  return useQuery({ queryKey: ['creator', 'stats'], queryFn: imagesApi.stats });
+}
+
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateCreatorProfileInput) => imagesApi.updateProfile(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['creators'] }),
+  });
+}
+
+export function useUploadProfileImage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ kind, file }: { kind: 'avatar' | 'cover'; file: File }) =>
+      imagesApi.uploadProfileImage(kind, file),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['creators'] }),
+  });
+}
 
 export function useCreator(handle: string) {
   return useQuery({

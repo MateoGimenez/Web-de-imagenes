@@ -1,54 +1,87 @@
 import { activateCreatorInputSchema, type SessionUser } from '@app/shared';
-import { type SubmitEvent, useState } from 'react';
-import { Link } from 'react-router';
-import { Alert, SubmitButton, TextField } from '../components/form';
+import { type SubmitEvent, useEffect, useState } from 'react';
+import { useLocation } from 'react-router';
+import { Button, ButtonLink } from '../components/ui/Button';
+import { TextField } from '../components/ui/Field';
+import { Container, PageBand, SectionHeading } from '../components/ui/Layout';
+import { Notice } from '../components/ui/Notice';
+import { useToast } from '../components/ui/toast-context';
 import { useActivateCreator, useMe, useResendVerification } from '../features/auth/use-auth';
-import { WalletPanel } from '../features/wallet/WalletPanel';
 import { errorMessage } from '../lib/api-client';
 import { type FieldErrors, parseForm } from '../lib/forms';
 
 const ROLE_LABELS: Record<SessionUser['role'], string> = {
   USER: 'Usuario',
-  CREATOR: 'Creador',
+  CREATOR: 'Fotógrafo',
   ADMIN: 'Administrador',
 };
 
 export function AccountPage() {
   const { data } = useMe();
   const user = data?.user;
+  const location = useLocation();
+
+  useEffect(() => {
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, [location.hash]);
+
   if (!user) return null; // RequireAuth ya garantiza la sesión.
 
   return (
-    <section className="mx-auto max-w-lg space-y-6">
-      <h1 className="text-2xl font-semibold">Mi cuenta</h1>
-      <dl className="space-y-2 rounded-2xl bg-white p-6 shadow-sm">
-        <Row label="Email" value={user.email} />
-        <Row label="Rol" value={ROLE_LABELS[user.role]} />
-        <Row label="Email confirmado" value={user.emailVerified ? 'Sí' : 'No'} />
-        {user.creatorHandle && <Row label="Perfil de creador" value={`@${user.creatorHandle}`} />}
-      </dl>
-      <WalletPanel canBuy={user.emailVerified} />
-      {user.creatorHandle && (
-        <div className="flex flex-wrap gap-4">
-          <Link to="/creador" className="rounded-lg bg-neutral-900 px-4 py-2 text-white">
-            Ir al panel de creador
-          </Link>
-          <Link to={`/c/${user.creatorHandle}`} className="px-4 py-2 underline">
-            Ver mi perfil público
-          </Link>
-        </div>
-      )}
-      {!user.emailVerified && <ResendVerification />}
-      {user.emailVerified && !user.creatorHandle && <ActivateCreatorForm />}
-    </section>
+    <>
+      <title>Mi cuenta</title>
+      <PageBand title="Mi cuenta" meta={user.email} />
+      <Container className="mt-10 grid gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <section className="space-y-4">
+          <SectionHeading>Datos</SectionHeading>
+          <dl className="divide-y divide-rule">
+            <Row label="Email" value={user.email} />
+            <Row label="Tipo de cuenta" value={ROLE_LABELS[user.role]} />
+            <Row label="Email confirmado" value={user.emailVerified ? 'Sí' : 'Todavía no'} />
+            {user.creatorHandle && <Row label="Perfil público" value={`@${user.creatorHandle}`} />}
+          </dl>
+          {!user.emailVerified && <ResendVerification />}
+          <div className="flex flex-wrap gap-3 pt-2">
+            <ButtonLink to="/mis-fotos" variant="outline">
+              Mis fotos
+            </ButtonLink>
+            <ButtonLink to="/billetera" variant="outline">
+              Billetera
+            </ButtonLink>
+          </div>
+        </section>
+        <section id="fotografo" className="scroll-mt-24 space-y-4">
+          <SectionHeading>Perfil de fotógrafo</SectionHeading>
+          {user.creatorHandle ? (
+            <div className="space-y-4">
+              <p className="text-ink-soft">
+                Tu perfil está activo. Subí fotos, poné precios y mirá tus ventas desde el panel.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <ButtonLink to="/creador">Ir al panel</ButtonLink>
+                <ButtonLink to={`/c/${user.creatorHandle}`} variant="outline">
+                  Ver mi perfil público
+                </ButtonLink>
+              </div>
+            </div>
+          ) : user.emailVerified ? (
+            <ActivateCreatorForm />
+          ) : (
+            <p className="text-ink-soft">
+              Confirmá tu email para activar tu perfil de fotógrafo y empezar a publicar.
+            </p>
+          )}
+        </section>
+      </Container>
+    </>
   );
 }
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-4">
-      <dt className="text-neutral-500">{label}</dt>
-      <dd className="font-medium">{value}</dd>
+    <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3">
+      <dt className="text-ink-soft">{label}</dt>
+      <dd className="font-semibold break-all">{value}</dd>
     </div>
   );
 }
@@ -56,20 +89,22 @@ function Row({ label, value }: { label: string; value: string }) {
 function ResendVerification() {
   const resend = useResendVerification();
   return (
-    <div className="space-y-3 rounded-2xl bg-white p-6 shadow-sm">
-      <p>Confirmá tu email para comprar coins, desbloquear imágenes o ser creador.</p>
-      {resend.isSuccess && <Alert tone="success">{resend.data.message}</Alert>}
-      {resend.isError && <Alert tone="error">{errorMessage(resend.error)}</Alert>}
-      <button
-        type="button"
+    <div className="space-y-3 bg-club-soft p-4">
+      <p className="font-medium">
+        Confirmá tu email para comprar coins, desbloquear fotos o ser fotógrafo.
+      </p>
+      {resend.isSuccess && <Notice tone="success">{resend.data.message}</Notice>}
+      {resend.isError && <Notice tone="error">{errorMessage(resend.error)}</Notice>}
+      <Button
+        variant="ink"
+        size="sm"
+        pending={resend.isPending}
         onClick={() => {
           resend.mutate();
         }}
-        disabled={resend.isPending}
-        className="rounded-lg border border-neutral-300 px-4 py-2 disabled:opacity-60"
       >
         Reenviar email de confirmación
-      </button>
+      </Button>
     </div>
   );
 }
@@ -77,25 +112,45 @@ function ResendVerification() {
 function ActivateCreatorForm() {
   const activate = useActivateCreator();
   const [errors, setErrors] = useState<FieldErrors>({});
+  const toast = useToast();
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsed = parseForm(activateCreatorInputSchema, event.currentTarget);
     setErrors(parsed.ok ? {} : parsed.errors);
-    if (parsed.ok) activate.mutate(parsed.data);
+    if (parsed.ok) {
+      activate.mutate(parsed.data, {
+        onSuccess: () => {
+          toast({ message: '¡Listo! Ya podés publicar fotos desde el panel.' });
+        },
+      });
+    }
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      noValidate
-      className="space-y-4 rounded-2xl bg-white p-6 shadow-sm"
-    >
-      <h2 className="text-lg font-semibold">Activar perfil de creador</h2>
-      <TextField name="displayName" label="Nombre público" error={errors.displayName} />
-      <TextField name="handle" label="Usuario (para tu enlace público)" error={errors.handle} />
-      {activate.isError && <Alert tone="error">{errorMessage(activate.error)}</Alert>}
-      <SubmitButton pending={activate.isPending}>Activar</SubmitButton>
+    <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <p className="text-ink-soft">
+        Activá tu perfil para publicar fotos y venderlas con coins. Elegí cómo te van a ver.
+      </p>
+      <TextField
+        name="displayName"
+        label="Nombre público"
+        hint="Tu nombre o el de tu estudio. Aparece grande en tu perfil."
+        autoComplete="name"
+        error={errors.displayName}
+      />
+      <TextField
+        name="handle"
+        label="Usuario"
+        hint="Para tu enlace: /c/usuario. Minúsculas, números, guion o guion bajo."
+        autoCapitalize="none"
+        spellCheck={false}
+        error={errors.handle}
+      />
+      {activate.isError && <Notice tone="error">{errorMessage(activate.error)}</Notice>}
+      <Button type="submit" pending={activate.isPending} pendingLabel="Activando…">
+        Activar perfil de fotógrafo
+      </Button>
     </form>
   );
 }

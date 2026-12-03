@@ -1,7 +1,10 @@
 import { loginInputSchema } from '@app/shared';
 import { type SubmitEvent, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Alert, FormCard, SubmitButton, TextField } from '../../components/form';
+import { Button } from '../../components/ui/Button';
+import { TextField } from '../../components/ui/Field';
+import { Notice } from '../../components/ui/Notice';
+import { AuthShell } from '../../features/auth/AuthShell';
 import { useLogin } from '../../features/auth/use-auth';
 import { errorMessage } from '../../lib/api-client';
 import { type FieldErrors, parseForm, safeNextPath } from '../../lib/forms';
@@ -11,6 +14,8 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [errors, setErrors] = useState<FieldErrors>({});
+  const next = safeNextPath(searchParams.get('next'));
+  const registerLink = next === '/' ? '/registro' : `/registro?next=${encodeURIComponent(next)}`;
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -19,13 +24,25 @@ export function LoginPage() {
     if (!parsed.ok) return;
 
     login.mutate(parsed.data, {
-      onSuccess: () => void navigate(safeNextPath(searchParams.get('next')), { replace: true }),
+      onSuccess: () => void navigate(next, { replace: true }),
     });
   }
 
   return (
-    <FormCard title="Iniciar sesión">
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+    <AuthShell
+      title="Ingresar"
+      intro="Entrá para desbloquear fotos, ver las tuyas y manejar tu billetera."
+      footer={
+        <p>
+          ¿No tenés cuenta?{' '}
+          <Link to={registerLink} className="font-semibold underline">
+            Creá una
+          </Link>
+        </p>
+      }
+    >
+      <title>Ingresar</title>
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
         <TextField
           name="email"
           type="email"
@@ -40,17 +57,22 @@ export function LoginPage() {
           autoComplete="current-password"
           error={errors.password}
         />
-        {login.isError && <Alert tone="error">{errorMessage(login.error)}</Alert>}
-        <SubmitButton pending={login.isPending}>Ingresar</SubmitButton>
+        {login.isError && <Notice tone="error">{errorMessage(login.error)}</Notice>}
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          pending={login.isPending}
+          pendingLabel="Ingresando…"
+        >
+          Ingresar
+        </Button>
+        <p className="text-sm">
+          <Link to="/recuperar-clave" className="underline">
+            Olvidé mi contraseña
+          </Link>
+        </p>
       </form>
-      <div className="flex justify-between text-sm">
-        <Link to="/recuperar-clave" className="underline">
-          Olvidé mi contraseña
-        </Link>
-        <Link to="/registro" className="underline">
-          Crear cuenta
-        </Link>
-      </div>
-    </FormCard>
+    </AuthShell>
   );
 }

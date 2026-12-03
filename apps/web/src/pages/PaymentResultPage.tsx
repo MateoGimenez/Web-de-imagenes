@@ -1,9 +1,20 @@
-import { Link, useParams } from 'react-router';
-import { Alert } from '../components/form';
-import { formatCoins, formatMoney } from '../features/wallet/format';
+import type { CoinPurchaseStatus } from '@app/shared';
+import { useParams } from 'react-router';
+import { Notice } from '../components/ui/Notice';
+import { Spinner } from '../components/ui/Spinner';
+import { ErrorState, Loading } from '../components/ui/States';
+import { AfterPaymentLinks, PurchaseReceipt } from '../features/payments/PurchaseReceipt';
+import { formatCoins } from '../features/wallet/format';
 import { usePurchaseUntilSettled } from '../features/wallet/use-wallet';
 import { ApiError, errorMessage } from '../lib/api-client';
 import { NotFoundPage } from './NotFoundPage';
+
+const TITLES: Record<CoinPurchaseStatus, string> = {
+  PENDING: 'Confirmando el pago',
+  PAID: 'Pago acreditado',
+  FAILED: 'El pago no se completó',
+  REFUNDED: 'Pago devuelto',
+};
 
 /**
  * A esta página vuelve el usuario desde Stripe o Mercado Pago.
@@ -14,22 +25,23 @@ export function PaymentResultPage() {
   const { purchaseId = '' } = useParams();
   const purchase = usePurchaseUntilSettled(purchaseId);
 
-  if (purchase.isPending) return <p className="text-neutral-500">Cargando…</p>;
+  if (purchase.isPending) return <Loading />;
   if (purchase.error instanceof ApiError && purchase.error.status === 404) return <NotFoundPage />;
-  if (purchase.isError) return <Alert tone="error">{errorMessage(purchase.error)}</Alert>;
+  if (purchase.isError) {
+    return (
+      <ErrorState message={errorMessage(purchase.error)} onRetry={() => void purchase.refetch()} />
+    );
+  }
 
-  const { status, coins, priceCents, currency } = purchase.data.purchase;
-
+  const current = purchase.data.purchase;
   return (
-    <section className="mx-auto max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-sm">
-      <h1 className="text-xl font-semibold">
-        {formatCoins(coins)} · {formatMoney(priceCents, currency)}
-      </h1>
-      <Result status={status} coins={coins} gaveUp={purchase.gaveUp} />
-      <Link to="/cuenta" className="block text-center underline">
-        Volver a mi cuenta
-      </Link>
-    </section>
+    <PurchaseReceipt purchase={current} title={TITLES[current.status]}>
+      <title>{TITLES[current.status]}</title>
+      <Result status={current.status} coins={current.coins} gaveUp={purchase.gaveUp} />
+      {(current.status !== 'PENDING' || purchase.gaveUp) && (
+        <AfterPaymentLinks paid={current.status === 'PAID'} />
+      )}
+    </PurchaseReceipt>
   );
 }
 
@@ -38,30 +50,30 @@ function Result({
   coins,
   gaveUp,
 }: {
-  status: 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+  status: CoinPurchaseStatus;
   coins: number;
   gaveUp: boolean;
 }) {
   switch (status) {
     case 'PAID':
-      return <Alert tone="success">¡Listo! Se acreditaron {formatCoins(coins)}.</Alert>;
+      return <Notice tone="success">Se acreditaron {formatCoins(coins)} en tu billetera.</Notice>;
     case 'FAILED':
       return (
-        <Alert tone="error">
-          El pago no se completó. No se te cobró nada; podés intentarlo de nuevo desde tu cuenta.
-        </Alert>
+        <Notice tone="error">
+          No se te cobró nada. Podés intentarlo de nuevo desde la billetera.
+        </Notice>
       );
     case 'REFUNDED':
-      return <Alert tone="error">Este pago fue devuelto.</Alert>;
+      return <Notice tone="info">Este pago fue devuelto y sus coins se descontaron.</Notice>;
     case 'PENDING':
       return gaveUp ? (
-        <p role="status">
-          Todavía no recibimos la confirmación del pago. Si pagaste, las coins se van a acreditar
-          solas en cuanto llegue (algunos medios de pago tardan). Podés cerrar esta página.
-        </p>
+        <Notice tone="info">
+          Todavía no recibimos la confirmación. Si pagaste, las coins se acreditan solas en cuanto
+          llegue (algunos medios de pago tardan). Podés cerrar esta página.
+        </Notice>
       ) : (
-        <p role="status" className="text-neutral-600">
-          Esperando la confirmación del pago…
+        <p role="status" className="flex items-center gap-3 font-semibold text-ink-soft">
+          <Spinner className="size-5" /> Esperando la confirmación de la pasarela…
         </p>
       );
   }

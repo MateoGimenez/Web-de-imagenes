@@ -1,206 +1,233 @@
-import type { PublicImage } from '@app/shared';
-import type { ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
-import { Alert } from '../components/form';
-import { useMe } from '../features/auth/use-auth';
-import { canOpenOriginal, priceLabel } from '../features/images/price';
-import { useCreator, useGallery, useOpenOriginal } from '../features/images/use-images';
+import type { PublicCreator } from '@app/shared';
+import { useCallback, useMemo, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router';
+import { Button } from '../components/ui/Button';
+import { Container, SectionHeading } from '../components/ui/Layout';
+import { Notice } from '../components/ui/Notice';
+import { EmptyState, ErrorState, Loading } from '../components/ui/States';
+import { AccessMark } from '../components/ui/Ticket';
+import { useToast } from '../components/ui/toast-context';
+import { photoNumber } from '../features/images/numbering';
+import { type GridItem, PhotoGrid, PhotoGridSkeleton } from '../features/images/PhotoGrid';
+import { PhotoViewer, type ViewerItem } from '../features/images/PhotoViewer';
+import { useCreator, useGallery, useImage } from '../features/images/use-images';
+import { type UnlockTarget, UnlockDialog } from '../features/unlock/UnlockDialog';
 import { formatCoins } from '../features/wallet/format';
-import { useUnlockImage } from '../features/wallet/use-wallet';
 import { ApiError, errorMessage } from '../lib/api-client';
 import { NotFoundPage } from './NotFoundPage';
 
-/** Perfil público de un creador con su galería. Diseño definitivo: etapa 6. */
+/** Perfil público: la "tapa del programa" y la formación de fotos. */
 export function CreatorProfilePage() {
   const { handle = '' } = useParams();
   const creator = useCreator(handle);
 
-  if (creator.isPending) return <p className="text-neutral-500">Cargando…</p>;
+  if (creator.isPending) return <Loading />;
   if (creator.error instanceof ApiError && creator.error.status === 404) return <NotFoundPage />;
-  if (creator.isError) return <Alert tone="error">{errorMessage(creator.error)}</Alert>;
+  if (creator.isError) {
+    return (
+      <Container className="py-12">
+        <ErrorState message={errorMessage(creator.error)} onRetry={() => void creator.refetch()} />
+      </Container>
+    );
+  }
 
   const profile = creator.data.creator;
   return (
-    <section className="space-y-6">
-      <header className="overflow-hidden rounded-2xl bg-white shadow-sm">
-        {profile.coverUrl && (
-          <img src={profile.coverUrl} alt="" className="h-40 w-full object-cover sm:h-56" />
-        )}
-        <div className="flex items-center gap-4 p-6">
+    <>
+      <title>{`${profile.displayName} (@${profile.handle})`}</title>
+      <Cover profile={profile} />
+      <Container className="mt-10 space-y-6">
+        <SectionHeading aside={<Legend />}>Fotos</SectionHeading>
+        <Gallery handle={handle} total={profile.imageCount} />
+      </Container>
+    </>
+  );
+}
+
+function Cover({ profile }: { profile: PublicCreator }) {
+  return (
+    <header>
+      {profile.coverUrl && (
+        <img
+          src={profile.coverUrl}
+          alt=""
+          className="aspect-[2/1] max-h-[46vh] w-full object-cover sm:aspect-[3/1]"
+        />
+      )}
+      <div className="bg-club text-white">
+        <Container className="flex flex-col gap-6 pt-8 pb-8 sm:flex-row sm:items-end sm:gap-8 sm:pt-10">
           {profile.avatarUrl && (
             <img
               src={profile.avatarUrl}
               alt=""
-              className="size-16 shrink-0 rounded-full object-cover"
+              className={`size-24 shrink-0 border-[3px] border-white object-cover sm:size-32 ${profile.coverUrl ? '-mt-20 sm:-mt-24' : ''}`}
             />
           )}
-          <div>
-            <h1 className="text-2xl font-semibold">{profile.displayName}</h1>
-            <p className="text-neutral-500">
-              @{profile.handle} · {profile.imageCount} imágenes
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[clamp(3.25rem,10vw,6rem)] display break-words">
+              {profile.displayName}
+            </h1>
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-semibold text-club-ink">
+              <span>@{profile.handle}</span>
+              <span>
+                <span className="text-xl numeral text-white">{profile.imageCount}</span>{' '}
+                {profile.imageCount === 1 ? 'foto' : 'fotos'}
+              </span>
             </p>
-            {profile.bio && <p className="mt-2 whitespace-pre-line">{profile.bio}</p>}
           </div>
-        </div>
-      </header>
-      <Gallery handle={handle} />
-    </section>
-  );
-}
-
-function Gallery({ handle }: { handle: string }) {
-  const gallery = useGallery(handle);
-  const original = useOpenOriginal();
-  const unlock = useUnlockImage();
-  const isLoggedIn = Boolean(useMe().data?.user);
-
-  if (gallery.isPending) return <p className="text-neutral-500">Cargando imágenes…</p>;
-  if (gallery.isError) return <Alert tone="error">{errorMessage(gallery.error)}</Alert>;
-
-  const images = gallery.data.pages.flatMap((page) => page.items);
-  if (images.length === 0) return <p className="text-neutral-500">Todavía no hay imágenes.</p>;
-
-  return (
-    <div className="space-y-4">
-      {original.error && <Alert tone="error">{errorMessage(original.error)}</Alert>}
-      <UnlockFeedback unlock={unlock} />
-      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-        {images.map((image) => (
-          <GalleryItem
-            key={image.id}
-            image={image}
-            onOpenOriginal={() => {
-              original.open(image.id);
-            }}
-            pending={original.isPending}
-            unlockAction={
-              isLoggedIn ? (
-                <UnlockButton
-                  image={image}
-                  pending={unlock.isPending && unlock.variables === image.id}
-                  disabled={unlock.isPending}
-                  onUnlock={() => {
-                    unlock.mutate(image.id);
-                  }}
-                />
-              ) : (
-                <Link
-                  to="/ingresar"
-                  className="block w-full rounded-lg border border-neutral-300 px-3 py-1.5 text-center text-sm"
-                >
-                  Ingresá para desbloquear
-                </Link>
-              )
-            }
-          />
-        ))}
-      </ul>
-      {gallery.hasNextPage && (
-        <button
-          type="button"
-          onClick={() => void gallery.fetchNextPage()}
-          disabled={gallery.isFetchingNextPage}
-          className="mx-auto block rounded-lg border border-neutral-300 px-4 py-2 disabled:opacity-60"
-        >
-          {gallery.isFetchingNextPage ? 'Cargando…' : 'Ver más'}
-        </button>
-      )}
-    </div>
-  );
-}
-
-function GalleryItem({
-  image,
-  onOpenOriginal,
-  pending,
-  unlockAction,
-}: {
-  image: PublicImage;
-  onOpenOriginal: () => void;
-  pending: boolean;
-  unlockAction: ReactNode;
-}) {
-  return (
-    <li className="overflow-hidden rounded-xl bg-white shadow-sm">
-      <img
-        src={image.thumbUrl}
-        alt={image.title}
-        loading="lazy"
-        className="aspect-square w-full object-cover"
-      />
-      <div className="space-y-2 p-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="truncate font-medium">{image.title}</h2>
-          <span className="shrink-0 text-sm text-neutral-600">{priceLabel(image)}</span>
-        </div>
-        {canOpenOriginal(image) ? (
-          <button
-            type="button"
-            onClick={onOpenOriginal}
-            disabled={pending}
-            className="w-full rounded-lg bg-neutral-900 px-3 py-1.5 text-sm text-white disabled:opacity-60"
-          >
-            Ver original
-          </button>
-        ) : (
-          unlockAction
-        )}
+          {profile.bio && (
+            <p className="max-w-prose whitespace-pre-line text-club-ink sm:max-w-sm sm:text-right">
+              {profile.bio}
+            </p>
+          )}
+        </Container>
       </div>
-    </li>
+    </header>
   );
 }
 
-function UnlockButton({
-  image,
-  pending,
-  disabled,
-  onUnlock,
-}: {
-  image: PublicImage;
-  pending: boolean;
-  disabled: boolean;
-  onUnlock: () => void;
-}) {
-  const price = formatCoins(image.priceCoins ?? 0);
+/** Referencias del programa: qué significa cada marca. */
+function Legend() {
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={() => {
-        // Se gastan coins: se pide confirmación (el diseño final llega en la etapa 6).
-        if (window.confirm(`¿Desbloquear "${image.title}" por ${price}?`)) onUnlock();
-      }}
-      className="w-full rounded-lg border border-neutral-900 px-3 py-1.5 text-sm font-medium disabled:opacity-60"
-    >
-      {pending ? 'Desbloqueando…' : `Desbloquear por ${price}`}
-    </button>
+    <ul aria-label="Referencias" className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <li className="flex items-center gap-2">
+        <AccessMark access="free" priceCoins={null} size="sm" /> se ve completa
+      </li>
+      <li className="flex items-center gap-2">
+        <AccessMark access="locked" priceCoins={25} size="sm" /> precio para desbloquear
+      </li>
+      <li className="flex items-center gap-2">
+        <AccessMark access="unlocked" priceCoins={null} size="sm" /> ya la tenés
+      </li>
+    </ul>
   );
 }
 
-/** Resultado del último desbloqueo: éxito, falta de saldo (con link para comprar) u otro error. */
-function UnlockFeedback({ unlock }: { unlock: ReturnType<typeof useUnlockImage> }) {
-  if (unlock.isSuccess) {
+function Gallery({ handle, total }: { handle: string; total: number }) {
+  const gallery = useGallery(handle);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const fotoId = searchParams.get('foto');
+  const [unlockTarget, setUnlockTarget] = useState<UnlockTarget | null>(null);
+  const [celebrateId, setCelebrateId] = useState<string | null>(null);
+  const toast = useToast();
+
+  const items: GridItem[] = useMemo(
+    () =>
+      (gallery.data?.pages.flatMap((page) => page.items) ?? []).map((image, index) => ({
+        image,
+        number: photoNumber(total, index),
+      })),
+    [gallery.data, total],
+  );
+
+  const indexInGallery = fotoId ? items.findIndex((item) => item.image.id === fotoId) : -1;
+  // Enlace directo a una foto que no está entre las cargadas (o que está oculta): se pide sola.
+  const needsStandalone = fotoId !== null && !gallery.isPending && indexInGallery === -1;
+  const standalone = useImage(needsStandalone ? fotoId : null);
+
+  const viewerItems: ViewerItem[] =
+    needsStandalone && standalone.data ? [{ image: standalone.data.image, number: null }] : items;
+  const viewerIndex = needsStandalone
+    ? standalone.data
+      ? 0
+      : null
+    : indexInGallery === -1
+      ? null
+      : indexInGallery;
+
+  const openPhoto = useCallback(
+    (id: string, replace = false) => {
+      setSearchParams({ foto: id }, { replace, preventScrollReset: true });
+    },
+    [setSearchParams],
+  );
+  const closeViewer = useCallback(() => {
+    setSearchParams({}, { replace: true, preventScrollReset: true });
+  }, [setSearchParams]);
+
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = gallery;
+  const loadMore = useCallback(() => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  if (gallery.isPending) return <PhotoGridSkeleton />;
+  if (gallery.isError) {
     return (
-      <Alert tone="success">
-        {unlock.data.alreadyUnlocked
-          ? 'Ya tenías esta imagen desbloqueada.'
-          : `¡Desbloqueada! Te quedan ${formatCoins(unlock.data.balanceCoins)}.`}
-      </Alert>
+      <ErrorState message={errorMessage(gallery.error)} onRetry={() => void gallery.refetch()} />
     );
   }
-  if (!unlock.isError) return null;
-  const needsCoins = unlock.error instanceof ApiError && unlock.error.code === 'INSUFFICIENT_COINS';
+  if (items.length === 0) {
+    return (
+      <EmptyState title="Todavía no hay fotos">
+        Cuando el fotógrafo publique fotos, van a aparecer acá.
+      </EmptyState>
+    );
+  }
+
   return (
-    <Alert tone="error">
-      {errorMessage(unlock.error)}
-      {needsCoins && (
-        <>
-          {' '}
-          <Link to="/cuenta" className="font-medium underline">
-            Comprar coins
-          </Link>
-        </>
+    <>
+      <PhotoGrid
+        label="Fotos del fotógrafo"
+        items={items}
+        onOpen={(index) => {
+          const item = items[index];
+          if (item) openPhoto(item.image.id);
+        }}
+      />
+
+      <div className="flex flex-col items-center gap-3 pt-6">
+        <p className="text-sm text-ink-soft">
+          Mostrando <span className="font-semibold text-ink tabular-nums">{items.length}</span> de{' '}
+          <span className="tabular-nums">{Math.max(total, items.length)}</span>
+        </p>
+        {hasNextPage && (
+          <Button variant="outline" pending={isFetchingNextPage} onClick={loadMore}>
+            Ver más fotos
+          </Button>
+        )}
+      </div>
+
+      {needsStandalone && standalone.isError && (
+        <div className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-md">
+          <Notice tone="error">
+            No encontramos esa foto. Puede que el fotógrafo la haya quitado.{' '}
+            <button type="button" onClick={closeViewer} className="font-semibold underline">
+              Cerrar aviso
+            </button>
+          </Notice>
+        </div>
       )}
-    </Alert>
+
+      <PhotoViewer
+        items={viewerItems}
+        index={viewerIndex}
+        total={needsStandalone ? undefined : Math.max(total, items.length)}
+        onIndexChange={(index) => {
+          const item = viewerItems[index];
+          if (item) openPhoto(item.image.id, true);
+        }}
+        onClose={closeViewer}
+        onUnlock={setUnlockTarget}
+        hasMore={!needsStandalone && hasNextPage}
+        onLoadMore={loadMore}
+        celebrateId={celebrateId}
+      />
+
+      <UnlockDialog
+        target={unlockTarget}
+        onClose={() => {
+          setUnlockTarget(null);
+        }}
+        onUnlocked={(imageId, balance, alreadyUnlocked) => {
+          setUnlockTarget(null);
+          setCelebrateId(imageId);
+          toast({
+            message: alreadyUnlocked
+              ? 'Ya tenías esta foto. No se te cobró de nuevo.'
+              : `¡Es tuya! Te quedan ${formatCoins(balance)}.`,
+          });
+        }}
+      />
+    </>
   );
 }

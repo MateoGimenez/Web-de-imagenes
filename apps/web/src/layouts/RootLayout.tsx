@@ -1,65 +1,115 @@
-import { Link, Outlet, useNavigate } from 'react-router';
-import { useLogout, useMe } from '../features/auth/use-auth';
+import { Link, NavLink, Outlet, ScrollRestoration } from 'react-router';
+import { ButtonLink } from '../components/ui/Button';
+import { Container } from '../components/ui/Layout';
+import { BRAND_NAME } from '../config/brand';
+import { useMe } from '../features/auth/use-auth';
 import { formatCoins } from '../features/wallet/format';
 import { useWallet } from '../features/wallet/use-wallet';
+import { UserMenu } from './UserMenu';
 
-/** Estructura mínima. El diseño definitivo se hace en la etapa 6. */
 export function RootLayout() {
   return (
-    <div className="min-h-dvh bg-neutral-100 text-neutral-900">
-      <header className="border-b border-neutral-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-          <Link to="/" className="font-semibold">
-            Web de imágenes
-          </Link>
-          <UserMenu />
-        </div>
-      </header>
-      <main className="mx-auto max-w-5xl px-4 py-8">
+    <div className="flex min-h-dvh flex-col">
+      <a
+        href="#contenido"
+        className="sr-only z-50 bg-ticket px-4 py-2 font-semibold focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Saltar al contenido
+      </a>
+      <Masthead />
+      <main id="contenido" className="flex-1">
         <Outlet />
       </main>
+      <Footer />
+      <ScrollRestoration />
     </div>
   );
 }
 
-function UserMenu() {
-  const { data, isPending } = useMe();
-  const logout = useLogout();
-  const navigate = useNavigate();
-  const wallet = useWallet(Boolean(data?.user));
-
-  if (isPending) return null;
-
-  if (!data?.user) {
-    return (
-      <nav className="flex gap-4 text-sm">
-        <Link to="/ingresar">Ingresar</Link>
-        <Link to="/registro" className="font-medium">
-          Crear cuenta
+function Masthead() {
+  return (
+    <header className="sticky top-0 z-30 border-b-[3px] border-ink bg-paper">
+      <Container className="flex h-16 items-center gap-6">
+        <Link to="/" className="text-[2rem] display leading-none tracking-tight">
+          {BRAND_NAME}
         </Link>
-      </nav>
+        <nav aria-label="Principal" className="hidden sm:block">
+          <NavLink
+            to="/#fotografos"
+            className="text-sm font-semibold underline-offset-[6px] hover:underline"
+          >
+            Fotógrafos
+          </NavLink>
+        </nav>
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <AccountArea />
+        </div>
+      </Container>
+    </header>
+  );
+}
+
+function AccountArea() {
+  const { data, isPending } = useMe();
+  const user = data?.user;
+  const wallet = useWallet(Boolean(user));
+
+  if (isPending) return <span className="h-10 w-24" aria-hidden />;
+
+  if (!user) {
+    return (
+      <>
+        <ButtonLink to="/ingresar" variant="ghost" size="sm">
+          Ingresar
+        </ButtonLink>
+        <ButtonLink to="/registro" variant="ink" size="sm">
+          Crear cuenta
+        </ButtonLink>
+      </>
     );
   }
 
   return (
-    <nav className="flex items-center gap-4 text-sm">
-      {data.user.creatorHandle && <Link to="/creador">Panel</Link>}
-      {wallet.data && (
-        <Link to="/cuenta" className="font-medium tabular-nums">
-          {formatCoins(wallet.data.wallet.balanceCoins)}
-        </Link>
-      )}
-      <Link to="/cuenta">{data.user.email}</Link>
-      <button
-        type="button"
-        disabled={logout.isPending}
-        onClick={() => {
-          logout.mutate(undefined, { onSuccess: () => void navigate('/') });
-        }}
-        className="underline"
+    <>
+      <Link
+        to="/billetera"
+        className="flex h-9 items-center gap-2 bg-ticket px-4 text-lg numeral ticket-notch hover:bg-ticket-deep"
       >
-        Salir
-      </button>
-    </nav>
+        <span className="sr-only">Saldo:</span>
+        {wallet.data ? formatCoins(wallet.data.wallet.balanceCoins) : '— coins'}
+      </Link>
+      <UserMenu user={user} />
+    </>
+  );
+}
+
+function Footer() {
+  const year = new Date().getFullYear();
+  return (
+    <footer className="mt-24 border-t-[3px] border-ink">
+      <Container className="flex flex-wrap items-end justify-between gap-6 py-8">
+        <div>
+          <p className="text-4xl display">{BRAND_NAME}</p>
+          <p className="mt-2 max-w-md text-sm text-ink-soft">
+            Las fotos de pago se ven con marca de agua hasta que las desbloqueás con coins.
+          </p>
+        </div>
+        <nav
+          aria-label="Pie de página"
+          className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold"
+        >
+          <Link to="/#fotografos" className="hover:underline">
+            Fotógrafos
+          </Link>
+          <Link to="/mis-fotos" className="hover:underline">
+            Mis fotos
+          </Link>
+          <Link to="/billetera" className="hover:underline">
+            Billetera
+          </Link>
+          <span className="text-ink-muted">© {year}</span>
+        </nav>
+      </Container>
+    </footer>
   );
 }

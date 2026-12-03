@@ -11,8 +11,10 @@ import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage';
 import { HomePage } from './pages/HomePage';
 import { MockCheckoutPage } from './pages/MockCheckoutPage';
+import { MyPhotosPage } from './pages/MyPhotosPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PaymentResultPage } from './pages/PaymentResultPage';
+import { WalletPage } from './pages/WalletPage';
 
 export const router = createBrowserRouter([
   {
@@ -30,6 +32,8 @@ export const router = createBrowserRouter([
         element: <RequireAuth />,
         children: [
           { path: 'cuenta', element: <AccountPage /> },
+          { path: 'billetera', element: <WalletPage /> },
+          { path: 'mis-fotos', element: <MyPhotosPage /> },
           { path: 'creador', element: <CreatorDashboardPage /> },
           { path: 'pagos/prueba/:purchaseId', element: <MockCheckoutPage /> },
           { path: 'pagos/resultado/:purchaseId', element: <PaymentResultPage /> },

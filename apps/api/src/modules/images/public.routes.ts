@@ -1,8 +1,14 @@
-import { creatorHandleSchema, imageListQuerySchema, type ImagePage } from '@app/shared';
+import {
+  creatorHandleSchema,
+  creatorListQuerySchema,
+  imageListQuerySchema,
+  type ImagePage,
+} from '@app/shared';
 import { type Request, Router } from 'express';
 import { z } from 'zod';
 import type { AppConfig } from '../../config/app-config.js';
 import { HttpError } from '../../lib/http-error.js';
+import { getAuth, requireAuth } from '../../middlewares/auth-guards.js';
 import { limitByUser } from '../../middlewares/rate-limit.js';
 import type { CreatorService } from '../creators/creator.service.js';
 import type { ImagesService } from './images.service.js';
@@ -28,6 +34,12 @@ function imageIdParam(req: Request): string {
 /** Perfiles y galerías públicas. Solo devuelven vistas previas, nunca originales. */
 export function publicCreatorsRouter({ creators, images }: PublicRoutesDeps): Router {
   const router = Router();
+
+  /** Listado para el inicio (las URLs de portada/avatar vencen: sin caché compartida). */
+  router.get('/', async (req, res) => {
+    const body = await creators.listPublic(creatorListQuerySchema.parse(req.query));
+    res.set('Cache-Control', 'private, no-store').json(body);
+  });
 
   router.get('/:handle', async (req, res) => {
     res.json({ creator: await creators.getPublic(handleParam(req)) });
@@ -66,5 +78,18 @@ export function publicImagesRouter({ images, config }: PublicRoutesDeps): Router
     },
   );
 
+  return router;
+}
+
+/** GET /api/unlocks — "Mis fotos": imágenes que el usuario desbloqueó. Solo lectura. */
+export function myUnlocksRouter({ images }: Pick<PublicRoutesDeps, 'images'>): Router {
+  const router = Router();
+  router.get('/', requireAuth, async (req, res) => {
+    const body = await images.listUnlocked(
+      getAuth(req).user,
+      imageListQuerySchema.parse(req.query),
+    );
+    res.set('Cache-Control', 'private, no-store').json(body);
+  });
   return router;
 }

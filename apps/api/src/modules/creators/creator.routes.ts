@@ -2,6 +2,7 @@ import {
   activateCreatorInputSchema,
   createImageFieldsSchema,
   type CreatorImageList,
+  type CreatorStats,
   type MeResponse,
   updateCreatorProfileInputSchema,
   updateImageInputSchema,
@@ -60,6 +61,12 @@ export function creatorRouter({ creators, images, config }: CreatorRoutesDeps): 
   });
 
   // Orden importante: primero sesión/rol y rate limit; recién después se lee el archivo.
+  /** Resumen de ventas y ganancias (solo lectura). */
+  router.get('/stats', async (req, res) => {
+    const stats: CreatorStats = await creators.stats(creatorId(req));
+    res.set('Cache-Control', 'no-store').json({ stats });
+  });
+
   router.post('/images', uploadLimit, upload, async (req, res) => {
     const file = getUploadedFile(req);
     const fields = createImageFieldsSchema.parse(req.body);

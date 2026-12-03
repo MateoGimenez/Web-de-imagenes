@@ -107,3 +107,19 @@ export const imageListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(60).default(24),
 });
 export type ImageListQuery = z.infer<typeof imageListQuerySchema>;
+
+/** Una imagen que el usuario desbloqueó ("Mis fotos"). */
+export const unlockedImageSchema = z.object({
+  unlockId: z.uuid(),
+  unlockedAt: z.iso.datetime(),
+  /** Lo que pagó (puede ser distinto del precio actual). */
+  paidCoins: z.number().int().nonnegative(),
+  image: publicImageSchema,
+});
+export type UnlockedImage = z.infer<typeof unlockedImageSchema>;
+
+export const unlockedImagePageSchema = z.object({
+  items: z.array(unlockedImageSchema),
+  nextCursor: z.string().nullable(),
+});
+export type UnlockedImagePage = z.infer<typeof unlockedImagePageSchema>;

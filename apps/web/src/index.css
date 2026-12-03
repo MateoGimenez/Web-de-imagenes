@@ -1,1 +1,164 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/archivo/standard.css';
+
+/*
+ * Sistema de diseño "programa de partido":
+ * papel blanco frío, tinta azulada, un azul de club que ocupa bandas enteras
+ * y el amarillo de las entradas reservado para los precios.
+ */
+@theme {
+  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: oklch(0.972 0.004 250);
+  --color-paper-sunken: oklch(0.935 0.007 250);
+  --color-ink: oklch(0.2 0.03 262);
+  --color-ink-soft: oklch(0.4 0.025 262);
+  --color-ink-muted: oklch(0.5 0.02 262);
+  --color-rule: oklch(0.86 0.01 262);
+
+  --color-club: oklch(0.45 0.21 266);
+  --color-club-deep: oklch(0.36 0.18 266);
+  --color-club-soft: oklch(0.9 0.05 266);
+  /* Texto secundario sobre el azul (contraste AA). */
+  --color-club-ink: oklch(0.88 0.06 266);
+
+  --color-ticket: oklch(0.89 0.16 96);
+  --color-ticket-deep: oklch(0.8 0.16 90);
+
+  --color-night: oklch(0.17 0.02 262);
+  --color-night-soft: oklch(0.26 0.02 262);
+
+  --color-danger: oklch(0.5 0.19 27);
+  --color-danger-soft: oklch(0.95 0.03 27);
+  --color-ok: oklch(0.47 0.12 155);
+  --color-ok-soft: oklch(0.95 0.04 155);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-toast-in: toast-in 220ms var(--ease-out-expo);
+  --animate-stub-tear: stub-tear 520ms cubic-bezier(0.5, 0, 0.75, 0) forwards;
+  --animate-stamp-in: stamp-in 260ms var(--ease-out-expo) both;
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  /* La entrada se corta por el troquel y cae. */
+  @keyframes stub-tear {
+    0% {
+      transform: none;
+      opacity: 1;
+    }
+    25% {
+      transform: rotate(-4deg) translateX(-2px);
+    }
+    100% {
+      transform: translateY(140%) rotate(-18deg);
+      opacity: 0;
+    }
+  }
+  @keyframes stamp-in {
+    from {
+      opacity: 0;
+      transform: scale(1.6) rotate(-8deg);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) rotate(-4deg);
+    }
+  }
+}
+
+/* Títulos de programa: Archivo extra condensada y negra. */
+@utility display {
+  font-stretch: 62%;
+  font-weight: 860;
+  line-height: 0.88;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+/* Números de "formación" y cifras: condensados y con dígitos de ancho fijo. */
+@utility numeral {
+  font-stretch: 68%;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* Etiquetas cortas de imprenta (no usar como "kicker" sobre títulos). */
+@utility label-caps {
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    scrollbar-color: var(--color-ink-muted) var(--color-paper-sunken);
+    accent-color: var(--color-club);
+  }
+
+  body {
+    min-height: 100dvh;
+  }
+
+  ::selection {
+    background: var(--color-ticket);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-club);
+    outline-offset: 2px;
+  }
+
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--color-club);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+    }
+  }
+}
+
+/* Troquel: medias lunas a los costados de la entrada. */
+@utility ticket-notch {
+  --notch: 5px;
+  mask:
+    radial-gradient(circle at left center, #0000 var(--notch), #000 calc(var(--notch) + 0.5px))
+      left / 51% 100% no-repeat,
+    radial-gradient(circle at right center, #0000 var(--notch), #000 calc(var(--notch) + 0.5px))
+      right / 51% 100% no-repeat;
+}
+
+/* Con un modal abierto, la página de fondo no se desplaza. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}

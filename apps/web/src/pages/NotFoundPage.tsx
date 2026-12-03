@@ -1,12 +1,23 @@
-import { Link } from 'react-router';
+import { ButtonLink } from '../components/ui/Button';
+import { Container } from '../components/ui/Layout';
 
 export function NotFoundPage() {
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">Página no encontrada</h1>
-      <Link to="/" className="underline">
-        Volver al inicio
-      </Link>
-    </section>
+    <Container className="py-16 sm:py-24">
+      <title>Página no encontrada</title>
+      <p aria-hidden className="text-[clamp(7rem,30vw,16rem)] numeral text-club">
+        404
+      </p>
+      <h1 className="mt-2 text-5xl display sm:text-6xl">Esta página no está en el programa</h1>
+      <p className="mt-4 max-w-prose text-ink-soft">
+        Puede que el enlace esté mal escrito o que el perfil ya no exista.
+      </p>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <ButtonLink to="/">Ir al inicio</ButtonLink>
+        <ButtonLink to="/#fotografos" variant="outline">
+          Ver fotógrafos
+        </ButtonLink>
+      </div>
+    </Container>
   );
 }

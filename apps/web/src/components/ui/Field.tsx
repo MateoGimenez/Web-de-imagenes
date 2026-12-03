@@ -1,0 +1,154 @@
+import {
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+  useId,
+} from 'react';
+
+const CONTROL =
+  'w-full border-2 border-ink bg-white px-3 text-ink placeholder:text-ink-muted ' +
+  'focus:border-club focus:outline-none focus-visible:outline-none ' +
+  'focus:shadow-[0_0_0_3px_var(--color-club-soft)] ' +
+  'aria-invalid:border-danger disabled:bg-paper-sunken disabled:text-ink-muted';
+
+interface FieldShellProps {
+  id: string;
+  label: string;
+  hint?: ReactNode;
+  error?: string | undefined;
+  children: ReactNode;
+  /** Texto a la derecha de la etiqueta (p. ej. un contador). */
+  aside?: ReactNode;
+}
+
+function FieldShell({ id, label, hint, error, aside, children }: FieldShellProps) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className="text-sm font-semibold">
+          {label}
+        </label>
+        {aside}
+      </div>
+      {children}
+      {hint && !error && (
+        <p id={`${id}-hint`} className="text-sm text-ink-soft">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="text-sm font-medium text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function describedBy(id: string, hint: unknown, error: unknown): string | undefined {
+  if (error) return `${id}-error`;
+  if (hint) return `${id}-hint`;
+  return undefined;
+}
+
+interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
+  name: string;
+  label: string;
+  hint?: ReactNode;
+  error?: string | undefined;
+}
+
+export function TextField({ label, hint, error, className = '', ...rest }: TextFieldProps) {
+  const id = useId();
+  return (
+    <FieldShell id={id} label={label} hint={hint} error={error}>
+      <input
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, hint, error)}
+        className={`${CONTROL} h-11 ${className}`}
+        {...rest}
+      />
+    </FieldShell>
+  );
+}
+
+interface TextAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'id'> {
+  name: string;
+  label: string;
+  hint?: ReactNode;
+  error?: string | undefined;
+  /** Si se pasa, muestra "120/500" (el valor lo maneja quien lo usa). */
+  count?: { current: number; max: number };
+}
+
+export function TextArea({ label, hint, error, count, className = '', ...rest }: TextAreaProps) {
+  const id = useId();
+  const aside = count && (
+    <span
+      className={`text-xs tabular-nums ${count.current > count.max ? 'font-semibold text-danger' : 'text-ink-muted'}`}
+    >
+      {count.current}/{count.max}
+    </span>
+  );
+  return (
+    <FieldShell id={id} label={label} hint={hint} error={error} aside={aside}>
+      <textarea
+        id={id}
+        rows={3}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, hint, error)}
+        className={`${CONTROL} py-2 ${className}`}
+        {...rest}
+      />
+    </FieldShell>
+  );
+}
+
+interface SegmentedOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+interface SegmentedProps<T extends string> {
+  legend: string;
+  name: string;
+  value: T;
+  options: readonly SegmentedOption<T>[];
+  onChange: (value: T) => void;
+}
+
+/** Selector de dos o tres opciones excluyentes (radios con aspecto de botones). */
+export function Segmented<T extends string>({
+  legend,
+  name,
+  value,
+  options,
+  onChange,
+}: SegmentedProps<T>) {
+  return (
+    <fieldset className="space-y-1.5">
+      <legend className="text-sm font-semibold">{legend}</legend>
+      <div className="inline-flex border-2 border-ink">
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className="relative cursor-pointer px-4 py-2 text-sm font-semibold transition-colors not-last:border-r-2 not-last:border-ink has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-3 has-focus-visible:outline-club"
+          >
+            <input
+              type="radio"
+              name={name}
+              value={option.value}
+              checked={value === option.value}
+              onChange={() => {
+                onChange(option.value);
+              }}
+              className="sr-only"
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}

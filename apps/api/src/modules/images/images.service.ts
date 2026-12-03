@@ -6,6 +6,7 @@ import type {
   ImagePage,
   PublicImage,
   SignedUrlResponse,
+  UnlockedImagePage,
   UpdateImageInput,
 } from '@app/shared';
 import type { ImagesConfig } from '../../config/app-config.js';
@@ -172,6 +173,46 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
         url: await storage.signedUrl(image.originalKey, ttlSeconds),
         expiresAt: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
       };
+    },
+
+    /**
+     * "Mis fotos": lo que el usuario desbloqueó, lo último primero. Incluye las ocultas
+     * (pagó, no pierde el acceso); excluye las retiradas por moderación y las de creadores inactivos.
+     */
+    async listUnlocked(
+      viewer: AuthUser,
+      { cursor, limit }: ImageListQuery,
+    ): Promise<UnlockedImagePage> {
+      const rows = await prisma.unlock.findMany({
+        where: {
+          userId: viewer.id,
+          image: { status: { in: ['PUBLISHED', 'HIDDEN'] }, creator: { isActive: true } },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1,
+        ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+        select: {
+          id: true,
+          createdAt: true,
+          priceCoins: true,
+          image: { select: PUBLIC_IMAGE_SELECT },
+        },
+      });
+      const page = rows.slice(0, limit);
+      const items = await Promise.all(
+        page.map(async (row) => ({
+          unlockId: row.id,
+          unlockedAt: row.createdAt.toISOString(),
+          paidCoins: row.priceCoins,
+          image: await toPublicImage(
+            row.image,
+            resolveAccess(row.image, viewer, true),
+            storage,
+            ttl,
+          ),
+        })),
+      );
+      return { items, nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null };
     },
 
     // ---------------- Creador ----------------

@@ -97,6 +97,8 @@ export function useUnlockImage() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: WALLET_KEY }),
         queryClient.invalidateQueries({ queryKey: ['creators'] }),
+        queryClient.invalidateQueries({ queryKey: ['images'] }),
+        queryClient.invalidateQueries({ queryKey: ['unlocks'] }),
       ]),
   });
 }

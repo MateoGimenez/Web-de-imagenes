@@ -1,6 +1,9 @@
-import { Link, useParams } from 'react-router';
-import { Alert } from '../components/form';
-import { formatCoins, formatMoney } from '../features/wallet/format';
+import { useParams } from 'react-router';
+import { Button } from '../components/ui/Button';
+import { Notice } from '../components/ui/Notice';
+import { ErrorState, Loading } from '../components/ui/States';
+import { AfterPaymentLinks, PurchaseReceipt } from '../features/payments/PurchaseReceipt';
+import { formatCoins } from '../features/wallet/format';
 import { usePurchase, useSimulatePayment } from '../features/wallet/use-wallet';
 import { ApiError, errorMessage } from '../lib/api-client';
 import { NotFoundPage } from './NotFoundPage';
@@ -15,57 +18,57 @@ export function MockCheckoutPage() {
   const purchase = usePurchase(purchaseId);
   const simulate = useSimulatePayment(purchaseId);
 
-  if (purchase.isPending) return <p className="text-neutral-500">Cargando…</p>;
+  if (purchase.isPending) return <Loading />;
   if (purchase.error instanceof ApiError && purchase.error.status === 404) return <NotFoundPage />;
-  if (purchase.isError) return <Alert tone="error">{errorMessage(purchase.error)}</Alert>;
+  if (purchase.isError) {
+    return (
+      <ErrorState message={errorMessage(purchase.error)} onRetry={() => void purchase.refetch()} />
+    );
+  }
 
   const current = simulate.data?.purchase ?? purchase.data.purchase;
 
   return (
-    <section className="mx-auto max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-sm">
-      <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-        Pasarela de prueba: no se cobra dinero real.
-      </p>
-      <h1 className="text-xl font-semibold">Comprar {formatCoins(current.coins)}</h1>
-      <p className="text-2xl font-semibold">{formatMoney(current.priceCents, current.currency)}</p>
-
-      {simulate.isError && <Alert tone="error">{errorMessage(simulate.error)}</Alert>}
-
+    <PurchaseReceipt purchase={current} title="Pasarela de prueba">
+      <title>Pasarela de prueba</title>
+      <Notice tone="info">
+        Esto simula el pago para probar la plataforma. No se cobra dinero real.
+      </Notice>
+      {simulate.isError && <Notice tone="error">{errorMessage(simulate.error)}</Notice>}
       {current.status === 'PENDING' ? (
-        <div className="flex gap-3">
-          <button
-            type="button"
+        <div className="flex flex-wrap gap-3">
+          <Button
+            size="lg"
+            pending={simulate.isPending && simulate.variables.outcome === 'approved'}
             disabled={simulate.isPending}
             onClick={() => {
               simulate.mutate({ outcome: 'approved' });
             }}
-            className="flex-1 rounded-lg bg-neutral-900 px-4 py-2 font-medium text-white disabled:opacity-60"
           >
             Aprobar pago
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            size="lg"
+            variant="outline"
+            pending={simulate.isPending && simulate.variables.outcome === 'rejected'}
             disabled={simulate.isPending}
             onClick={() => {
               simulate.mutate({ outcome: 'rejected' });
             }}
-            className="flex-1 rounded-lg border border-neutral-300 px-4 py-2 disabled:opacity-60"
           >
             Rechazar
-          </button>
+          </Button>
         </div>
       ) : (
         <>
           {current.status === 'PAID' ? (
-            <Alert tone="success">¡Listo! Se acreditaron {formatCoins(current.coins)}.</Alert>
+            <Notice tone="success">¡Listo! Se acreditaron {formatCoins(current.coins)}.</Notice>
           ) : (
-            <Alert tone="error">El pago no se completó.</Alert>
+            <Notice tone="error">El pago no se completó. No se acreditaron coins.</Notice>
           )}
-          <Link to="/cuenta" className="block text-center underline">
-            Volver a mi cuenta
-          </Link>
+          <AfterPaymentLinks paid={current.status === 'PAID'} />
         </>
       )}
-    </section>
+    </PurchaseReceipt>
   );
 }

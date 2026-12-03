@@ -1,0 +1,464 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T02:07:09.137825+00:00",
+  "title": "Design System: Tribuna",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Papel frío",
+        "canonical": "oklch(0.972 0.004 250)",
+        "tonalRamp": [
+          "oklch(0.15 0.004 250)",
+          "oklch(0.26 0.004 250)",
+          "oklch(0.37 0.004 250)",
+          "oklch(0.48 0.004 250)",
+          "oklch(0.60 0.004 250)",
+          "oklch(0.72 0.004 250)",
+          "oklch(0.84 0.004 250)",
+          "oklch(0.95 0.004 250)"
+        ]
+      },
+      "paper-sunken": {
+        "role": "neutral",
+        "displayName": "Papel hundido",
+        "canonical": "oklch(0.935 0.007 250)",
+        "tonalRamp": [
+          "oklch(0.15 0.007 250)",
+          "oklch(0.26 0.007 250)",
+          "oklch(0.37 0.007 250)",
+          "oklch(0.48 0.007 250)",
+          "oklch(0.60 0.007 250)",
+          "oklch(0.72 0.007 250)",
+          "oklch(0.84 0.007 250)",
+          "oklch(0.95 0.007 250)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "oklch(0.2 0.03 262)",
+        "tonalRamp": [
+          "oklch(0.15 0.030 262)",
+          "oklch(0.26 0.030 262)",
+          "oklch(0.37 0.030 262)",
+          "oklch(0.48 0.030 262)",
+          "oklch(0.60 0.030 262)",
+          "oklch(0.72 0.030 262)",
+          "oklch(0.84 0.030 262)",
+          "oklch(0.95 0.030 262)"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Tinta suave",
+        "canonical": "oklch(0.4 0.025 262)",
+        "tonalRamp": [
+          "oklch(0.15 0.025 262)",
+          "oklch(0.26 0.025 262)",
+          "oklch(0.37 0.025 262)",
+          "oklch(0.48 0.025 262)",
+          "oklch(0.60 0.025 262)",
+          "oklch(0.72 0.025 262)",
+          "oklch(0.84 0.025 262)",
+          "oklch(0.95 0.025 262)"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Tinta apagada",
+        "canonical": "oklch(0.5 0.02 262)",
+        "tonalRamp": [
+          "oklch(0.15 0.020 262)",
+          "oklch(0.26 0.020 262)",
+          "oklch(0.37 0.020 262)",
+          "oklch(0.48 0.020 262)",
+          "oklch(0.60 0.020 262)",
+          "oklch(0.72 0.020 262)",
+          "oklch(0.84 0.020 262)",
+          "oklch(0.95 0.020 262)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Filete fino",
+        "canonical": "oklch(0.86 0.01 262)",
+        "tonalRamp": [
+          "oklch(0.15 0.010 262)",
+          "oklch(0.26 0.010 262)",
+          "oklch(0.37 0.010 262)",
+          "oklch(0.48 0.010 262)",
+          "oklch(0.60 0.010 262)",
+          "oklch(0.72 0.010 262)",
+          "oklch(0.84 0.010 262)",
+          "oklch(0.95 0.010 262)"
+        ]
+      },
+      "club": {
+        "role": "primary",
+        "displayName": "Azul de club",
+        "canonical": "oklch(0.45 0.21 266)",
+        "tonalRamp": [
+          "oklch(0.15 0.210 266)",
+          "oklch(0.26 0.210 266)",
+          "oklch(0.37 0.210 266)",
+          "oklch(0.48 0.210 266)",
+          "oklch(0.60 0.210 266)",
+          "oklch(0.72 0.210 266)",
+          "oklch(0.84 0.210 266)",
+          "oklch(0.95 0.210 266)"
+        ]
+      },
+      "club-deep": {
+        "role": "primary",
+        "displayName": "Azul de club profundo",
+        "canonical": "oklch(0.36 0.18 266)",
+        "tonalRamp": [
+          "oklch(0.15 0.180 266)",
+          "oklch(0.26 0.180 266)",
+          "oklch(0.37 0.180 266)",
+          "oklch(0.48 0.180 266)",
+          "oklch(0.60 0.180 266)",
+          "oklch(0.72 0.180 266)",
+          "oklch(0.84 0.180 266)",
+          "oklch(0.95 0.180 266)"
+        ]
+      },
+      "club-soft": {
+        "role": "primary",
+        "displayName": "Azul lavado",
+        "canonical": "oklch(0.9 0.05 266)",
+        "tonalRamp": [
+          "oklch(0.15 0.050 266)",
+          "oklch(0.26 0.050 266)",
+          "oklch(0.37 0.050 266)",
+          "oklch(0.48 0.050 266)",
+          "oklch(0.60 0.050 266)",
+          "oklch(0.72 0.050 266)",
+          "oklch(0.84 0.050 266)",
+          "oklch(0.95 0.050 266)"
+        ]
+      },
+      "club-ink": {
+        "role": "primary",
+        "displayName": "Tinta sobre azul",
+        "canonical": "oklch(0.88 0.06 266)",
+        "tonalRamp": [
+          "oklch(0.15 0.060 266)",
+          "oklch(0.26 0.060 266)",
+          "oklch(0.37 0.060 266)",
+          "oklch(0.48 0.060 266)",
+          "oklch(0.60 0.060 266)",
+          "oklch(0.72 0.060 266)",
+          "oklch(0.84 0.060 266)",
+          "oklch(0.95 0.060 266)"
+        ]
+      },
+      "ticket": {
+        "role": "secondary",
+        "displayName": "Amarillo de entrada",
+        "canonical": "oklch(0.89 0.16 96)",
+        "tonalRamp": [
+          "oklch(0.15 0.160 96)",
+          "oklch(0.26 0.160 96)",
+          "oklch(0.37 0.160 96)",
+          "oklch(0.48 0.160 96)",
+          "oklch(0.60 0.160 96)",
+          "oklch(0.72 0.160 96)",
+          "oklch(0.84 0.160 96)",
+          "oklch(0.95 0.160 96)"
+        ]
+      },
+      "ticket-deep": {
+        "role": "secondary",
+        "displayName": "Amarillo tostado",
+        "canonical": "oklch(0.8 0.16 90)",
+        "tonalRamp": [
+          "oklch(0.15 0.160 90)",
+          "oklch(0.26 0.160 90)",
+          "oklch(0.37 0.160 90)",
+          "oklch(0.48 0.160 90)",
+          "oklch(0.60 0.160 90)",
+          "oklch(0.72 0.160 90)",
+          "oklch(0.84 0.160 90)",
+          "oklch(0.95 0.160 90)"
+        ]
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Noche (visor)",
+        "canonical": "oklch(0.17 0.02 262)",
+        "tonalRamp": [
+          "oklch(0.15 0.020 262)",
+          "oklch(0.26 0.020 262)",
+          "oklch(0.37 0.020 262)",
+          "oklch(0.48 0.020 262)",
+          "oklch(0.60 0.020 262)",
+          "oklch(0.72 0.020 262)",
+          "oklch(0.84 0.020 262)",
+          "oklch(0.95 0.020 262)"
+        ]
+      },
+      "night-soft": {
+        "role": "neutral",
+        "displayName": "Noche suave",
+        "canonical": "oklch(0.26 0.02 262)",
+        "tonalRamp": [
+          "oklch(0.15 0.020 262)",
+          "oklch(0.26 0.020 262)",
+          "oklch(0.37 0.020 262)",
+          "oklch(0.48 0.020 262)",
+          "oklch(0.60 0.020 262)",
+          "oklch(0.72 0.020 262)",
+          "oklch(0.84 0.020 262)",
+          "oklch(0.95 0.020 262)"
+        ]
+      },
+      "danger": {
+        "role": "status",
+        "displayName": "Rojo de error",
+        "canonical": "oklch(0.5 0.19 27)",
+        "tonalRamp": [
+          "oklch(0.15 0.190 27)",
+          "oklch(0.26 0.190 27)",
+          "oklch(0.37 0.190 27)",
+          "oklch(0.48 0.190 27)",
+          "oklch(0.60 0.190 27)",
+          "oklch(0.72 0.190 27)",
+          "oklch(0.84 0.190 27)",
+          "oklch(0.95 0.190 27)"
+        ]
+      },
+      "danger-soft": {
+        "role": "status",
+        "displayName": "Rojo lavado",
+        "canonical": "oklch(0.95 0.03 27)",
+        "tonalRamp": [
+          "oklch(0.15 0.030 27)",
+          "oklch(0.26 0.030 27)",
+          "oklch(0.37 0.030 27)",
+          "oklch(0.48 0.030 27)",
+          "oklch(0.60 0.030 27)",
+          "oklch(0.72 0.030 27)",
+          "oklch(0.84 0.030 27)",
+          "oklch(0.95 0.030 27)"
+        ]
+      },
+      "ok": {
+        "role": "status",
+        "displayName": "Verde acreditado",
+        "canonical": "oklch(0.47 0.12 155)",
+        "tonalRamp": [
+          "oklch(0.15 0.120 155)",
+          "oklch(0.26 0.120 155)",
+          "oklch(0.37 0.120 155)",
+          "oklch(0.48 0.120 155)",
+          "oklch(0.60 0.120 155)",
+          "oklch(0.72 0.120 155)",
+          "oklch(0.84 0.120 155)",
+          "oklch(0.95 0.120 155)"
+        ]
+      },
+      "ok-soft": {
+        "role": "status",
+        "displayName": "Verde lavado",
+        "canonical": "oklch(0.95 0.04 155)",
+        "tonalRamp": [
+          "oklch(0.15 0.040 155)",
+          "oklch(0.26 0.040 155)",
+          "oklch(0.37 0.040 155)",
+          "oklch(0.48 0.040 155)",
+          "oklch(0.60 0.040 155)",
+          "oklch(0.72 0.040 155)",
+          "oklch(0.84 0.040 155)",
+          "oklch(0.95 0.040 155)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display condensada",
+        "purpose": "Títulos de banda, nombre del fotógrafo, hero."
+      },
+      "headline": {
+        "displayName": "Encabezado de sección",
+        "purpose": "Secciones con filete de 3 px."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "Nº de foto, precios, saldo, cifras."
+      },
+      "title": {
+        "displayName": "Título",
+        "purpose": "Bloques dentro de una página."
+      },
+      "body": {
+        "displayName": "Texto",
+        "purpose": "Lectura e interfaz."
+      },
+      "label": {
+        "displayName": "Etiqueta",
+        "purpose": "Campos y metadatos."
+      }
+    },
+    "shadows": [
+      {
+        "name": "focus-halo",
+        "value": "0 0 0 3px oklch(0.9 0.05 266)",
+        "purpose": "Halo de foco de los campos (estado, no elevación)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Entradas de toasts y del sello."
+      },
+      {
+        "name": "stub-tear",
+        "value": "520ms cubic-bezier(0.5, 0, 0.75, 0)",
+        "purpose": "La entrada se corta y cae al desbloquear."
+      },
+      {
+        "name": "stamp-in",
+        "value": "260ms ease-out-expo",
+        "purpose": "El sello TUYA entra girando."
+      },
+      {
+        "name": "state",
+        "value": "150ms ease-out",
+        "purpose": "Cambios de color en botones."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón primario",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal sobre papel.",
+      "html": "<button class=\"ds-btn-primary\">Desbloquear por 15 coins</button>",
+      "css": ".ds-btn-primary{font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;height:44px;padding:0 20px;background:oklch(0.45 0.21 266);color:#fff;font-weight:600;border:0;border-radius:0;cursor:pointer;transition:background-color 150ms ease-out}.ds-btn-primary:hover{background:oklch(0.36 0.18 266)}.ds-btn-primary:active{transform:translateY(1px)}.ds-btn-primary:focus-visible{outline:3px solid oklch(0.45 0.21 266);outline-offset:2px}"
+    },
+    {
+      "name": "Botón claro",
+      "kind": "button",
+      "refersTo": "button-light",
+      "description": "Acción sobre banda azul o en el visor oscuro.",
+      "html": "<div style=\"background:oklch(0.45 0.21 266);padding:16px\"><button class=\"ds-btn-light\">Buscar fotógrafo</button></div>",
+      "css": ".ds-btn-light{font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;height:44px;padding:0 20px;background:oklch(0.972 0.004 250);color:oklch(0.2 0.03 262);font-weight:600;border:0;border-radius:0;cursor:pointer;transition:background-color 150ms ease-out}.ds-btn-light:hover{background:oklch(0.89 0.16 96)}.ds-btn-light:focus-visible{outline:3px solid #fff;outline-offset:2px}"
+    },
+    {
+      "name": "Botón contorno",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Acción secundaria: Ver más.",
+      "html": "<button class=\"ds-btn-outline\">Ver más fotos</button>",
+      "css": ".ds-btn-outline{font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;height:44px;padding:0 20px;background:transparent;color:oklch(0.2 0.03 262);font-weight:600;border:2px solid oklch(0.2 0.03 262);border-radius:0;cursor:pointer;transition:background-color 150ms,color 150ms}.ds-btn-outline:hover{background:oklch(0.2 0.03 262);color:oklch(0.972 0.004 250)}.ds-btn-outline:focus-visible{outline:3px solid oklch(0.45 0.21 266);outline-offset:2px}"
+    },
+    {
+      "name": "Campo de texto",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo con etiqueta arriba.",
+      "html": "<label class=\"ds-field\"><span>Título</span><input class=\"ds-input\" value=\"Line-out\"></label>",
+      "css": ".ds-field{font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;display:grid;gap:6px;font-size:14px;font-weight:600;color:oklch(0.2 0.03 262)}.ds-input{font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;height:44px;padding:0 12px;border:2px solid oklch(0.2 0.03 262);border-radius:0;background:#fff;color:oklch(0.2 0.03 262);font-size:16px;font-weight:400}.ds-input:focus{outline:none;border-color:oklch(0.45 0.21 266);box-shadow:0 0 0 3px oklch(0.9 0.05 266)}"
+    },
+    {
+      "name": "Entrada de precio",
+      "kind": "custom",
+      "refersTo": "price-ticket",
+      "description": "El precio de una foto: entrada amarilla troquelada.",
+      "html": "<span class=\"ds-ticket\">25 coins</span>",
+      "css": ".ds-ticket{font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;height:32px;padding:0 14px;background:oklch(0.89 0.16 96);color:oklch(0.2 0.03 262);font-size:18px;font-weight:800;font-stretch:68%;text-transform:uppercase;font-variant-numeric:tabular-nums;-webkit-mask:radial-gradient(circle at left center,#0000 5px,#000 5.5px) left/51% 100% no-repeat,radial-gradient(circle at right center,#0000 5px,#000 5.5px) right/51% 100% no-repeat;mask:radial-gradient(circle at left center,#0000 5px,#000 5.5px) left/51% 100% no-repeat,radial-gradient(circle at right center,#0000 5px,#000 5.5px) right/51% 100% no-repeat}"
+    },
+    {
+      "name": "Sello TUYA",
+      "kind": "custom",
+      "refersTo": "stamp",
+      "description": "Foto desbloqueada por quien mira.",
+      "html": "<span class=\"ds-stamp\">Tuya</span>",
+      "css": ".ds-stamp{font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;height:32px;padding:0 12px;border:2px solid oklch(0.45 0.21 266);color:oklch(0.45 0.21 266);font-size:18px;font-weight:800;font-stretch:68%;text-transform:uppercase;transform:rotate(-4deg)}"
+    },
+    {
+      "name": "Encabezado",
+      "kind": "nav",
+      "refersTo": "masthead",
+      "description": "Marca en display, saldo con forma de entrada y menú.",
+      "html": "<header class=\"ds-nav\"><strong class=\"ds-brand\">Tribuna</strong><span class=\"ds-bal\">64 coins</span></header>",
+      "css": ".ds-nav{font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;display:flex;justify-content:space-between;align-items:center;padding:12px 24px;background:oklch(0.972 0.004 250);border-bottom:3px solid oklch(0.2 0.03 262)}.ds-brand{font-size:28px;font-weight:860;font-stretch:62%;text-transform:uppercase;color:oklch(0.2 0.03 262)}.ds-bal{background:oklch(0.89 0.16 96);padding:6px 12px;font-weight:800;font-stretch:68%;color:oklch(0.2 0.03 262)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "El programa de partido",
+    "overview": "**Creative North Star: \"El programa de partido\"**\n\nEl sitio es el programa impreso que se reparte en un partido de club. Cada fotógrafo es un programa, cada foto es un jugador numerado de la formación (Nº 07), el precio es una entrada troquelada y una foto desbloqueada lleva el sello \"TUYA\". La foto es la protagonista: todo lo demás es papel, tinta y un azul de club que ocupa bandas enteras.\n\nLa densidad es la de una hoja impresa: filetes gruesos de imprenta separan secciones, las esquinas son rectas y no hay sombras ni degradados. Los títulos y los números van en Archivo extra condensada y casi negra, enormes; la interfaz usa la misma Archivo en ancho normal. Se rechaza explícitamente la galería negra genérica con lightbox y la grilla de tarjetas blancas con sombras.\n\nSolo modo claro: el mundo es papel impreso. La única superficie oscura es el visor de fotos, para que la foto se vea como en una pantalla de estadio.",
+    "keyCharacteristics": [
+      "Papel blanco frío (nunca crema) y tinta azulada.",
+      "Azul de club en bandas a todo el ancho: encabezados de página, portada del perfil, hero.",
+      "Amarillo de entrada reservado para precios en coins.",
+      "Títulos y numerales condensados al 62–68 % de ancho, peso 800–860.",
+      "Filetes de 2–3 px en tinta; esquinas rectas; cero sombras de profundidad.",
+      "Interacción firma: la entrada se corta por el troquel, cae, y aparece el sello \"TUYA\"."
+    ],
+    "rules": [
+      {
+        "name": "The Ticket-Only Yellow Rule",
+        "body": "El amarillo significa \"esto cuesta coins\". No se usa para decorar, resaltar ni avisar.",
+        "section": "colors"
+      },
+      {
+        "name": "The Full-Band Blue Rule",
+        "body": "El azul de club ocupa bandas a todo el ancho o rellenos sólidos de botón; nunca un filete lateral de color ni un acento suelto.",
+        "section": "colors"
+      },
+      {
+        "name": "The No-Kicker Rule",
+        "body": "Ningún rótulo chico en mayúsculas espaciadas va encima de un título o de una cifra. El título habla solo; una cifra lleva su etiqueta en la misma línea y en minúsculas (\"Tu saldo 20 COINS\"). Las mayúsculas chicas quedan solo para encabezados de tabla.",
+        "section": "typography"
+      },
+      {
+        "name": "The Big Number Rule",
+        "body": "Si es un número que importa (Nº de foto, precio, saldo), va en numeral condensado y grande; el \"Nº\" va chico y arriba, como en un programa.",
+        "section": "typography"
+      },
+      {
+        "name": "The Printed-Flat Rule",
+        "body": "Si algo necesita destacarse, se le da una banda, un filete más grueso o un número más grande; nunca una sombra.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "poner los títulos de página en una banda azul a todo el ancho con el título en display.",
+      "numerar las fotos con el Nº grande condensado y mostrar siempre su marca de acceso (gratis, entrada con precio, sello TUYA).",
+      "separar con filetes de tinta de 2–3 px en lugar de cajas con sombra.",
+      "usar íconos de lucide-react con el mismo trazo, siempre con texto o etiqueta accesible.",
+      "mantener la foto completa y sin recortar en el visor."
+    ],
+    "donts": [
+      "usar el amarillo de entrada fuera de los precios.",
+      "poner rótulos chicos en mayúsculas encima de títulos o cifras.",
+      "usar sombras, degradados, vidrio o desenfoque decorativo.",
+      "redondear esquinas.",
+      "usar fondos crema: el papel es blanco frío.",
+      "agregar modo oscuro a las páginas de papel; lo oscuro es solo el visor."
+    ]
+  }
+}

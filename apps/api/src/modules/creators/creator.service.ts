@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import type { ActivateCreatorInput, PublicCreator, UpdateCreatorProfileInput } from '@app/shared';
+import type {
+  ActivateCreatorInput,
+  CreatorListQuery,
+  CreatorPage,
+  CreatorStats,
+  PublicCreator,
+  UpdateCreatorProfileInput,
+} from '@app/shared';
 import type { ImagesConfig } from '../../config/app-config.js';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { conflict, HttpError } from '../../lib/http-error.js';
@@ -30,13 +37,52 @@ export interface CreatorServiceDeps {
   storage: ObjectStorage;
   logger: Logger;
   config: Pick<ImagesConfig, 'maxImagePixels' | 'previewUrlTtlSeconds'>;
+  /** Comisión vigente (solo se informa en el resumen de ventas; no mueve coins). */
+  platformFeePercent: number;
 }
+
+const PUBLIC_PROFILE_SELECT = {
+  handle: true,
+  displayName: true,
+  bio: true,
+  avatarKey: true,
+  coverKey: true,
+  _count: { select: { images: { where: { status: 'PUBLISHED' } } } },
+} as const;
 
 const notFound = () => new HttpError(404, 'NOT_FOUND', 'Creador no encontrado');
 
-export function createCreatorService({ prisma, storage, logger, config }: CreatorServiceDeps) {
+export function createCreatorService({
+  prisma,
+  storage,
+  logger,
+  config,
+  platformFeePercent,
+}: CreatorServiceDeps) {
   const sign = (key: string | null) =>
     key ? storage.signedUrl(key, config.previewUrlTtlSeconds) : Promise.resolve(null);
+
+  async function toPublic(profile: {
+    handle: string;
+    displayName: string;
+    bio: string | null;
+    avatarKey: string | null;
+    coverKey: string | null;
+    _count: { images: number };
+  }): Promise<PublicCreator> {
+    const [avatarUrl, coverUrl] = await Promise.all([
+      sign(profile.avatarKey),
+      sign(profile.coverKey),
+    ]);
+    return {
+      handle: profile.handle,
+      displayName: profile.displayName,
+      bio: profile.bio,
+      avatarUrl,
+      coverUrl,
+      imageCount: profile._count.images,
+    };
+  }
 
   return {
     /**
@@ -73,27 +119,49 @@ export function createCreatorService({ prisma, storage, logger, config }: Creato
     async getPublic(handle: string): Promise<PublicCreator> {
       const profile = await prisma.creatorProfile.findFirst({
         where: { handle, isActive: true },
-        select: {
-          handle: true,
-          displayName: true,
-          bio: true,
-          avatarKey: true,
-          coverKey: true,
-          _count: { select: { images: { where: { status: 'PUBLISHED' } } } },
-        },
+        select: PUBLIC_PROFILE_SELECT,
       });
       if (!profile) throw notFound();
-      const [avatarUrl, coverUrl] = await Promise.all([
-        sign(profile.avatarKey),
-        sign(profile.coverKey),
-      ]);
+      return toPublic(profile);
+    },
+
+    /**
+     * Listado público para el inicio: creadores activos con al menos una foto publicada,
+     * los más nuevos primero. Solo lectura.
+     */
+    async listPublic({ cursor, limit }: CreatorListQuery): Promise<CreatorPage> {
+      const rows = await prisma.creatorProfile.findMany({
+        where: { isActive: true, images: { some: { status: 'PUBLISHED' } } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1,
+        ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+        select: { id: true, ...PUBLIC_PROFILE_SELECT },
+      });
+      const page = rows.slice(0, limit);
       return {
-        handle: profile.handle,
-        displayName: profile.displayName,
-        bio: profile.bio,
-        avatarUrl,
-        coverUrl,
-        imageCount: profile._count.images,
+        items: await Promise.all(page.map(toPublic)),
+        nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
+      };
+    },
+
+    /**
+     * Resumen de ventas a partir de los desbloqueos (precio y comisión guardados en cada venta).
+     * Solo lectura: no toca saldos.
+     */
+    async stats(creatorId: string): Promise<CreatorStats> {
+      const totals = await prisma.unlock.aggregate({
+        where: { image: { creatorId } },
+        _count: { _all: true },
+        _sum: { priceCoins: true, feeCoins: true },
+      });
+      const grossCoins = totals._sum.priceCoins ?? 0;
+      const feeCoins = totals._sum.feeCoins ?? 0;
+      return {
+        salesCount: totals._count._all,
+        grossCoins,
+        feeCoins,
+        netCoins: grossCoins - feeCoins,
+        feePercent: platformFeePercent,
       };
     },
 

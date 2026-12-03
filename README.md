@@ -108,6 +108,7 @@ Cómo está protegido:
 
 | Endpoint                                  | Qué hace                                                          | Límite              |
 | ----------------------------------------- | ----------------------------------------------------------------- | ------------------- |
+| `GET /api/creators`                       | Fotógrafos con fotos publicadas, paginado (`?cursor=&limit=`)     |                     |
 | `GET /api/creators/:handle`               | Perfil público (nombre, bio, avatar, portada)                     |                     |
 | `GET /api/creators/:handle/images`        | Galería paginada (`?cursor=&limit=`), solo vistas previas         |                     |
 | `GET /api/images/:id`                     | Ficha pública de una imagen                                       |                     |
@@ -118,8 +119,11 @@ Cómo está protegido:
 | `DELETE /api/creator/images/:id`          | Borrar (no se puede si alguien ya la compró: ocultala)            |                     |
 | `PATCH /api/creator/profile`              | Editar nombre y bio                                               |                     |
 | `POST /api/creator/profile/avatar\|cover` | Subir avatar o portada                                            | 60/hora por usuario |
+| `GET /api/creator/stats`                  | Resumen de ventas: cantidad, bruto, comisión y neto en coins      |                     |
 
-Pantallas (provisorias, el diseño final es la etapa 6): `/creador` (panel) y `/c/:handle` (perfil público).
+Pantallas: `/` (inicio con la lista de fotógrafos), `/c/:handle` (perfil público con visor; `?foto=<id>`
+abre una foto directamente) y `/creador` (panel: subir con arrastrar y soltar, editar, publicar/ocultar,
+borrar, resumen de ventas y, en la pestaña Perfil, portada, avatar, nombre y bio).
 
 Cómo se protege el original:
 
@@ -147,10 +151,13 @@ Cómo se protege el original:
 | `POST /api/wallet/purchases/:id/simulate` | **Solo pasarela de prueba:** aprobar o rechazar el pago      |                     |
 | `POST /api/webhooks/payments/<pasarela>`  | Aviso de la pasarela (`mock`, `stripe` o `mercadopago`)      |                     |
 | `POST /api/images/:id/unlock`             | Desbloquea una imagen con coins (201 nuevo / 200 ya estaba)  | 30/min por usuario  |
+| `GET /api/unlocks`                        | Mis fotos desbloqueadas (solo lectura), paginadas            |                     |
 
-Comprar y desbloquear exigen el email confirmado. Pantallas (provisorias, etapa 6): saldo, compra
-e historial en `/cuenta`, botón "Desbloquear" en `/c/:handle`, la pasarela de prueba en
-`/pagos/prueba/:id` y la vuelta desde Stripe/Mercado Pago en `/pagos/resultado/:id` (espera el aviso).
+Comprar y desbloquear exigen el email confirmado. Pantallas: `/billetera` (saldo, paquetes e
+historial), `/mis-fotos` (lo desbloqueado, el visor abre el original), el diálogo de desbloqueo en
+`/c/:handle` (muestra precio y saldo; si no alcanza, ofrece paquetes y después de pagar vuelve a la
+misma foto), la pasarela de prueba en `/pagos/prueba/:id` y la vuelta desde Stripe/Mercado Pago en
+`/pagos/resultado/:id` (espera el aviso; volver de la pasarela no acredita nada).
 
 Cómo se protege el dinero:
 
@@ -253,6 +260,9 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - Retiros de creadores (`PAYOUT`): si existen, cómo y con qué mínimos.
 - Límites de precio por imagen (`PRICE_MIN_COINS`/`PRICE_MAX_COINS`) y tamaño máximo de subida (`MAX_UPLOAD_MB`).
 - Vista previa de pago con marca de agua o desenfocada (`PREVIEW_STYLE`).
+- Nombre de la plataforma: hoy "Tribuna" de ejemplo, se cambia con `VITE_BRAND_NAME` en el `.env`.
+- Diseño "programa de partido" (ver `apps/web/DESIGN.md`): solo modo claro (el visor es oscuro);
+  si hace falta modo oscuro, es una decisión nueva. Tipografía Archivo (libre, autoalojada).
 - Paquetes de coins, sus precios y la moneda (hay 3 de ejemplo en ARS con `packages:seed`).
 - Proveedor de emails en producción (Resend, Amazon SES, etc.): solo hace falta configurar SMTP.
 
@@ -274,6 +284,7 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - El admin todavía no ve compras con `unrecovered_coins > 0` ni devoluciones parciales (etapa 7).
 - Las compras `PENDING` que nunca se pagan quedan así; falta una limpieza periódica.
 - El admin todavía no ve compras, comisiones ni puede hacer ajustes (`ADJUSTMENT`) (etapa 7).
-- Quien desbloqueó una imagen sigue viendo la vista previa con marca de agua en la galería
-  (el original lo abre con "Ver original"). Falta una sección "Mis desbloqueos" (etapa 6).
+- En las grillas (perfil y "Mis fotos") las miniaturas de fotos desbloqueadas siguen siendo la vista
+  previa con marca de agua; el visor sí carga el original. Mostrar miniaturas limpias requiere
+  una miniatura firmada aparte para quien la desbloqueó.
 - Los paquetes de coins se cargan por script; el admin los va a gestionar en la etapa 7.

@@ -10,3 +10,6 @@ coverage/
 *.log
 apps/api/src/generated/
 apps/api/.storage/
+
+# Capturas de revisión de diseño (se regeneran)
+apps/web/.impeccable/review/

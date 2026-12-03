@@ -4,3 +4,6 @@ coverage
 apps/api/src/generated
 apps/api/prisma/migrations/**/*.sql
 apps/api/src/modules/images/watermark-tile.generated.ts
+# Estado local de Impeccable (no se commitea)
+apps/web/.impeccable/questions
+apps/web/.impeccable/review

@@ -1,0 +1,98 @@
+import type { PublicImage } from '@app/shared';
+import type { ReactNode } from 'react';
+import { AccessMark } from '../../components/ui/Ticket';
+import { formatPhotoNumber } from './numbering';
+import { accessLabel } from './price';
+
+export interface GridItem {
+  image: PublicImage;
+  /** Número de "formación" (null si no aplica). */
+  number: number | null;
+  /** Línea extra debajo del título (p. ej. "Pagaste 7 coins"). */
+  caption?: ReactNode;
+}
+
+/** La "formación": grilla de fotos numeradas, cada una con su precio o sello. */
+export function PhotoGrid({
+  items,
+  onOpen,
+  label,
+}: {
+  items: GridItem[];
+  onOpen: (index: number) => void;
+  label: string;
+}) {
+  return (
+    <ul
+      aria-label={label}
+      className="grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 md:grid-cols-3 xl:grid-cols-4"
+    >
+      {items.map((item, index) => (
+        <li key={item.image.id}>
+          <PhotoTile
+            item={item}
+            onOpen={() => {
+              onOpen(index);
+            }}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PhotoTile({ item, onOpen }: { item: GridItem; onOpen: () => void }) {
+  const { image, number, caption } = item;
+  const numberText = number === null ? '' : `Nº ${formatPhotoNumber(number)}`;
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Ver foto ${numberText}: ${image.title}, ${accessLabel(image)}`}
+        className="group block w-full text-left focus-visible:outline-offset-4"
+      >
+        <span className="relative block aspect-[3/2] overflow-hidden bg-paper-sunken">
+          <img
+            src={image.thumbUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="size-full object-cover transition-[transform,filter] duration-500 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]"
+          />
+        </span>
+        <span className="flex items-center justify-between gap-2 border-b-2 border-ink py-2">
+          {number !== null ? (
+            <span className="text-3xl numeral sm:text-4xl">
+              <span className="mr-0.5 align-top text-base">Nº</span>
+              {formatPhotoNumber(number)}
+            </span>
+          ) : (
+            <span />
+          )}
+          <AccessMark access={image.access} priceCoins={image.priceCoins} size="sm" />
+        </span>
+        <span className="block truncate pt-1.5 text-sm font-medium">{image.title}</span>
+      </button>
+      {caption && <div className="pt-0.5 text-sm text-ink-soft">{caption}</div>}
+    </div>
+  );
+}
+
+/** Esqueleto de la grilla mientras carga. */
+export function PhotoGridSkeleton({ count = 8 }: { count?: number }) {
+  return (
+    <div
+      role="status"
+      aria-label="Cargando fotos"
+      className="grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 md:grid-cols-3 xl:grid-cols-4"
+    >
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="animate-pulse">
+          <div className="aspect-[3/2] bg-paper-sunken" />
+          <div className="mt-2 h-8 w-16 bg-paper-sunken" />
+        </div>
+      ))}
+    </div>
+  );
+}

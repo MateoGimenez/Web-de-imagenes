@@ -24,7 +24,11 @@ import { createWalletService } from './modules/coins/wallet.service.js';
 import { creatorRouter } from './modules/creators/creator.routes.js';
 import { createCreatorService } from './modules/creators/creator.service.js';
 import { createImagesService } from './modules/images/images.service.js';
-import { publicCreatorsRouter, publicImagesRouter } from './modules/images/public.routes.js';
+import {
+  myUnlocksRouter,
+  publicCreatorsRouter,
+  publicImagesRouter,
+} from './modules/images/public.routes.js';
 import { createPaymentProvider } from './modules/payments/index.js';
 import { createPaymentsService } from './modules/payments/payments.service.js';
 import { webhooksRouter } from './modules/payments/webhooks.routes.js';
@@ -52,7 +56,13 @@ export function createApp(deps: AppDeps): Express {
   const sessions = createSessionService({ prisma, sessionTtlMs: config.sessionTtlMs });
   const tokens = createAuthTokenService(prisma);
   const auth = createAuthService({ prisma, mailer, logger, config, sessions, tokens });
-  const creators = createCreatorService({ prisma, storage, logger, config: config.images });
+  const creators = createCreatorService({
+    prisma,
+    storage,
+    logger,
+    config: config.images,
+    platformFeePercent: config.coins.platformFeePercent,
+  });
   const images = createImagesService({ prisma, storage, logger, config: config.images });
   const wallet = createWalletService(prisma);
   const unlocks = createUnlockService({ prisma, config: config.coins });
@@ -80,6 +90,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/creators', publicCreatorsRouter({ creators, images, config }));
   app.use('/api/images', unlockRouter({ unlocks, config }));
   app.use('/api/images', publicImagesRouter({ creators, images, config }));
+  app.use('/api/unlocks', myUnlocksRouter({ images }));
   app.use('/api/wallet', walletRouter({ wallet, payments, config }));
   app.use('/api/coin-packages', coinPackagesRouter(payments));
   if (deps.localStorage) app.use(LOCAL_STORAGE_ROUTE, localStorageRouter(deps.localStorage));
