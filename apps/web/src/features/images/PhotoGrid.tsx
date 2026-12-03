@@ -1,8 +1,9 @@
 import type { PublicImage } from '@app/shared';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { AccessMark } from '../../components/ui/Ticket';
 import { IN_VIEW_ONCE, revealItemAt, staggerDelay } from '../../lib/motion';
+import { useGridColumns } from '../../lib/use-grid-columns';
 import { formatPhotoNumber } from './numbering';
 import { accessLabel } from './price';
 
@@ -24,17 +25,25 @@ export function PhotoGrid({
   onOpen: (index: number) => void;
   label: string;
 }) {
+  // Mismos cortes que la grilla: 2 columnas, 3 desde md y 4 desde xl.
+  const columns = useGridColumns(
+    [
+      [1280, 4],
+      [768, 3],
+    ],
+    2,
+  );
   return (
     <ul
       aria-label={label}
       className="grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 md:grid-cols-3 xl:grid-cols-4"
     >
       {items.map((item, index) => (
-        // Cada foto aparece al entrar en pantalla, escalonada dentro de su fila (4 columnas
-        // como máximo), así las páginas que se cargan después también entran en orden.
-        <motion.li
+        // Cada foto aparece al entrar en pantalla, escalonada dentro de su fila, así las páginas
+        // que se cargan después también entran en orden.
+        <m.li
           key={item.image.id}
-          variants={revealItemAt(staggerDelay(index % 4, 0.06))}
+          variants={revealItemAt(staggerDelay(index % columns, 0.06))}
           initial="hidden"
           whileInView="visible"
           viewport={IN_VIEW_ONCE}
@@ -45,7 +54,7 @@ export function PhotoGrid({
               onOpen(index);
             }}
           />
-        </motion.li>
+        </m.li>
       ))}
     </ul>
   );
@@ -68,7 +77,7 @@ function PhotoTile({ item, onOpen }: { item: GridItem; onOpen: () => void }) {
             alt=""
             loading="lazy"
             decoding="async"
-            className="size-full object-cover transition-[transform,filter] duration-500 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]"
+            className="size-full object-cover transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]"
           />
         </span>
         <span className="flex items-center justify-between gap-2 border-b-2 border-ink py-2">

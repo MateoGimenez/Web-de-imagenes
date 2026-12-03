@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MotionConfig } from 'motion/react';
+import { LazyMotion, MotionConfig } from 'motion/react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
@@ -16,6 +16,8 @@ const queryClient = new QueryClient({
 
 installGlobalErrorReporting();
 
+const loadMotionFeatures = () => import('./lib/motion-features').then((mod) => mod.default);
+
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No se encontró el elemento #root');
 
@@ -25,7 +27,10 @@ createRoot(rootElement).render(
       <ToastProvider>
         {/* Con "reducir movimiento" activo, las animaciones quedan en fundidos sin desplazamiento. */}
         <MotionConfig reducedMotion="user">
-          <RouterProvider router={router} />
+          {/* Las funciones de animación bajan aparte; `strict` impide usar `motion.*` (completo). */}
+          <LazyMotion features={loadMotionFeatures} strict>
+            <RouterProvider router={router} />
+          </LazyMotion>
         </MotionConfig>
       </ToastProvider>
     </QueryClientProvider>

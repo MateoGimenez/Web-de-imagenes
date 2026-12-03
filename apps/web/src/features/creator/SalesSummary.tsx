@@ -68,8 +68,10 @@ function Figure({
           <span className="text-5xl numeral">—</span>
         ) : (
           <CountUp
+            id={`ventas-${label}`}
             value={value}
-            format={(n) => `${negative ? '−' : ''}${amount.format(n)}`}
+            // Sin signo menos para el 0: "−0" no significa nada.
+            format={(n) => `${negative && n > 0 ? '−' : ''}${amount.format(n)}`}
             className="text-5xl numeral"
           />
         )}

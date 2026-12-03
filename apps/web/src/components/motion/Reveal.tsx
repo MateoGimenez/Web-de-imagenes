@@ -1,6 +1,6 @@
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import type { ReactNode } from 'react';
-import { IN_VIEW_ONCE, reveal, revealItem, stagger } from '../../lib/motion';
+import { IN_VIEW_ONCE, reveal, revealItemAt, staggerDelay } from '../../lib/motion';
 
 /** Bloque que aparece (sube y se funde) la primera vez que entra en pantalla. */
 export function Reveal({
@@ -12,7 +12,7 @@ export function Reveal({
   className?: string;
   as?: 'div' | 'section';
 }) {
-  const Tag = as === 'section' ? motion.section : motion.div;
+  const Tag = as === 'section' ? m.section : m.div;
   return (
     <Tag
       className={className}
@@ -27,38 +27,32 @@ export function Reveal({
 }
 
 /**
- * Lista cuyos elementos aparecen escalonados al entrar en pantalla.
- * Sus hijos tienen que ser <StaggerItem>.
+ * Elemento de lista que aparece solo al entrar en pantalla, escalonado según su columna
+ * (`index % columns`). Cada uno observa su propia visibilidad: así funcionan las listas
+ * largas en celular y los elementos que llegan después con "Ver más".
  */
-export function StaggerList({
+export function StaggerItem({
   children,
   className,
+  index,
+  columns = 1,
   step = 0.08,
-  as = 'ul',
 }: {
   children: ReactNode;
   className?: string;
+  index: number;
+  columns?: number;
   step?: number;
-  as?: 'ul' | 'ol';
 }) {
-  const Tag = as === 'ol' ? motion.ol : motion.ul;
   return (
-    <Tag
+    <m.li
       className={className}
-      variants={stagger(step)}
+      variants={revealItemAt(staggerDelay(index % columns, step))}
       initial="hidden"
       whileInView="visible"
       viewport={IN_VIEW_ONCE}
     >
       {children}
-    </Tag>
-  );
-}
-
-export function StaggerItem({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <motion.li className={className} variants={revealItem}>
-      {children}
-    </motion.li>
+    </m.li>
   );
 }

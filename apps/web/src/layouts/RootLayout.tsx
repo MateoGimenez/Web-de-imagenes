@@ -1,4 +1,4 @@
-import { motion, useMotionValueEvent, useScroll } from 'motion/react';
+import { m, useMotionValueEvent, useScroll } from 'motion/react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { ScrollProgress } from '../components/motion/ScrollProgress';
@@ -22,11 +22,12 @@ export function RootLayout() {
         Saltar al contenido
       </a>
       <Masthead />
-      <main id="contenido" className="flex-1">
+      {/* tabIndex -1: el enlace "Saltar al contenido" le pasa el foco al destino. */}
+      <main id="contenido" tabIndex={-1} className="flex-1 outline-none">
         {/* Cada pantalla entra con un fundido corto; cambiar solo ?foto= no la vuelve a animar. */}
-        <motion.div key={pathname} {...pageEnter}>
+        <m.div key={pathname} {...pageEnter}>
           <Outlet />
-        </motion.div>
+        </m.div>
       </main>
       <Footer />
       <ScrollRestoration />
@@ -45,15 +46,15 @@ function Masthead() {
   });
 
   return (
-    <motion.header
+    <m.header
       initial={{ y: '-100%', opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      transition={transition(DURATION.slow)}
+      transition={transition(DURATION.base)}
       className="sticky top-0 z-30 border-b-[3px] border-ink bg-paper"
     >
       <Container className="flex h-16 items-center gap-6">
         {/* Al bajar, la marca se achica como el encabezado de una página interior del programa. */}
-        <motion.span
+        <m.span
           className="block origin-left"
           animate={{ scale: compact ? 0.78 : 1 }}
           transition={transition(DURATION.base)}
@@ -61,7 +62,7 @@ function Masthead() {
           <Link to="/" className="block text-[2rem] display leading-none tracking-tight">
             {BRAND_NAME}
           </Link>
-        </motion.span>
+        </m.span>
         <nav aria-label="Principal" className="hidden sm:block">
           <NavLink
             to="/#fotografos"
@@ -75,7 +76,7 @@ function Masthead() {
         </div>
       </Container>
       <ScrollProgress />
-    </motion.header>
+    </m.header>
   );
 }
 
