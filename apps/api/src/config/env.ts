@@ -28,6 +28,8 @@ const envSchema = z
     TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
     /** Cada cuántos minutos corre la limpieza periódica dentro de la API (0 = usar un cron). */
     MAINTENANCE_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(60),
+    /** Multiplica los rate limits. Solo para CI y pruebas e2e: en producción tiene que ser 1. */
+    RATE_LIMIT_SCALE: z.coerce.number().int().min(1).max(1000).default(1),
 
     // --- Sesión ---
     /** Secreto para firmar los tokens CSRF. Mínimo 32 caracteres aleatorios. */
@@ -141,6 +143,10 @@ const envSchema = z
   .refine((env) => env.NODE_ENV !== 'production' || env.PAYMENT_PROVIDER !== 'mock', {
     path: ['PAYMENT_PROVIDER'],
     error: 'En producción no se puede usar la pasarela de prueba (mock)',
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.RATE_LIMIT_SCALE === 1, {
+    path: ['RATE_LIMIT_SCALE'],
+    error: 'En producción los rate limits no se pueden aflojar (RATE_LIMIT_SCALE=1)',
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.MAIL_TRANSPORT === 'smtp', {
     path: ['MAIL_TRANSPORT'],

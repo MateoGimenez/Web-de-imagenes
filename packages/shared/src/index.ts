@@ -6,3 +6,4 @@ export * from './schemas/health.js';
 export * from './schemas/images.js';
 export * from './schemas/wallet.js';
 export * from './schemas/admin.js';
+export * from './schemas/urls.js';

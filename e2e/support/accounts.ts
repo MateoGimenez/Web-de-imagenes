@@ -1,0 +1,39 @@
+import { randomUUID } from 'node:crypto';
+import { expect, type Page } from '@playwright/test';
+import { linkFromLatestEmail } from './mail.js';
+
+export const PASSWORD = 'clave-segura-e2e-123';
+
+/** Email único por prueba (las pruebas corren en paralelo y la base no se limpia). */
+export function uniqueEmail(prefix: string): string {
+  return `${prefix}-${randomUUID().slice(0, 8)}@e2e.test`;
+}
+
+/** Crea la cuenta desde la web, abre el enlace del email y queda con la sesión iniciada. */
+export async function registerAndVerify(page: Page, email: string): Promise<void> {
+  await page.goto('/registro');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Contraseña').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page.getByText(/te enviamos un enlace/i)).toBeVisible();
+
+  await page.goto(await linkFromLatestEmail(email, '/verificar-email'));
+  await expect(page.getByText(/email quedó confirmado/i)).toBeVisible();
+
+  await page.goto('/ingresar');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Contraseña').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await expect(page).not.toHaveURL(/\/ingresar/);
+}
+
+/** Activa el perfil de fotógrafo desde "Mi cuenta". Devuelve el usuario público (handle). */
+export async function becomeCreator(page: Page, name: string): Promise<string> {
+  const handle = `e2e${randomUUID().replaceAll('-', '').slice(0, 10)}`;
+  await page.goto('/cuenta');
+  await page.getByLabel('Nombre público').fill(name);
+  await page.getByLabel('Usuario').fill(handle);
+  await page.getByRole('button', { name: 'Activar perfil de fotógrafo' }).click();
+  await expect(page.getByRole('link', { name: 'Ir al panel' })).toBeVisible();
+  return handle;
+}

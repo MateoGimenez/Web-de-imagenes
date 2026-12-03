@@ -1,24 +1,29 @@
 import express, { Router } from 'express';
 import type { Logger } from '../../lib/logger.js';
+import type { RateLimiters } from '../../middlewares/rate-limit.js';
 import { InvalidWebhookError, PaymentProviderError } from './payment-provider.js';
 import type { PaymentsService } from './payments.service.js';
 
 export interface WebhooksRoutesDeps {
   payments: PaymentsService;
   logger: Logger;
+  limits: RateLimiters;
 }
 
 /**
  * Webhooks de la pasarela: POST /api/webhooks/payments/<pasarela>.
  * No usan sesión ni CSRF: se autentican verificando la firma sobre el cuerpo CRUDO
  * (por eso este router se monta antes de express.json()).
+ * Solo cuentan para el rate limit los avisos rechazados: una IP que manda firmas falsas
+ * queda frenada, pero los avisos válidos de la pasarela nunca.
  */
-export function webhooksRouter({ payments, logger }: WebhooksRoutesDeps): Router {
+export function webhooksRouter({ payments, logger, limits }: WebhooksRoutesDeps): Router {
   const router = Router();
 
   router.post(
     // Montado en /api/webhooks: la ruta completa es webhookPath(proveedor).
     `/payments/${payments.providerName}`,
+    limits.byIp('webhookFailuresPerIp', true),
     express.raw({ type: () => true, limit: '64kb' }),
     async (req, res) => {
       const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);

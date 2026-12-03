@@ -96,9 +96,10 @@ export function createApp(deps: AppDeps): Express {
   app.set('trust proxy', config.trustProxy);
   app.use(helmet());
   app.use(cors(buildCorsOptions(config.webOrigins)));
-  app.use(pinoHttp({ logger }));
+  // El healthcheck (Docker, balanceador) pega cada pocos segundos: no lo logueamos.
+  app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/api/health' } }));
   // Webhooks antes de express.json(): la firma se verifica sobre el cuerpo crudo.
-  app.use('/api/webhooks', webhooksRouter({ payments, logger }));
+  app.use('/api/webhooks', webhooksRouter({ payments, logger, limits }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 

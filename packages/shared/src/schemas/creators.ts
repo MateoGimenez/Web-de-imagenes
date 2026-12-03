@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { safeUrlSchema } from './urls.js';
 
 export const creatorDisplayNameSchema = z
   .string()
@@ -24,8 +25,8 @@ export const publicCreatorSchema = z.object({
   handle: z.string(),
   displayName: z.string(),
   bio: z.string().nullable(),
-  avatarUrl: z.string().nullable(),
-  coverUrl: z.string().nullable(),
+  avatarUrl: safeUrlSchema.nullable(),
+  coverUrl: safeUrlSchema.nullable(),
   imageCount: z.number().int(),
 });
 export type PublicCreator = z.infer<typeof publicCreatorSchema>;

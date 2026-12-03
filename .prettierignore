@@ -7,3 +7,5 @@ apps/api/src/modules/images/watermark-tile.generated.ts
 # Estado local de Impeccable (no se commitea)
 apps/web/.impeccable/questions
 apps/web/.impeccable/review
+e2e/test-results
+e2e/playwright-report

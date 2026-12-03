@@ -1,0 +1,58 @@
+# syntax=docker/dockerfile:1
+#
+# Imágenes de producción. Una sola receta con tres destinos:
+#   docker build --target api   -t imagenes-api .    → la API (node dist/server.js)
+#   docker build --target web   -t imagenes-web .    → la web estática + proxy /api (Caddy, HTTPS)
+#   docker build --target tools -t imagenes-tools .  → migraciones y scripts (admin:promote, etc.)
+# Ver la sección "Deploy" del README.
+
+ARG NODE_IMAGE=node:22-bookworm-slim
+
+# ---------- Dependencias y build (no se publica) ----------
+FROM ${NODE_IMAGE} AS build
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
+RUN corepack enable
+WORKDIR /repo
+
+# Primero solo el lockfile: la descarga de paquetes queda en caché mientras no cambie.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm fetch
+
+COPY . .
+# `prisma generate` (postinstall) no se conecta a la base, pero prisma.config.ts exige la variable.
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    DATABASE_URL=postgresql://build@localhost/build pnpm install --frozen-lockfile --offline
+
+# Límite de subida que muestra la web (tiene que coincidir con MAX_UPLOAD_MB de la API).
+ARG MAX_UPLOAD_MB=15
+ARG VITE_BRAND_NAME
+ENV MAX_UPLOAD_MB=${MAX_UPLOAD_MB} VITE_BRAND_NAME=${VITE_BRAND_NAME}
+RUN pnpm --filter @app/api build && pnpm --filter @app/web build
+
+# Carpeta de la API solo con dependencias de producción (sin las de desarrollo).
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm --filter @app/api deploy --prod --legacy --ignore-scripts /out/api \
+    && cp -r apps/api/dist /out/api/dist
+
+# ---------- Herramientas: migraciones y scripts de administración ----------
+FROM build AS tools
+WORKDIR /repo/apps/api
+ENV NODE_ENV=production
+# Por defecto aplica las migraciones pendientes y termina.
+CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
+
+# ---------- API ----------
+FROM ${NODE_IMAGE} AS api
+ENV NODE_ENV=production API_PORT=4000
+WORKDIR /app
+COPY --from=build --chown=node:node /out/api ./
+USER node
+EXPOSE 4000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+process.env.API_PORT+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+CMD ["node", "--enable-source-maps", "dist/server.js"]
+
+# ---------- Web (Caddy: archivos estáticos, proxy a la API y HTTPS automático) ----------
+FROM caddy:2-alpine AS web
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /repo/apps/web/dist /srv

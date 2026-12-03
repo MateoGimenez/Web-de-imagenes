@@ -155,4 +155,26 @@ describe('loadEnv', () => {
       }),
     ).toThrow(/PAYMENT_WEBHOOK_BASE_URL/);
   });
+
+  it('RATE_LIMIT_SCALE: 1 por defecto, se puede subir para pruebas pero nunca en producción', () => {
+    expect(loadEnv(validEnv).RATE_LIMIT_SCALE).toBe(1);
+    expect(loadEnv({ ...validEnv, RATE_LIMIT_SCALE: '50' }).RATE_LIMIT_SCALE).toBe(50);
+    expect(() => loadEnv({ ...validEnv, RATE_LIMIT_SCALE: '0' })).toThrow(/RATE_LIMIT_SCALE/);
+    expect(() =>
+      loadEnv({
+        ...validEnv,
+        NODE_ENV: 'production',
+        APP_URL: 'https://ejemplo.com',
+        STORAGE_DRIVER: 's3',
+        S3_ENDPOINT: 'https://r2.ejemplo.com',
+        S3_BUCKET: 'b',
+        S3_ACCESS_KEY_ID: 'k',
+        S3_SECRET_ACCESS_KEY: 's',
+        PAYMENT_PROVIDER: 'stripe',
+        STRIPE_SECRET_KEY: 'sk_live_abc',
+        STRIPE_WEBHOOK_SECRET: 'whsec_abc',
+        RATE_LIMIT_SCALE: '10',
+      }),
+    ).toThrow(/RATE_LIMIT_SCALE/);
+  });
 });

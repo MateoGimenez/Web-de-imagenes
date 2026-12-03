@@ -29,6 +29,8 @@ export interface RateLimitConfig {
   purchasePerUser: RateLimitRule;
   /** Denuncias de fotos por usuario. */
   reportPerUser: RateLimitRule;
+  /** Webhooks de pago con firma inválida (los válidos nunca se frenan). */
+  webhookFailuresPerIp: RateLimitRule;
 }
 
 export interface ImagesConfig {
@@ -91,7 +93,17 @@ export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
   unlockPerUser: { windowMs: MINUTE, limit: 30 },
   purchasePerUser: { windowMs: HOUR, limit: 20 },
   reportPerUser: { windowMs: HOUR, limit: 10 },
+  webhookFailuresPerIp: { windowMs: 15 * MINUTE, limit: 30 },
 };
+
+/** Multiplica todos los límites (para pruebas automáticas que crean muchas cuentas). */
+export function scaleRateLimits(rules: RateLimitConfig, scale: number): RateLimitConfig {
+  const scaled = { ...rules };
+  for (const name of Object.keys(rules) as (keyof RateLimitConfig)[]) {
+    scaled[name] = { windowMs: rules[name].windowMs, limit: rules[name].limit * scale };
+  }
+  return scaled;
+}
 
 export function buildAppConfig(env: Env): AppConfig {
   return {
@@ -103,7 +115,7 @@ export function buildAppConfig(env: Env): AppConfig {
     sessionTtlMs: env.SESSION_TTL_DAYS * DAY,
     emailVerificationTtlMs: DAY,
     passwordResetTtlMs: HOUR,
-    rateLimits: DEFAULT_RATE_LIMITS,
+    rateLimits: scaleRateLimits(DEFAULT_RATE_LIMITS, env.RATE_LIMIT_SCALE),
     images: {
       maxUploadBytes: env.MAX_UPLOAD_MB * 1024 * 1024,
       maxImagePixels: env.MAX_IMAGE_PIXELS,

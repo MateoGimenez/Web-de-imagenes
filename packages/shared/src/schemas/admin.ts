@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { safeUrlSchema } from './urls.js';
 import {
   COIN_PURCHASE_STATUSES,
   IMAGE_STATUSES,
@@ -91,7 +92,7 @@ export const adminImageSchema = z.object({
   isPaid: z.boolean(),
   priceCoins: z.number().int().nullable(),
   /** Miniatura pública (con marca de agua si es paga). */
-  thumbUrl: z.string().nullable(),
+  thumbUrl: safeUrlSchema.nullable(),
   createdAt: z.iso.datetime(),
   creator: z.object({
     id: z.uuid(),
@@ -134,7 +135,7 @@ export const adminReportSchema = z.object({
     id: z.uuid(),
     title: z.string(),
     status: z.enum(IMAGE_STATUSES),
-    thumbUrl: z.string().nullable(),
+    thumbUrl: safeUrlSchema.nullable(),
     creatorHandle: z.string(),
   }),
 });

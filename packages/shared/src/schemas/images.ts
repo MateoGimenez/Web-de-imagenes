@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { safeUrlSchema } from './urls.js';
 import { IMAGE_STATUSES } from '../constants.js';
 
 export const imageTitleSchema = z
@@ -68,8 +69,8 @@ export const publicImageSchema = z.object({
   priceCoins: z.number().int().nullable(),
   width: z.number().int().nullable(),
   height: z.number().int().nullable(),
-  thumbUrl: z.string(),
-  previewUrl: z.string(),
+  thumbUrl: safeUrlSchema,
+  previewUrl: safeUrlSchema,
   createdAt: z.iso.datetime(),
   creatorHandle: z.string(),
   access: z.enum(IMAGE_ACCESS),
@@ -97,7 +98,7 @@ export const imageResponseSchema = z.object({ image: publicImageSchema });
 export const creatorImageResponseSchema = z.object({ image: creatorImageSchema });
 
 export const signedUrlResponseSchema = z.object({
-  url: z.string(),
+  url: safeUrlSchema,
   expiresAt: z.iso.datetime(),
 });
 export type SignedUrlResponse = z.infer<typeof signedUrlResponseSchema>;

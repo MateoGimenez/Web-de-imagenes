@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { safeUrlSchema } from './urls.js';
 import { COIN_PURCHASE_STATUSES, COIN_TRANSACTION_TYPES } from '../constants.js';
 import { coinAmountSchema } from './coins.js';
 
@@ -63,7 +64,7 @@ export const coinPurchaseResponseSchema = z.object({ purchase: coinPurchaseSchem
 /** Respuesta al iniciar una compra: hay que mandar al usuario a `checkoutUrl` (la pasarela). */
 export const createPurchaseResponseSchema = z.object({
   purchase: coinPurchaseSchema,
-  checkoutUrl: z.string(),
+  checkoutUrl: safeUrlSchema,
 });
 export type CreatePurchaseResponse = z.infer<typeof createPurchaseResponseSchema>;
 

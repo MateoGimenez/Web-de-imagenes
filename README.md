@@ -10,6 +10,9 @@ apps/
   api/      Node + Express + TypeScript, Prisma (PostgreSQL), Zod
 packages/
   shared/   Constantes y esquemas Zod compartidos entre web y API
+e2e/        Pruebas de punta a punta en el navegador (Playwright)
+deploy/     Configuración de Caddy (web + proxy + HTTPS) para producción
+Dockerfile, docker-compose.prod.yml   Imágenes y stack de producción
 ```
 
 ## Requisitos
@@ -63,6 +66,20 @@ pnpm --filter @app/api admin:promote usuario@ejemplo.com
 **Tests:** usan una base aparte (`TEST_DATABASE_URL`, tiene que terminar en `_test`) que se
 borra y se recrea en cada corrida. Necesitan Postgres levantado.
 
+**Pruebas de punta a punta (e2e):** abren un navegador real (escritorio y celular) y recorren
+la app como una persona: registro con el email de Mailpit, perfil de fotógrafo, subir una foto
+paga, comprar coins en la pasarela de prueba, desbloquear y abrir el original. Necesitan
+Postgres, Mailpit (`pnpm db:up`), `MAIL_TRANSPORT=smtp` y `PAYMENT_PROVIDER=mock`:
+
+```bash
+pnpm --filter @app/api packages:seed
+RATE_LIMIT_SCALE=50 pnpm dev            # en otra terminal (las pruebas crean muchas cuentas)
+pnpm --filter @app/e2e e2e              # si `pnpm dev` no está corriendo, lo levanta solo
+```
+
+La primera vez: `pnpm --filter @app/e2e exec playwright install chromium`. Contra otro entorno
+(por ejemplo el stack de producción local): `E2E_BASE_URL=http://localhost:8080 E2E_PAYMENTS=off`.
+
 ## Scripts útiles
 
 | Comando                              | Qué hace                                                  |
@@ -77,6 +94,7 @@ borra y se recrea en cada corrida. Necesitan Postgres levantado.
 | `pnpm db:migrate`                    | Crea/aplica migraciones de Prisma                         |
 | `pnpm db:studio`                     | Abre Prisma Studio para ver los datos                     |
 | `pnpm --filter @app/api maintenance` | Corre la limpieza una vez (sesiones, compras abandonadas) |
+| `pnpm --filter @app/e2e e2e`         | Pruebas de punta a punta en el navegador (Playwright)     |
 
 ## Autenticación y roles
 
@@ -286,6 +304,92 @@ Reglas:
   contenido de una clave nunca cambia). Los **originales** se firman siempre de cero y vencen a
   los 2–5 minutos.
 
+## Deploy
+
+Todo sale de un único `Dockerfile` con tres imágenes:
+
+| Imagen  | Qué es                                                                                                                                                  |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api`   | La API compilada (`node dist/server.js`), sin dependencias de desarrollo, usuario no root, con healthcheck y cierre ordenado (`SIGTERM`).               |
+| `web`   | Caddy con la web compilada: sirve los archivos, manda `/api/*` a la API, saca el certificado HTTPS y pone las cabeceras de seguridad (CSP, HSTS, etc.). |
+| `tools` | Para tareas de una sola vez: migraciones (comando por defecto), `admin:promote`, `packages:seed`.                                                       |
+
+Web y API quedan en el **mismo dominio** (la cookie de sesión `__Host-` lo necesita) y los
+avisos de pago llegan a `https://<dominio>/api/webhooks/payments/<pasarela>`.
+
+### Opción A: un servidor con Docker (VPS)
+
+1. Crear el bucket **privado** en Cloudflare R2 y un token con permiso de lectura/escritura
+   solo sobre ese bucket.
+2. Apuntar el DNS del dominio al servidor (Caddy necesita los puertos 80 y 443 abiertos).
+3. Configurar y levantar:
+
+   ```bash
+   cp .env.production.example .env.production   # completar todo lo que dice CAMBIAR
+   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+   ```
+
+   Orden de arranque: `db` → `migrate` (aplica migraciones y termina) → `api` (cuando está
+   sana) → `web`. Para actualizar, `git pull` y el mismo comando: las migraciones nuevas se
+   aplican antes de que arranque la API nueva.
+
+4. Primer admin y paquetes (una sola vez):
+
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env.production run --rm migrate \
+     pnpm exec tsx src/scripts/promote-admin.ts admin@ejemplo.com
+   ```
+
+   Los paquetes de coins se crean desde el panel de admin (Paquetes).
+
+5. En la pasarela, registrar la URL de avisos (ver "Pagos reales").
+
+### Opción B: una plataforma (Render, Railway, Fly.io, etc.)
+
+Usar las mismas imágenes: `api` como servicio, `tools` como paso previo a cada deploy (o
+"release command") y `web` con `SITE_ADDRESS=:80` si la plataforma ya pone el HTTPS. En ese
+caso `TRUST_PROXY=2` (el proxy de la plataforma + Caddy). La base puede ser un Postgres
+administrado: solo cambia `DATABASE_URL`.
+
+### Probar el stack de producción en local
+
+Se puede levantar con `SITE_ADDRESS=:80`, `HTTP_PORT=8080`, un S3 local y Mailpit, y correr
+las pruebas e2e contra `http://localhost:8080`. Así se probó en esta etapa: migraciones, API
+sana, cabeceras, CSP con las fotos del bucket, emails por SMTP y cierre ordenado.
+
+## Seguridad
+
+Resumen de las protecciones (el detalle está en cada sección):
+
+- **Sesión:** cookie `__Host-`, `httpOnly`, `Secure`, `SameSite=Lax`; contraseñas con argon2id;
+  mismo tiempo de respuesta exista o no el email; al restablecer la clave se cierran todas las sesiones.
+- **CSRF** con doble envío firmado; **CORS** cerrado a `WEB_ORIGINS`; **Helmet** en la API y
+  CSP estricta en la web (sin scripts de terceros; imágenes solo del propio sitio y del bucket).
+- **Rate limits** compartidos en Postgres (login, registro, emails, subidas, desbloqueos,
+  compras, denuncias, originales y webhooks con firma inválida). `RATE_LIMIT_SCALE` los
+  multiplica solo para CI/e2e: en producción la API no arranca si no vale 1.
+- **Originales:** bucket privado y URL firmada de 2–5 minutos, solo para quien puede verla.
+- **Dinero:** solo el backend mueve coins, solo por webhook firmado, en transacciones atómicas y
+  con reglas en la base (ver "Reglas de integridad").
+- **URLs que recibe la web** (imágenes, pasarela) se validan con Zod: solo rutas del mismo
+  sitio o `http(s)`, nunca `javascript:` ni `data:`.
+- **Subidas:** tamaño máximo, tipo real por los bytes, límite de píxeles y sin EXIF.
+- **Logs** sin cookies ni cabeceras de autorización; errores sin detalles internos.
+- **Dependencias:** `pnpm audit` en el CI (falla con vulnerabilidades altas). Los parches de
+  dependencias indirectas están en `overrides` de `pnpm-workspace.yaml`.
+- **Variables de entorno** validadas al arrancar: en producción exige HTTPS, R2, SMTP, una
+  pasarela real y límites sin aflojar.
+
+## Integración continua (GitHub Actions)
+
+`.github/workflows/ci.yml` corre en cada push y pull request:
+
+- **check:** `pnpm check` (lint, formato, tipos y tests con Postgres), `pnpm build` y `pnpm audit`.
+- **e2e:** las pruebas de Playwright con Postgres y Mailpit; si fallan, sube el reporte.
+- **docker:** compila las tres imágenes (no las publica).
+
+No usa secretos: todo corre con la pasarela de prueba.
+
 ## Reglas de integridad en la base de datos
 
 Además de la validación en la API, Postgres rechaza estados inválidos
@@ -324,6 +428,9 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - Si quien compró una foto que después se **retira** recibe la devolución de sus coins (hoy no:
   el admin puede hacerlo a mano con un ajuste).
 - Si al **suspender** a un fotógrafo los compradores pierden el acceso a sus fotos (hoy sí).
+- Dónde se aloja (servidor propio con Docker o una plataforma) y el dominio definitivo.
+- Rate limits por IP: en un estadio o club mucha gente comparte la misma IP (wifi). Hoy son 5
+  registros por hora por IP; si el público compra en el lugar, conviene revisarlos.
 - La comisión se cambia por variable de entorno (`PLATFORM_FEE_PERCENT`), no desde el panel:
   ¿hace falta editarla desde ahí?
 
@@ -333,7 +440,11 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - CDN real para vistas previas: necesita un bucket **aparte** solo con vistas previas y
   miniaturas (el de originales nunca puede ser público). Hoy se cachean en el navegador.
 - Cambiar `PREVIEW_STYLE` no regenera las imágenes ya subidas (haría falta un script).
-- Las imágenes de MinIO en `docker-compose.yml` no se pudieron verificar desde el entorno de desarrollo.
+- MinIO dejó de publicar imágenes en Docker Hub: el perfil `s3` de `docker-compose.yml` ya no
+  descarga. Alternativa probada como S3 local: RustFS (`rustfs/rustfs`).
+- Copias de seguridad de Postgres (por ejemplo `pg_dump` diario a otro bucket) y probar restaurarlas.
+- Monitoreo: alertas si `/api/health` falla y seguimiento de errores (Sentry o similar).
+- Publicar las imágenes en un registro (GHCR) desde el CI para no compilar en el servidor.
 - Ganancias del creador y coins compradas están en la **misma** wallet (las ganancias se pueden
   gastar). Si se habilitan retiros, hace falta separar el saldo "retirable".
 - Si un contracargo se gana después (Stripe `charge.dispute.closed` con `won`), las coins no se

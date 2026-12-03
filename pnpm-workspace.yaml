@@ -1,9 +1,16 @@
 packages:
   - apps/*
   - packages/*
+  - e2e
 
 # pnpm bloquea los scripts de instalación por defecto; estos son los únicos permitidos.
 onlyBuiltDependencies:
   - '@prisma/engines'
   - esbuild
   - prisma
+
+# Parches de seguridad en dependencias indirectas (revisar con `pnpm audit` y sacar cuando
+# la dependencia directa traiga la versión arreglada).
+overrides:
+  # GHSA-7589-6fvf-x4pw (ReDoS). Llega por prisma > @prisma/config.
+  effect: '^3.22.1'
