@@ -12,7 +12,7 @@ import { z } from 'zod';
 import type { AppConfig } from '../../config/app-config.js';
 import { HttpError } from '../../lib/http-error.js';
 import { getAuth, requireCreator, requireVerifiedEmail } from '../../middlewares/auth-guards.js';
-import { limitByUser } from '../../middlewares/rate-limit.js';
+import type { RateLimiters } from '../../middlewares/rate-limit.js';
 import { getUploadedFile, singleImageUpload } from '../../middlewares/upload.js';
 import { toSessionUser } from '../auth/auth-context.js';
 import type { ImagesService } from '../images/images.service.js';
@@ -21,7 +21,8 @@ import type { CreatorService } from './creator.service.js';
 export interface CreatorRoutesDeps {
   creators: CreatorService;
   images: ImagesService;
-  config: Pick<AppConfig, 'images' | 'rateLimits'>;
+  config: Pick<AppConfig, 'images'>;
+  limits: RateLimiters;
 }
 
 /** Id del perfil de creador del usuario (requireCreator ya garantiza que existe). */
@@ -39,10 +40,10 @@ function imageIdParam(req: Request): string {
 }
 
 /** Rutas del panel del creador: /api/creator/... */
-export function creatorRouter({ creators, images, config }: CreatorRoutesDeps): Router {
+export function creatorRouter({ creators, images, config, limits }: CreatorRoutesDeps): Router {
   const router = Router();
   const upload = singleImageUpload(config.images.maxUploadBytes);
-  const uploadLimit = limitByUser(config.rateLimits.uploadPerUser);
+  const uploadLimit = limits.byUser('uploadPerUser');
 
   /** Un usuario con email confirmado activa su perfil de creador. */
   router.post('/activate', requireVerifiedEmail, async (req, res) => {

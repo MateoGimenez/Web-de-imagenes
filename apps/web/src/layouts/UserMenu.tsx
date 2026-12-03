@@ -18,6 +18,7 @@ function menuLinks(user: SessionUser): MenuLink[] {
       ? { to: '/creador', label: 'Panel de fotógrafo' }
       : { to: '/cuenta#fotografo', label: 'Soy fotógrafo' },
     { to: '/cuenta', label: 'Mi cuenta' },
+    ...(user.role === 'ADMIN' ? [{ to: '/admin', label: 'Administración' }] : []),
   ];
 }
 

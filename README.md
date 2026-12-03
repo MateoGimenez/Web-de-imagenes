@@ -65,17 +65,18 @@ borra y se recrea en cada corrida. Necesitan Postgres levantado.
 
 ## Scripts útiles
 
-| Comando           | Qué hace                                         |
-| ----------------- | ------------------------------------------------ |
-| `pnpm dev`        | API y web en modo desarrollo                     |
-| `pnpm build`      | Compila todo                                     |
-| `pnpm test`       | Corre los tests                                  |
-| `pnpm lint`       | ESLint (TypeScript estricto con reglas de tipos) |
-| `pnpm typecheck`  | Chequeo de tipos de todos los paquetes           |
-| `pnpm format`     | Formatea con Prettier                            |
-| `pnpm check`      | lint + formato + tipos + tests (antes de un PR)  |
-| `pnpm db:migrate` | Crea/aplica migraciones de Prisma                |
-| `pnpm db:studio`  | Abre Prisma Studio para ver los datos            |
+| Comando                              | Qué hace                                                  |
+| ------------------------------------ | --------------------------------------------------------- |
+| `pnpm dev`                           | API y web en modo desarrollo                              |
+| `pnpm build`                         | Compila todo                                              |
+| `pnpm test`                          | Corre los tests                                           |
+| `pnpm lint`                          | ESLint (TypeScript estricto con reglas de tipos)          |
+| `pnpm typecheck`                     | Chequeo de tipos de todos los paquetes                    |
+| `pnpm format`                        | Formatea con Prettier                                     |
+| `pnpm check`                         | lint + formato + tipos + tests (antes de un PR)           |
+| `pnpm db:migrate`                    | Crea/aplica migraciones de Prisma                         |
+| `pnpm db:studio`                     | Abre Prisma Studio para ver los datos                     |
+| `pnpm --filter @app/api maintenance` | Corre la limpieza una vez (sesiones, compras abandonadas) |
 
 ## Autenticación y roles
 
@@ -232,6 +233,59 @@ tenga (el saldo nunca queda negativo) y lo que falta queda en `coin_purchases.un
 Si la pasarela no responde al crear el checkout, la API devuelve 502 y la compra queda `FAILED`.
 Si Mercado Pago no responde al consultar un pago, el aviso recibe 503 y Mercado Pago lo reintenta.
 
+## Administración y moderación
+
+El panel está en `/admin` (en el menú de usuario aparece "Administración" solo para admins).
+La API repite el chequeo en cada pedido: `requireRole('ADMIN')` en todo `/api/admin/*`.
+Ninguna respuesta del panel se cachea (`Cache-Control: private, no-store`).
+
+| Endpoint                                      | Qué hace                                                                |
+| --------------------------------------------- | ----------------------------------------------------------------------- |
+| `GET /api/admin/overview`                     | Cifras: usuarios, fotos, desbloqueos, comisiones, ventas, sin recuperar |
+| `GET /api/admin/images`                       | Todas las fotos (filtros: estado, con denuncias, búsqueda)              |
+| `POST /api/admin/images/:id/moderation`       | Retirar o restaurar una foto (con motivo)                               |
+| `GET /api/admin/images/:id/original`          | URL firmada del original para revisar (queda registrado)                |
+| `GET /api/admin/reports`                      | Denuncias abiertas, resueltas o descartadas                             |
+| `POST /api/admin/reports/:id/resolution`      | Descartar la denuncia o retirar la foto (con motivo)                    |
+| `POST /api/admin/creators/:id/status`         | Suspender o reactivar a un fotógrafo (con motivo)                       |
+| `GET /api/admin/users?q=`                     | Buscar por email o @usuario                                             |
+| `GET /api/admin/users/:id` y `/transactions`  | Ficha, saldo y movimientos                                              |
+| `POST /api/admin/users/:id/adjustments`       | Ajuste de coins (`ADJUSTMENT`) con motivo e `idempotencyKey`            |
+| `GET /api/admin/purchases`                    | Compras (filtros: estado, "sin recuperar", email)                       |
+| `GET/POST /api/admin/packages`, `PATCH …/:id` | Paquetes de coins: listar, crear, editar, pausar                        |
+| `GET /api/admin/actions`                      | Registro de acciones del equipo                                         |
+| `POST /api/images/:id/reports`                | Cualquier usuario con sesión denuncia una foto (10 por hora)            |
+
+Reglas:
+
+- **Ajustes de coins:** atómicos (bloquean la billetera), nunca dejan el saldo en negativo,
+  tope de 100.000 coins por ajuste y una clave de idempotencia por formulario: un doble clic o
+  un reintento aplica el ajuste **una sola vez**.
+- **Retirar una foto** la saca del sitio, también para quienes la compraron, y cierra sus
+  denuncias abiertas. **Restaurar** la deja oculta: el fotógrafo decide si la vuelve a publicar.
+  El fotógrafo no puede republicar una foto retirada.
+- **Suspender a un fotógrafo** oculta su perfil y sus fotos.
+- **Originales:** el admin los ve con la misma URL firmada corta; cada apertura queda registrada.
+- **Paquetes:** el precio se escribe en pesos ("1.500,50") y viaja y se guarda en centavos
+  enteros. Cambiarlo no afecta compras ya iniciadas. No se borran: se pausan.
+- **Registro (`admin_actions`):** cada acción guarda quién, qué, sobre qué y el motivo. Es de
+  solo agregar: la base rechaza `UPDATE` y `DELETE`.
+
+## Producción: varias instancias, limpieza y caché
+
+- **Rate limit compartido en Postgres** (tabla `rate_limit_hits`): los contadores valen para
+  todas las instancias de la API. Cada incremento es un `INSERT … ON CONFLICT` atómico.
+- **Limpieza periódica** (`MAINTENANCE_INTERVAL_MINUTES`, 60 por defecto; 0 la apaga): borra
+  sesiones, tokens y contadores vencidos, y pasa a `FAILED` las compras `PENDING` de más de
+  `PENDING_PURCHASE_TTL_HOURS` (24 h). Es seguro: si el pago se aprueba después, el webhook
+  igual acredita (una sola vez). Si preferís un cron externo, poné 0 y corré
+  `node apps/api/dist/maintenance.js` (en desarrollo: `pnpm --filter @app/api maintenance`).
+- **Vistas previas cacheables:** las URLs firmadas de miniaturas, vistas previas, avatares y
+  portadas se firman por ventanas fijas, así dos pedidos seguidos reciben **la misma** URL y el
+  navegador (o un CDN) la reutiliza. En S3/R2 se suben con `Cache-Control` de un año (el
+  contenido de una clave nunca cambia). Los **originales** se firman siempre de cero y vencen a
+  los 2–5 minutos.
+
 ## Reglas de integridad en la base de datos
 
 Además de la validación en la API, Postgres rechaza estados inválidos
@@ -247,6 +301,8 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - `unlocks` es único por `(user_id, image_id)` y `coin_purchases.provider_payment_id` es único:
   no se cobra ni se acredita dos veces.
 - Emails en minúsculas; coins y montos siempre enteros.
+- `admin_actions` es de solo agregar (trigger) y `idempotency_key` solo existe en ajustes.
+- Una sola denuncia abierta por persona y foto; motivo dentro de la lista permitida.
 
 ## Decisiones pendientes del cliente
 
@@ -265,26 +321,26 @@ Además de la validación en la API, Postgres rechaza estados inválidos
   si hace falta modo oscuro, es una decisión nueva. Tipografía Archivo (libre, autoalojada).
 - Paquetes de coins, sus precios y la moneda (hay 3 de ejemplo en ARS con `packages:seed`).
 - Proveedor de emails en producción (Resend, Amazon SES, etc.): solo hace falta configurar SMTP.
+- Si quien compró una foto que después se **retira** recibe la devolución de sus coins (hoy no:
+  el admin puede hacerlo a mano con un ajuste).
+- Si al **suspender** a un fotógrafo los compradores pierden el acceso a sus fotos (hoy sí).
+- La comisión se cambia por variable de entorno (`PLATFORM_FEE_PERCENT`), no desde el panel:
+  ¿hace falta editarla desde ahí?
 
 ## Pendientes técnicos
 
-- Rate limiting en memoria: con más de una instancia de la API hace falta Redis o Postgres (etapa 7).
-- Limpieza periódica de sesiones y tokens vencidos (hoy se borran al usarse o al iniciar sesión).
 - Cambiar contraseña estando logueado y cerrar las otras sesiones desde "Mi cuenta".
-- Las vistas previas se firman en cada pedido: con mucho tráfico conviene cachearlas o servirlas
-  por CDN con URLs firmadas de Cloudflare (etapa 7).
+- CDN real para vistas previas: necesita un bucket **aparte** solo con vistas previas y
+  miniaturas (el de originales nunca puede ser público). Hoy se cachean en el navegador.
 - Cambiar `PREVIEW_STYLE` no regenera las imágenes ya subidas (haría falta un script).
-- El admin todavía no puede ver originales para moderar (etapa 7).
 - Las imágenes de MinIO en `docker-compose.yml` no se pudieron verificar desde el entorno de desarrollo.
 - Ganancias del creador y coins compradas están en la **misma** wallet (las ganancias se pueden
-  gastar). Si se habilitan retiros, hace falta separar el saldo "retirable" (etapa 5 o 7).
+  gastar). Si se habilitan retiros, hace falta separar el saldo "retirable".
 - Si un contracargo se gana después (Stripe `charge.dispute.closed` con `won`), las coins no se
-  devuelven solas: hace falta un ajuste del admin (etapa 7).
+  devuelven solas: el admin las devuelve con un ajuste.
+- Devoluciones parciales: siguen quedando solo en los logs; el panel todavía no las muestra.
 - Stripe: no se aceptan monedas sin decimales (JPY, CLP, etc.) porque los precios están en centavos.
-- El admin todavía no ve compras con `unrecovered_coins > 0` ni devoluciones parciales (etapa 7).
-- Las compras `PENDING` que nunca se pagan quedan así; falta una limpieza periódica.
-- El admin todavía no ve compras, comisiones ni puede hacer ajustes (`ADJUSTMENT`) (etapa 7).
 - En las grillas (perfil y "Mis fotos") las miniaturas de fotos desbloqueadas siguen siendo la vista
   previa con marca de agua; el visor sí carga el original. Mostrar miniaturas limpias requiere
   una miniatura firmada aparte para quien la desbloqueó.
-- Los paquetes de coins se cargan por script; el admin los va a gestionar en la etapa 7.
+- El registro de acciones muestra las últimas acciones; si crece mucho va a hacer falta paginarlo.

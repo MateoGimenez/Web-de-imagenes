@@ -12,7 +12,7 @@ import { Router } from 'express';
 import type { AppConfig } from '../../config/app-config.js';
 import { getAuth, requireAuth } from '../../middlewares/auth-guards.js';
 import { issueCsrfToken } from '../../middlewares/csrf.js';
-import { limitByEmail, limitByIp, limitByUser } from '../../middlewares/rate-limit.js';
+import type { RateLimiters } from '../../middlewares/rate-limit.js';
 import { toSessionUser } from './auth-context.js';
 import type { AuthService } from './auth.service.js';
 import { clearSessionCookie, cookieNames, readCookie, setSessionCookie } from './session-cookie.js';
@@ -21,14 +21,14 @@ import type { SessionService } from './session.service.js';
 export interface AuthRoutesDeps {
   auth: AuthService;
   sessions: SessionService;
-  config: Pick<AppConfig, 'isProduction' | 'sessionSecret' | 'rateLimits'>;
+  config: Pick<AppConfig, 'isProduction' | 'sessionSecret'>;
+  limits: RateLimiters;
 }
 
 const message = (text: string): MessageResponse => ({ message: text });
 
-export function authRouter({ auth, sessions, config }: AuthRoutesDeps): Router {
+export function authRouter({ auth, sessions, config, limits }: AuthRoutesDeps): Router {
   const router = Router();
-  const limits = config.rateLimits;
 
   router.get('/csrf', (req, res) => {
     const body: CsrfResponse = { csrfToken: issueCsrfToken(req, res, config) };
@@ -40,7 +40,7 @@ export function authRouter({ auth, sessions, config }: AuthRoutesDeps): Router {
     res.set('Cache-Control', 'no-store').json(body);
   });
 
-  router.post('/register', limitByIp(limits.registerPerIp), async (req, res) => {
+  router.post('/register', limits.byIp('registerPerIp'), async (req, res) => {
     await auth.register(registerInputSchema.parse(req.body));
     res
       .status(201)
@@ -49,8 +49,8 @@ export function authRouter({ auth, sessions, config }: AuthRoutesDeps): Router {
 
   router.post(
     '/login',
-    limitByIp(limits.loginPerIp),
-    limitByEmail(limits.loginFailuresPerEmail, true),
+    limits.byIp('loginPerIp'),
+    limits.byEmail('loginFailuresPerEmail', true),
     async (req, res) => {
       const input = loginInputSchema.parse(req.body);
       const { user, session } = await auth.login(input, req.get('user-agent'));
@@ -70,7 +70,7 @@ export function authRouter({ auth, sessions, config }: AuthRoutesDeps): Router {
     res.status(204).end();
   });
 
-  router.post('/verify-email', limitByIp(limits.emailTokenPerIp), async (req, res) => {
+  router.post('/verify-email', limits.byIp('emailTokenPerIp'), async (req, res) => {
     const { token } = verifyEmailInputSchema.parse(req.body);
     await auth.verifyEmail(token);
     res.json(message('Tu email quedó confirmado.'));
@@ -79,19 +79,19 @@ export function authRouter({ auth, sessions, config }: AuthRoutesDeps): Router {
   router.post(
     '/resend-verification',
     requireAuth,
-    limitByUser(limits.resendVerificationPerUser),
+    limits.byUser('resendVerificationPerUser'),
     async (req, res) => {
       const sent = await auth.resendVerification(getAuth(req).user);
       res.json(message(sent ? 'Te enviamos un nuevo enlace.' : 'Tu email ya estaba confirmado.'));
     },
   );
 
-  router.post('/forgot-password', limitByIp(limits.passwordResetPerIp), async (req, res) => {
+  router.post('/forgot-password', limits.byIp('passwordResetPerIp'), async (req, res) => {
     await auth.requestPasswordReset(forgotPasswordInputSchema.parse(req.body));
     res.json(message('Si el email está registrado, te enviamos un enlace para restablecerla.'));
   });
 
-  router.post('/reset-password', limitByIp(limits.emailTokenPerIp), async (req, res) => {
+  router.post('/reset-password', limits.byIp('emailTokenPerIp'), async (req, res) => {
     await auth.resetPassword(resetPasswordInputSchema.parse(req.body));
     clearSessionCookie(res, config);
     res.json(message('Tu contraseña cambió. Ya podés iniciar sesión.'));

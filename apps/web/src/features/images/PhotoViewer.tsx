@@ -1,13 +1,15 @@
 import type { PublicImage } from '@app/shared';
-import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ExternalLink, Flag, X } from 'lucide-react';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/ui/Button';
 import { Spinner } from '../../components/ui/Spinner';
 import { AccessMark, PriceTicket, Stamp } from '../../components/ui/Ticket';
 import { errorMessage } from '../../lib/api-client';
+import { useMe } from '../auth/use-auth';
 import { formatPhotoNumber } from './numbering';
 import { canOpenOriginal } from './price';
+import { ReportDialog } from './ReportDialog';
 import { useOpenOriginal, useOriginalUrl } from './use-images';
 import { shouldPrefetchMore, stepIndex, swipeDirection } from './viewer-nav';
 
@@ -243,6 +245,10 @@ function ViewerFooter({
   const { image } = item;
   const openOriginal = useOpenOriginal();
   const locked = image.access === 'locked';
+  const me = useMe().data?.user;
+  // Se puede denunciar con sesión iniciada y si la foto no es propia.
+  const canReport = me !== undefined && me !== null && me.creatorHandle !== image.creatorHandle;
+  const [reporting, setReporting] = useState(false);
 
   return (
     <footer className="border-t border-night-soft px-4 py-3 sm:px-6">
@@ -266,7 +272,19 @@ function ViewerFooter({
             ? 'Estás viendo una vista previa con marca de agua. Desbloqueala para ver y guardar el original.'
             : (image.description ?? 'Estás viendo el original en calidad completa.')}
         </p>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {canReport && (
+            <button
+              type="button"
+              onClick={() => {
+                setReporting(true);
+              }}
+              className="inline-flex h-11 items-center gap-2 px-3 text-sm font-semibold text-club-ink hover:bg-night-soft hover:text-paper"
+            >
+              <Flag aria-hidden className="size-4" />
+              Denunciar
+            </button>
+          )}
           {locked && onUnlock ? (
             <Button
               size="lg"
@@ -298,6 +316,12 @@ function ViewerFooter({
           {errorMessage(openOriginal.error)}
         </p>
       )}
+      <ReportDialog
+        image={reporting ? image : null}
+        onClose={() => {
+          setReporting(false);
+        }}
+      />
     </footer>
   );
 }

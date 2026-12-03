@@ -8,7 +8,7 @@ related_targets: []
 # Surface brief: sitio completo (apps/web)
 
 Scope: todas las pantallas de la web. Modo por pantalla: perfil público y visor = Experience;
-inicio = Persuade; billetera, panel del fotógrafo y auth = Operate. Build code-led (sin generación de imágenes).
+inicio = Persuade; billetera, panel del fotógrafo, panel de administración (/admin) y auth = Operate. Build code-led (sin generación de imágenes).
 
 Audiencia y tarea: protagonistas de eventos que buscan SU foto y la desbloquean con coins;
 fotógrafos de eventos que publican y miran sus ventas. Restricción del cliente: galería limpia,

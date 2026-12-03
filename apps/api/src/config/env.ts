@@ -26,6 +26,8 @@ const envSchema = z
     LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
     /** Cantidad de proxies delante de la API (0 = ninguno). Necesario para leer bien la IP. */
     TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
+    /** Cada cuántos minutos corre la limpieza periódica dentro de la API (0 = usar un cron). */
+    MAINTENANCE_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(60),
 
     // --- Sesión ---
     /** Secreto para firmar los tokens CSRF. Mínimo 32 caracteres aleatorios. */
@@ -69,6 +71,8 @@ const envSchema = z
     // --- Coins y pagos (valores a confirmar con el cliente) ---
     /** Comisión de la plataforma en cada desbloqueo, en % entero (0 a 100). */
     PLATFORM_FEE_PERCENT: z.coerce.number().int().min(0).max(100).default(20),
+    /** Horas que puede quedar una compra PENDING antes de darla por abandonada. */
+    PENDING_PURCHASE_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(24),
     /** Pasarela de pago: mock (prueba, solo desarrollo), stripe o mercadopago. */
     PAYMENT_PROVIDER: z.enum(['mock', 'stripe', 'mercadopago']).default('mock'),
     /**

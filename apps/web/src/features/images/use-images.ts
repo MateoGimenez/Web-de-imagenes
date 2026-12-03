@@ -1,4 +1,4 @@
-import type { UpdateCreatorProfileInput, UpdateImageInput } from '@app/shared';
+import type { CreateReportInput, UpdateCreatorProfileInput, UpdateImageInput } from '@app/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { imagesApi } from './images-api';
 
@@ -160,4 +160,12 @@ export function useOpenOriginal() {
   }
 
   return { open, isPending: mutation.isPending, error: mutation.error };
+}
+
+/** Denunciar una foto desde el visor. */
+export function useReportImage() {
+  return useMutation({
+    mutationFn: ({ imageId, input }: { imageId: string; input: CreateReportInput }) =>
+      imagesApi.report(imageId, input),
+  });
 }

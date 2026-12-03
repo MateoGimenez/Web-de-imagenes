@@ -47,8 +47,8 @@ export async function toPublicImage(
     throw new Error(`La imagen ${row.id} no tiene versiones públicas`);
   }
   const [thumbUrl, previewUrl] = await Promise.all([
-    storage.signedUrl(row.thumbKey, ttlSeconds),
-    storage.signedUrl(row.previewKey, ttlSeconds),
+    storage.signedUrl(row.thumbKey, ttlSeconds, { reusable: true }),
+    storage.signedUrl(row.previewKey, ttlSeconds, { reusable: true }),
   ]);
   return {
     id: row.id,

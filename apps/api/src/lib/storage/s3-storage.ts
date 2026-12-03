@@ -5,7 +5,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import type { ObjectStorage } from './object-storage.js';
+import { type ObjectStorage, signingWindow } from './object-storage.js';
 
 export interface S3StorageOptions {
   endpoint: string;
@@ -35,7 +35,15 @@ export function createS3Storage(options: S3StorageOptions): ObjectStorage {
   return {
     async put(key, body, contentType) {
       await client.send(
-        new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType }),
+        new PutObjectCommand({
+          Bucket,
+          Key: key,
+          Body: body,
+          ContentType: contentType,
+          // Cada clave es única y nunca se sobrescribe: el navegador puede guardarla.
+          // `private`: ningún cache compartido (CDN, proxy) se queda con una copia.
+          CacheControl: 'private, max-age=31536000, immutable',
+        }),
       );
     },
 
@@ -55,9 +63,11 @@ export function createS3Storage(options: S3StorageOptions): ObjectStorage {
       );
     },
 
-    signedUrl(key, ttlSeconds) {
+    signedUrl(key, ttlSeconds, options) {
+      const { signedAt, expiresAt } = signingWindow(ttlSeconds, options?.reusable ?? false);
       return getSignedUrl(client, new GetObjectCommand({ Bucket, Key: key }), {
-        expiresIn: ttlSeconds,
+        signingDate: new Date(signedAt * 1000),
+        expiresIn: expiresAt - signedAt,
       });
     },
   };

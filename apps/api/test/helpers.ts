@@ -15,6 +15,8 @@ import {
 import type { MailMessage, Mailer } from '../src/lib/mailer.js';
 import { createPrismaClient } from '../src/lib/prisma.js';
 import { createLocalStorage } from '../src/lib/storage/local-storage.js';
+import type { RateLimitStoreFactory } from '../src/middlewares/rate-limit.js';
+import { PostgresRateLimitStore } from '../src/middlewares/rate-limit-store.js';
 
 /** Una conexión por archivo de test. */
 export const prisma = createPrismaClient(getTestDatabaseUrl());
@@ -95,6 +97,7 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
       webhookToleranceSeconds: 300,
       webhookBaseUrl: 'https://api.ejemplo.com',
     },
+    maintenance: { intervalMinutes: 0, pendingPurchaseTtlMs: 24 * 60 * 60 * 1000 },
     ...overrides,
   };
 }
@@ -104,11 +107,14 @@ export function createTestApp(
     config?: Partial<AppConfig>;
     checkDatabase?: () => Promise<boolean>;
     fetch?: typeof fetch;
+    /** Para simular varias instancias de la API que comparten los contadores. */
+    rateLimitStore?: RateLimitStoreFactory;
   } = {},
 ) {
   const mailer = new MemoryMailer();
   const config = testConfig(options.config);
   const localStorage = { directory: storageDir, secret: config.sessionSecret };
+  const namespace = randomUUID();
   const storage = createLocalStorage(localStorage);
   const app = createApp({
     config,
@@ -117,6 +123,11 @@ export function createTestApp(
     mailer,
     storage,
     localStorage,
+    // Contadores en Postgres (como en producción), separados por app para que los tests
+    // no compartan límites entre sí.
+    rateLimitStore:
+      options.rateLimitStore ??
+      ((prefix) => new PostgresRateLimitStore(prisma, `${namespace}:${prefix}`)),
     ...(options.checkDatabase && { checkDatabase: options.checkDatabase }),
     ...(options.fetch && { fetch: options.fetch }),
   });

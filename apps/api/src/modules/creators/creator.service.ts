@@ -60,7 +60,9 @@ export function createCreatorService({
   platformFeePercent,
 }: CreatorServiceDeps) {
   const sign = (key: string | null) =>
-    key ? storage.signedUrl(key, config.previewUrlTtlSeconds) : Promise.resolve(null);
+    key
+      ? storage.signedUrl(key, config.previewUrlTtlSeconds, { reusable: true })
+      : Promise.resolve(null);
 
   async function toPublic(profile: {
     handle: string;

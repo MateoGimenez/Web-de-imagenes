@@ -1,6 +1,7 @@
 import {
   type InputHTMLAttributes,
   type ReactNode,
+  type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
   useId,
 } from 'react';
@@ -101,6 +102,49 @@ export function TextArea({ label, hint, error, count, className = '', ...rest }:
         className={`${CONTROL} py-2 ${className}`}
         {...rest}
       />
+    </FieldShell>
+  );
+}
+
+interface SelectFieldProps<T extends string> extends Omit<
+  SelectHTMLAttributes<HTMLSelectElement>,
+  'id' | 'value' | 'onChange'
+> {
+  name: string;
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+}
+
+/** Lista desplegable nativa (para filtros con más de tres opciones). */
+export function SelectField<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  className = '',
+  ...rest
+}: SelectFieldProps<T>) {
+  const id = useId();
+  return (
+    <FieldShell id={id} label={label}>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => {
+          const next = options.find((o) => o.value === event.target.value);
+          if (next) onChange(next.value);
+        }}
+        className={`${CONTROL} h-11 pr-8 ${className}`}
+        {...rest}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
     </FieldShell>
   );
 }

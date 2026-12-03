@@ -8,8 +8,32 @@ export interface ObjectStorage {
   get(key: string): Promise<Buffer>;
   /** Borra varios objetos. No falla si alguno ya no existe. */
   delete(keys: readonly string[]): Promise<void>;
-  /** URL temporal para descargar el objeto. */
-  signedUrl(key: string, ttlSeconds: number): Promise<string>;
+  /**
+   * URL temporal para descargar el objeto.
+   * Con `reusable`, todos los pedidos de una misma ventana reciben la MISMA URL (vale entre
+   * `ttlSeconds` y el doble): así el navegador la cachea. Solo para vistas previas, avatares y
+   * portadas; los originales se firman siempre de cero y vencen en `ttlSeconds`.
+   */
+  signedUrl(key: string, ttlSeconds: number, options?: { reusable?: boolean }): Promise<string>;
+}
+
+/** Momento de firma y vencimiento (en segundos) de una URL. */
+export interface SigningWindow {
+  signedAt: number;
+  expiresAt: number;
+}
+
+export function signingWindow(
+  ttlSeconds: number,
+  reusable: boolean,
+  nowMs = Date.now(),
+): SigningWindow {
+  const now = Math.floor(nowMs / 1000);
+  if (!reusable) return { signedAt: now, expiresAt: now + ttlSeconds };
+  // Ventanas alineadas de `ttlSeconds`: dentro de una ventana la firma es idéntica y
+  // vence al final de la ventana siguiente, así siempre le quedan al menos `ttlSeconds`.
+  const signedAt = now - (now % ttlSeconds);
+  return { signedAt, expiresAt: signedAt + 2 * ttlSeconds };
 }
 
 /** Tipos de contenido que se guardan, según la extensión de la clave. */

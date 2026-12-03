@@ -1,3 +1,4 @@
+import type { MaintenanceConfig } from '../modules/maintenance/maintenance.service.js';
 import type { Env } from './env.js';
 
 /** Límite de pedidos para una ventana de tiempo. */
@@ -26,6 +27,8 @@ export interface RateLimitConfig {
   unlockPerUser: RateLimitRule;
   /** Compras de coins iniciadas por usuario. */
   purchasePerUser: RateLimitRule;
+  /** Denuncias de fotos por usuario. */
+  reportPerUser: RateLimitRule;
 }
 
 export interface ImagesConfig {
@@ -69,6 +72,7 @@ export interface AppConfig {
   images: ImagesConfig;
   coins: CoinsConfig;
   payments: PaymentsConfig;
+  maintenance: MaintenanceConfig;
 }
 
 const MINUTE = 60_000;
@@ -86,6 +90,7 @@ export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
   uploadPerUser: { windowMs: HOUR, limit: 60 },
   unlockPerUser: { windowMs: MINUTE, limit: 30 },
   purchasePerUser: { windowMs: HOUR, limit: 20 },
+  reportPerUser: { windowMs: HOUR, limit: 10 },
 };
 
 export function buildAppConfig(env: Env): AppConfig {
@@ -110,6 +115,10 @@ export function buildAppConfig(env: Env): AppConfig {
     },
     coins: { platformFeePercent: env.PLATFORM_FEE_PERCENT },
     payments: buildPaymentsConfig(env),
+    maintenance: {
+      intervalMinutes: env.MAINTENANCE_INTERVAL_MINUTES,
+      pendingPurchaseTtlMs: env.PENDING_PURCHASE_TTL_HOURS * HOUR,
+    },
   };
 }
 

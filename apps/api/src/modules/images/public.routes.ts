@@ -1,4 +1,5 @@
 import {
+  createReportInputSchema,
   creatorHandleSchema,
   creatorListQuerySchema,
   imageListQuerySchema,
@@ -6,17 +7,18 @@ import {
 } from '@app/shared';
 import { type Request, Router } from 'express';
 import { z } from 'zod';
-import type { AppConfig } from '../../config/app-config.js';
 import { HttpError } from '../../lib/http-error.js';
 import { getAuth, requireAuth } from '../../middlewares/auth-guards.js';
-import { limitByUser } from '../../middlewares/rate-limit.js';
+import type { RateLimiters } from '../../middlewares/rate-limit.js';
 import type { CreatorService } from '../creators/creator.service.js';
 import type { ImagesService } from './images.service.js';
+import type { ReportService } from './report.service.js';
 
 export interface PublicRoutesDeps {
   creators: CreatorService;
   images: ImagesService;
-  config: Pick<AppConfig, 'rateLimits'>;
+  limits: RateLimiters;
+  reports: ReportService;
 }
 
 function handleParam(req: Request): string {
@@ -60,7 +62,7 @@ export function publicCreatorsRouter({ creators, images }: PublicRoutesDeps): Ro
   return router;
 }
 
-export function publicImagesRouter({ images, config }: PublicRoutesDeps): Router {
+export function publicImagesRouter({ images, limits, reports }: PublicRoutesDeps): Router {
   const router = Router();
 
   router.get('/:id', async (req, res) => {
@@ -69,14 +71,17 @@ export function publicImagesRouter({ images, config }: PublicRoutesDeps): Router
   });
 
   /** URL firmada del original (2-5 min). Único camino al original, con rate limit. */
-  router.get(
-    '/:id/original',
-    limitByUser(config.rateLimits.originalUrlPerUser),
-    async (req, res) => {
-      const body = await images.getOriginalUrl(imageIdParam(req), req.auth?.user);
-      res.set('Cache-Control', 'no-store').json(body);
-    },
-  );
+  router.get('/:id/original', limits.byUser('originalUrlPerUser'), async (req, res) => {
+    const body = await images.getOriginalUrl(imageIdParam(req), req.auth?.user);
+    res.set('Cache-Control', 'no-store').json(body);
+  });
+
+  /** Denunciar una foto (privacidad, derechos de autor, contenido inapropiado). */
+  router.post('/:id/reports', requireAuth, limits.byUser('reportPerUser'), async (req, res) => {
+    const input = createReportInputSchema.parse(req.body);
+    await reports.create(getAuth(req).user, imageIdParam(req), input);
+    res.status(201).json({ message: 'Gracias. Vamos a revisar la foto.' });
+  });
 
   return router;
 }

@@ -1,25 +1,24 @@
 import type { UnlockResponse } from '@app/shared';
 import { Router } from 'express';
 import { z } from 'zod';
-import type { AppConfig } from '../../config/app-config.js';
 import { HttpError } from '../../lib/http-error.js';
 import { getAuth, requireVerifiedEmail } from '../../middlewares/auth-guards.js';
-import { limitByUser } from '../../middlewares/rate-limit.js';
+import type { RateLimiters } from '../../middlewares/rate-limit.js';
 import type { UnlockService } from './unlock.service.js';
 
 export interface UnlockRoutesDeps {
   unlocks: UnlockService;
-  config: Pick<AppConfig, 'rateLimits'>;
+  limits: RateLimiters;
 }
 
 /** POST /api/images/:id/unlock — desbloquea una imagen pagando con coins. */
-export function unlockRouter({ unlocks, config }: UnlockRoutesDeps): Router {
+export function unlockRouter({ unlocks, limits }: UnlockRoutesDeps): Router {
   const router = Router();
 
   router.post(
     '/:id/unlock',
     requireVerifiedEmail,
-    limitByUser(config.rateLimits.unlockPerUser),
+    limits.byUser('unlockPerUser'),
     async (req, res) => {
       const imageId = z.uuid().safeParse(req.params.id);
       if (!imageId.success) throw new HttpError(404, 'NOT_FOUND', 'Imagen no encontrada');

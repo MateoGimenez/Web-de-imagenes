@@ -7,6 +7,7 @@ import {
   CONTENT_TYPE_BY_EXTENSION,
   type ObjectStorage,
   STORAGE_KEY_PATTERN,
+  signingWindow,
   type StoredExtension,
 } from './object-storage.js';
 
@@ -50,9 +51,9 @@ export function createLocalStorage({ directory, secret }: LocalStorageOptions): 
       await Promise.all(keys.map((key) => rm(resolvePath(root, key), { force: true })));
     },
 
-    signedUrl(key, ttlSeconds) {
+    signedUrl(key, ttlSeconds, options) {
       resolvePath(root, key);
-      const expiresAt = Math.floor(Date.now() / 1000) + ttlSeconds;
+      const { expiresAt } = signingWindow(ttlSeconds, options?.reusable ?? false);
       const query = new URLSearchParams({
         exp: String(expiresAt),
         sig: signature(secret, key, expiresAt),

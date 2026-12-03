@@ -11,11 +11,17 @@ import { isDatabaseUp } from './lib/prisma.js';
 import { LOCAL_STORAGE_ROUTE, localStorageRouter } from './lib/storage/local-storage.js';
 import type { ObjectStorage } from './lib/storage/object-storage.js';
 import { csrfProtection } from './middlewares/csrf.js';
+import { createRateLimiters, type RateLimitStoreFactory } from './middlewares/rate-limit.js';
+import { PostgresRateLimitStore } from './middlewares/rate-limit-store.js';
 import { createErrorHandler, notFoundHandler } from './middlewares/error-handler.js';
 import { loadSession } from './middlewares/session.js';
 import { createAuthTokenService } from './modules/auth/auth-token.service.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
+import { createAdjustmentService } from './modules/admin/adjustment.service.js';
+import { adminRouter } from './modules/admin/admin.routes.js';
+import { createAdminService } from './modules/admin/admin.service.js';
+import { createModerationService } from './modules/admin/moderation.service.js';
 import { createSessionService } from './modules/auth/session.service.js';
 import { unlockRouter } from './modules/coins/unlock.routes.js';
 import { createUnlockService } from './modules/coins/unlock.service.js';
@@ -24,6 +30,7 @@ import { createWalletService } from './modules/coins/wallet.service.js';
 import { creatorRouter } from './modules/creators/creator.routes.js';
 import { createCreatorService } from './modules/creators/creator.service.js';
 import { createImagesService } from './modules/images/images.service.js';
+import { createReportService } from './modules/images/report.service.js';
 import {
   myUnlocksRouter,
   publicCreatorsRouter,
@@ -46,6 +53,8 @@ export interface AppDeps {
   fetch?: typeof fetch;
   /** Permite simular la base caída en tests. Por defecto hace `SELECT 1`. */
   checkDatabase?: () => Promise<boolean>;
+  /** Store de los rate limits. Por defecto, Postgres (compartido entre instancias). */
+  rateLimitStore?: RateLimitStoreFactory;
 }
 
 /** Arma la app de Express. Recibe sus dependencias para poder testearla. */
@@ -68,6 +77,18 @@ export function createApp(deps: AppDeps): Express {
   const unlocks = createUnlockService({ prisma, config: config.coins });
   const provider = createPaymentProvider(config.payments, config.appUrl, deps.fetch);
   const payments = createPaymentsService({ prisma, provider, logger, appUrl: config.appUrl });
+  const reports = createReportService({ prisma });
+  const admin = createAdminService({
+    prisma,
+    platformFeePercent: config.coins.platformFeePercent,
+  });
+  const moderation = createModerationService({ prisma, storage, logger, config: config.images });
+  const adjustments = createAdjustmentService({ prisma });
+
+  const limits = createRateLimiters(
+    config.rateLimits,
+    deps.rateLimitStore ?? ((prefix) => new PostgresRateLimitStore(prisma, prefix)),
+  );
 
   const app = express();
 
@@ -85,14 +106,15 @@ export function createApp(deps: AppDeps): Express {
   app.use(csrfProtection(config));
 
   app.use('/api/health', healthRouter({ checkDatabase }));
-  app.use('/api/auth', authRouter({ auth, sessions, config }));
-  app.use('/api/creator', creatorRouter({ creators, images, config }));
-  app.use('/api/creators', publicCreatorsRouter({ creators, images, config }));
-  app.use('/api/images', unlockRouter({ unlocks, config }));
-  app.use('/api/images', publicImagesRouter({ creators, images, config }));
+  app.use('/api/auth', authRouter({ auth, sessions, config, limits }));
+  app.use('/api/creator', creatorRouter({ creators, images, config, limits }));
+  app.use('/api/creators', publicCreatorsRouter({ creators, images, limits, reports }));
+  app.use('/api/images', unlockRouter({ unlocks, limits }));
+  app.use('/api/images', publicImagesRouter({ creators, images, limits, reports }));
   app.use('/api/unlocks', myUnlocksRouter({ images }));
-  app.use('/api/wallet', walletRouter({ wallet, payments, config }));
+  app.use('/api/wallet', walletRouter({ wallet, payments, limits }));
   app.use('/api/coin-packages', coinPackagesRouter(payments));
+  app.use('/api/admin', adminRouter({ admin, moderation, adjustments, wallet, limits }));
   if (deps.localStorage) app.use(LOCAL_STORAGE_ROUTE, localStorageRouter(deps.localStorage));
 
   app.use(notFoundHandler);

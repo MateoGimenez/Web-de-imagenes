@@ -1,4 +1,5 @@
 import { createBrowserRouter } from 'react-router';
+import { RequireAdmin } from './features/auth/RequireAdmin';
 import { RequireAuth } from './features/auth/RequireAuth';
 import { RootLayout } from './layouts/RootLayout';
 import { AccountPage } from './pages/AccountPage';
@@ -37,6 +38,16 @@ export const router = createBrowserRouter([
           { path: 'creador', element: <CreatorDashboardPage /> },
           { path: 'pagos/prueba/:purchaseId', element: <MockCheckoutPage /> },
           { path: 'pagos/resultado/:purchaseId', element: <PaymentResultPage /> },
+          {
+            element: <RequireAdmin />,
+            children: [
+              {
+                path: 'admin',
+                // El panel se descarga aparte: el público nunca baja ese código.
+                lazy: async () => ({ Component: (await import('./pages/AdminPage')).AdminPage }),
+              },
+            ],
+          },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

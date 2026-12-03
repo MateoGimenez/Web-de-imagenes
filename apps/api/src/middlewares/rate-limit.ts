@@ -1,38 +1,28 @@
 import { emailSchema } from '@app/shared';
 import type { Request, RequestHandler } from 'express';
-import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
-import type { RateLimitRule } from '../config/app-config.js';
+import { ipKeyGenerator, rateLimit, type Store } from 'express-rate-limit';
+import type { RateLimitConfig } from '../config/app-config.js';
 
 /**
- * Rate limiting en memoria.
- * PENDIENTE (etapa 7): con más de una instancia de la API hace falta un store compartido
- * (Redis o Postgres); si no, cada instancia cuenta por separado.
+ * Rate limiting. Los contadores viven en un store compartido (Postgres en la app real),
+ * así valen para todas las instancias de la API.
  */
 
-interface LimiterOptions {
-  rule: RateLimitRule;
-  key: (req: Request) => string;
-  /** Si es true, solo cuentan los pedidos que terminan en error (p. ej. logins fallidos). */
-  onlyFailures?: boolean;
-}
+/** Nombre de un límite (las claves de RateLimitConfig). Es también el prefijo del contador. */
+export type RateLimitName = keyof RateLimitConfig;
 
-function createLimiter({ rule, key, onlyFailures = false }: LimiterOptions): RequestHandler {
-  return rateLimit({
-    windowMs: rule.windowMs,
-    limit: rule.limit,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    skipSuccessfulRequests: onlyFailures,
-    keyGenerator: key,
-    handler: (_req, res) => {
-      res.status(429).json({
-        error: {
-          code: 'TOO_MANY_REQUESTS',
-          message: 'Demasiados intentos. Esperá unos minutos y probá de nuevo.',
-        },
-      });
-    },
-  });
+/** Crea el store de un límite. Recibe el prefijo que separa sus contadores de los demás. */
+export type RateLimitStoreFactory = (prefix: string) => Store;
+
+function tooManyRequests(): RequestHandler {
+  return (_req, res) => {
+    res.status(429).json({
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Demasiados intentos. Esperá unos minutos y probá de nuevo.',
+      },
+    });
+  };
 }
 
 const byIp = (req: Request) => `ip:${ipKeyGenerator(req.ip ?? 'unknown')}`;
@@ -47,10 +37,31 @@ const byEmail = (req: Request) => {
 
 const byUser = (req: Request) => (req.auth ? `user:${req.auth.user.id}` : byIp(req));
 
-export const limitByIp = (rule: RateLimitRule, onlyFailures = false) =>
-  createLimiter({ rule, key: byIp, onlyFailures });
+export function createRateLimiters(rules: RateLimitConfig, createStore: RateLimitStoreFactory) {
+  function limiter(
+    name: RateLimitName,
+    key: (req: Request) => string,
+    onlyFailures = false,
+  ): RequestHandler {
+    const rule = rules[name];
+    return rateLimit({
+      windowMs: rule.windowMs,
+      limit: rule.limit,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      skipSuccessfulRequests: onlyFailures,
+      keyGenerator: key,
+      store: createStore(`${name}:`),
+      handler: tooManyRequests(),
+    });
+  }
 
-export const limitByEmail = (rule: RateLimitRule, onlyFailures = false) =>
-  createLimiter({ rule, key: byEmail, onlyFailures });
+  return {
+    byIp: (name: RateLimitName, onlyFailures = false) => limiter(name, byIp, onlyFailures),
+    /** Si es true, solo cuentan los pedidos que terminan en error (p. ej. logins fallidos). */
+    byEmail: (name: RateLimitName, onlyFailures = false) => limiter(name, byEmail, onlyFailures),
+    byUser: (name: RateLimitName) => limiter(name, byUser),
+  };
+}
 
-export const limitByUser = (rule: RateLimitRule) => createLimiter({ rule, key: byUser });
+export type RateLimiters = ReturnType<typeof createRateLimiters>;

@@ -60,6 +60,10 @@ export interface Movement {
   coinPurchaseId?: string;
   /** Aclaración para auditoría (p. ej. por qué se revirtió una compra). */
   note?: string;
+  /** Admin que hizo el ajuste (solo ADJUSTMENT). */
+  createdById?: string;
+  /** Clave del panel de admin para no aplicar dos veces el mismo ajuste (solo ADJUSTMENT). */
+  idempotencyKey?: string;
 }
 
 /**
@@ -67,7 +71,11 @@ export interface Movement {
  * La validación de saldo suficiente la hace quien llama; esto es la última barrera
  * antes de los CHECK de la base.
  */
-export async function postMovement(tx: Tx, wallet: LockedWallet, movement: Movement) {
+export async function postMovement(
+  tx: Tx,
+  wallet: LockedWallet,
+  movement: Movement,
+): Promise<{ id: string }> {
   const { amount } = movement;
   if (!Number.isSafeInteger(amount) || amount === 0) {
     throw new Error(`Monto inválido para ${movement.type}: ${String(amount)}`);
@@ -76,7 +84,8 @@ export async function postMovement(tx: Tx, wallet: LockedWallet, movement: Movem
   if (balanceAfter < 0) throw new Error(`Saldo negativo en la wallet ${wallet.id}`);
 
   await tx.wallet.update({ where: { id: wallet.id }, data: { balanceCoins: balanceAfter } });
-  await tx.coinTransaction.create({
+  const row = await tx.coinTransaction.create({
+    select: { id: true },
     data: {
       walletId: wallet.id,
       type: movement.type,
@@ -86,7 +95,10 @@ export async function postMovement(tx: Tx, wallet: LockedWallet, movement: Movem
       unlockId: movement.unlockId ?? null,
       coinPurchaseId: movement.coinPurchaseId ?? null,
       note: movement.note ?? null,
+      createdById: movement.createdById ?? null,
+      idempotencyKey: movement.idempotencyKey ?? null,
     },
   });
   wallet.balanceCoins = balanceAfter;
+  return row;
 }

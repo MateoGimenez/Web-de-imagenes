@@ -1,10 +1,12 @@
 import {
+  type CreateReportInput,
   creatorImageListSchema,
   creatorImageResponseSchema,
   creatorPageSchema,
   creatorStatsResponseSchema,
   imagePageSchema,
   imageResponseSchema,
+  messageResponseSchema,
   publicCreatorResponseSchema,
   signedUrlResponseSchema,
   unlockedImagePageSchema,
@@ -29,6 +31,14 @@ export const imagesApi = {
   gallery: (handle: string, cursor?: string) =>
     apiRequest(`/creators/${encodeURIComponent(handle)}/images${cursorQuery(cursor)}`, {
       schema: imagePageSchema,
+    }),
+
+  /** Denuncia de una foto (privacidad, derechos de autor, contenido inapropiado). */
+  report: (imageId: string, input: CreateReportInput) =>
+    apiRequest(`/images/${encodeURIComponent(imageId)}/reports`, {
+      method: 'POST',
+      body: input,
+      schema: messageResponseSchema,
     }),
 
   /** URL firmada del original (vence en pocos minutos). Solo si hay permiso. */

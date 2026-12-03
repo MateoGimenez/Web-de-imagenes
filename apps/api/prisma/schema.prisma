@@ -72,6 +72,7 @@ model User {
   reportsFiled       Report[]          @relation("ReportReporter")
   reportsResolved    Report[]          @relation("ReportResolver")
   adjustmentsCreated CoinTransaction[] @relation("TransactionCreatedBy")
+  adminActions       AdminAction[]
 
   @@map("users")
 }
@@ -184,6 +185,8 @@ model CoinTransaction {
   coinPurchaseId String?             @map("coin_purchase_id") @db.Uuid
   createdById    String?             @map("created_by_id") @db.Uuid // admin que hizo un ADJUSTMENT
   note           String?
+  // Clave que manda el panel de admin con cada ajuste: un doble clic no ajusta dos veces.
+  idempotencyKey String?             @unique @map("idempotency_key") @db.Uuid
   createdAt      DateTime            @default(now()) @map("created_at")
 
   wallet       Wallet        @relation(fields: [walletId], references: [id], onDelete: Restrict)
@@ -274,4 +277,33 @@ model Report {
 
   @@index([status, createdAt])
   @@map("reports")
+}
+
+// Registro de lo que hace un admin (moderación, suspensiones, paquetes, ajustes).
+// Como el libro contable, es de solo agregar: un trigger en SQL impide UPDATE y DELETE.
+model AdminAction {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  adminId    String   @map("admin_id") @db.Uuid
+  action     String // p. ej. image.remove, creator.suspend, package.update, wallet.adjust
+  targetType String   @map("target_type") // image | creator | user | package | report | purchase
+  targetId   String   @map("target_id") @db.Uuid
+  note       String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  admin User @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([targetType, targetId])
+  @@index([createdAt(sort: Desc)])
+  @@map("admin_actions")
+}
+
+// Contadores del rate limiting, compartidos por todas las instancias de la API.
+// Una fila por (límite, cliente); la limpieza periódica borra las vencidas.
+model RateLimitHit {
+  key     String   @id
+  hits    Int
+  resetAt DateTime @map("reset_at") @db.Timestamptz(3)
+
+  @@index([resetAt])
+  @@map("rate_limit_hits")
 }

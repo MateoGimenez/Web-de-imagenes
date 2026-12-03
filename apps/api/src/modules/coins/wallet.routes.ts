@@ -7,17 +7,16 @@ import {
 } from '@app/shared';
 import { type Request, Router } from 'express';
 import { z } from 'zod';
-import type { AppConfig } from '../../config/app-config.js';
 import { HttpError } from '../../lib/http-error.js';
 import { getAuth, requireAuth, requireVerifiedEmail } from '../../middlewares/auth-guards.js';
-import { limitByUser } from '../../middlewares/rate-limit.js';
+import type { RateLimiters } from '../../middlewares/rate-limit.js';
 import type { PaymentsService } from '../payments/payments.service.js';
 import type { WalletService } from './wallet.service.js';
 
 export interface WalletRoutesDeps {
   wallet: WalletService;
   payments: PaymentsService;
-  config: Pick<AppConfig, 'rateLimits'>;
+  limits: RateLimiters;
 }
 
 function purchaseIdParam(req: Request): string {
@@ -27,7 +26,7 @@ function purchaseIdParam(req: Request): string {
 }
 
 /** Billetera del usuario logueado: /api/wallet/... */
-export function walletRouter({ wallet, payments, config }: WalletRoutesDeps): Router {
+export function walletRouter({ wallet, payments, limits }: WalletRoutesDeps): Router {
   const router = Router();
   router.use(requireAuth);
   // Saldo y movimientos cambian con cada compra: nada de caché.
@@ -49,7 +48,7 @@ export function walletRouter({ wallet, payments, config }: WalletRoutesDeps): Ro
   router.post(
     '/purchases',
     requireVerifiedEmail,
-    limitByUser(config.rateLimits.purchasePerUser),
+    limits.byUser('purchasePerUser'),
     async (req, res) => {
       const { packageId } = createPurchaseInputSchema.parse(req.body);
       res.status(201).json(await payments.createPurchase(getAuth(req).user, packageId));

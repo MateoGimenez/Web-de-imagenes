@@ -213,6 +213,7 @@ Esquinas rectas en todo (0 px): botones, campos, diálogos, fotos, chips. Dos si
 
 - No hay tarjetas con sombra. Los contenedores son **bandas** (azul a todo el ancho) o **planillas** (filas separadas por filetes, con un filete de tinta de 3 px arriba).
 - Diálogos: `<dialog>` nativo, encabezado en banda azul con el título en display y cuerpo en papel; borde de tinta.
+- Planillas de administración: misma fila con filete; el estado va en un chip recto de color suave (verde publicada/acreditada, rojo retirada/devuelta, azul lavado pendiente/abierta). Toda acción del equipo que cambia algo (retirar, suspender, ajustar coins) se confirma en un diálogo con motivo obligatorio, que queda en el registro. Los avisos que piden atención son una franja con filetes rojos arriba y abajo, nunca un filete lateral.
 
 ### Inputs / Fields
 
@@ -222,7 +223,7 @@ Esquinas rectas en todo (0 px): botones, campos, diálogos, fotos, chips. Dos si
 
 ### Navigation
 
-- Encabezado fijo en papel con un filete de tinta de 3 px abajo; la marca en display. A la derecha: chip de saldo con forma de entrada (lleva a la billetera) y menú de usuario desplegable con borde de tinta. Las pestañas del panel son texto semibold con subrayado azul de 3 px en la activa.
+- Encabezado fijo en papel con un filete de tinta de 3 px abajo; la marca en display. A la derecha: chip de saldo con forma de entrada (lleva a la billetera) y menú de usuario desplegable con borde de tinta. Las pestañas del panel son texto semibold con subrayado azul de 3 px en la activa; cuando no entran (administración en celular) se desplazan de costado y la activa se trae a la vista. Un contador de pendientes va pegado a la pestaña como chip rojo recto.
 
 ### Price Ticket (firma)
 

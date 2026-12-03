@@ -13,7 +13,7 @@ import type { ImagesConfig } from '../../config/app-config.js';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { badRequest, conflict, forbidden, HttpError } from '../../lib/http-error.js';
 import type { Logger } from '../../lib/logger.js';
-import { isForeignKeyViolation } from '../../lib/prisma.js';
+import { isForeignKeyViolation, isRecordNotFound } from '../../lib/prisma.js';
 import { CONTENT_TYPE_BY_EXTENSION, type ObjectStorage } from '../../lib/storage/object-storage.js';
 import type { AuthUser } from '../auth/auth-context.js';
 import { canGetOriginal, canSeeImage, resolveAccess } from './image-access.js';
@@ -316,7 +316,8 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
 
       try {
         const row = await prisma.image.update({
-          where: { id: image.id },
+          // Si un admin la retiró entre la lectura y esta escritura, no se toca (P2025).
+          where: { id: image.id, status: { not: 'REMOVED' } },
           data: {
             ...(input.title !== undefined && { title: input.title }),
             ...(input.description !== undefined && {
@@ -336,6 +337,9 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
         return await toCreatorImage(row, storage, ttl);
       } catch (error) {
         if (newKeys) await deleteQuietly(Object.values(newKeys));
+        if (isRecordNotFound(error)) {
+          throw forbidden('IMAGE_REMOVED', 'Esta imagen fue retirada por moderación');
+        }
         throw error;
       }
     },
