@@ -233,6 +233,18 @@ Entrada amarilla troquelada con el precio en numeral ("25 COINS"). Al desbloquea
 
 Pantalla completa sobre noche: Nº gigante "de 14" arriba a la izquierda, la foto centrada y completa, flechas laterales, y un pie con la marca de acceso, una línea de ayuda y la acción ("Desbloquear" o "Abrir original"). Teclado (flechas, Esc) y deslizamiento en celular.
 
+## Motion
+
+Cortes secos de imprenta: todo entra decelerando (`cubic-bezier(0.16, 1, 0.3, 1)`), nunca rebota, y solo se animan `transform` y `opacity`. Variantes, duraciones y easings viven en `src/lib/motion.ts`; los componentes reutilizables, en `src/components/motion/` (`Reveal`, `StaggerList`/`StaggerItem`, `CountUp`, `ScrollProgress`). Biblioteca: `motion` (Framer Motion).
+
+- **Momento focal:** el titular de cada tapa (hero del inicio, nombre del fotógrafo) sube renglón por renglón desde abajo de su propio renglón, como las letras de un marcador (600 ms); después entran texto, botones y la planilla en escalón.
+- **Encabezado:** entra deslizándose al cargar; al bajar más de 24 px la marca se achica al 78 % (transform, sin cambiar el alto). El progreso de lectura es un filete azul de 3 px que se completa sobre el filete de tinta del encabezado.
+- **Scroll:** secciones y listas aparecen una sola vez al entrar en pantalla; las fotos de la formación se escalonan dentro de su fila (tope de 300 ms acumulados). La portada del fotógrafo tiene un parallax sutil (18 %).
+- **Cifras:** saldo, ventas y cantidad de fotos cuentan hasta su valor como un marcador; el lector de pantalla recibe solo el valor final.
+- **Rutas:** cada pantalla entra con un fundido corto (320 ms), sin animación de salida.
+- **Duraciones:** 200 / 320 / 480 / 600 ms. Feedback de toque: 150–200 ms.
+- **Reduced motion:** `<MotionConfig reducedMotion="user">` quita los desplazamientos y deja los fundidos; el parallax y la cuenta de cifras se desactivan; las animaciones CSS duran 1 ms.
+
 ## Do's and Don'ts
 
 ### Do:

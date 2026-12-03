@@ -1,13 +1,18 @@
-import { Link, NavLink, Outlet, ScrollRestoration } from 'react-router';
+import { motion, useMotionValueEvent, useScroll } from 'motion/react';
+import { useState } from 'react';
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { ScrollProgress } from '../components/motion/ScrollProgress';
 import { ButtonLink } from '../components/ui/Button';
 import { Container } from '../components/ui/Layout';
 import { BRAND_NAME } from '../config/brand';
 import { useMe } from '../features/auth/use-auth';
 import { formatCoins } from '../features/wallet/format';
 import { useWallet } from '../features/wallet/use-wallet';
+import { DURATION, pageEnter, transition } from '../lib/motion';
 import { UserMenu } from './UserMenu';
 
 export function RootLayout() {
+  const { pathname } = useLocation();
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -18,7 +23,10 @@ export function RootLayout() {
       </a>
       <Masthead />
       <main id="contenido" className="flex-1">
-        <Outlet />
+        {/* Cada pantalla entra con un fundido corto; cambiar solo ?foto= no la vuelve a animar. */}
+        <motion.div key={pathname} {...pageEnter}>
+          <Outlet />
+        </motion.div>
       </main>
       <Footer />
       <ScrollRestoration />
@@ -26,13 +34,34 @@ export function RootLayout() {
   );
 }
 
+/** Pasado este scroll, el encabezado se compacta. */
+const COMPACT_AFTER_PX = 24;
+
 function Masthead() {
+  const { scrollY } = useScroll();
+  const [compact, setCompact] = useState(false);
+  useMotionValueEvent(scrollY, 'change', (y) => {
+    setCompact(y > COMPACT_AFTER_PX);
+  });
+
   return (
-    <header className="sticky top-0 z-30 border-b-[3px] border-ink bg-paper">
+    <motion.header
+      initial={{ y: '-100%', opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={transition(DURATION.slow)}
+      className="sticky top-0 z-30 border-b-[3px] border-ink bg-paper"
+    >
       <Container className="flex h-16 items-center gap-6">
-        <Link to="/" className="text-[2rem] display leading-none tracking-tight">
-          {BRAND_NAME}
-        </Link>
+        {/* Al bajar, la marca se achica como el encabezado de una página interior del programa. */}
+        <motion.span
+          className="block origin-left"
+          animate={{ scale: compact ? 0.78 : 1 }}
+          transition={transition(DURATION.base)}
+        >
+          <Link to="/" className="block text-[2rem] display leading-none tracking-tight">
+            {BRAND_NAME}
+          </Link>
+        </motion.span>
         <nav aria-label="Principal" className="hidden sm:block">
           <NavLink
             to="/#fotografos"
@@ -45,7 +74,8 @@ function Masthead() {
           <AccountArea />
         </div>
       </Container>
-    </header>
+      <ScrollProgress />
+    </motion.header>
   );
 }
 

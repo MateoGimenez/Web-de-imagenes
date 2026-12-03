@@ -1,7 +1,9 @@
 import type { PublicCreator } from '@app/shared';
 import { ArrowRight } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
+import { Reveal, StaggerItem, StaggerList } from '../components/motion/Reveal';
 import { Button, ButtonLink } from '../components/ui/Button';
 import { Container, SectionHeading } from '../components/ui/Layout';
 import { EmptyState, ErrorState } from '../components/ui/States';
@@ -10,6 +12,7 @@ import { BRAND_NAME } from '../config/brand';
 import { useMe } from '../features/auth/use-auth';
 import { useCreators } from '../features/images/use-images';
 import { errorMessage } from '../lib/api-client';
+import { headlineLine, pressable, revealItem, stagger } from '../lib/motion';
 
 export function HomePage() {
   const location = useLocation();
@@ -27,7 +30,9 @@ export function HomePage() {
       <Hero />
       <HowItWorks />
       <Container className="mt-20 space-y-8">
-        <SectionHeading id="fotografos">Fotógrafos</SectionHeading>
+        <Reveal>
+          <SectionHeading id="fotografos">Fotógrafos</SectionHeading>
+        </Reveal>
         <CreatorList />
       </Container>
     </>
@@ -45,31 +50,48 @@ function Hero() {
 
   return (
     <section className="bg-club text-white">
-      <Container className="grid gap-10 pt-12 pb-14 sm:pt-16 lg:grid-cols-[1.4fr_1fr] lg:items-end lg:pb-20">
-        <div>
-          <h1 className="text-[clamp(3.5rem,11vw,6rem)] display">
-            Las fotos de tu partido, en calidad original.
-          </h1>
-          <p className="mt-6 max-w-xl text-lg text-club-ink">
-            Los fotógrafos suben las fotos del evento. Las mirás gratis en vista previa y
-            desbloqueás con coins las que querés guardar.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <ButtonLink to="/#fotografos" variant="light" size="lg">
-              Buscar fotógrafo
-            </ButtonLink>
-            <ButtonLink
-              to={photographerLink}
-              size="lg"
-              className="border-2 border-white bg-transparent hover:bg-white hover:text-club"
-            >
-              Soy fotógrafo
-            </ButtonLink>
+      {/* Entrada escalonada: el titular sube renglón por renglón como un marcador, después el
+          texto, los botones y la planilla. */}
+      <motion.div variants={stagger(0.1)} initial="hidden" animate="visible">
+        <Container className="grid gap-10 pt-12 pb-14 sm:pt-16 lg:grid-cols-[1.4fr_1fr] lg:items-end lg:pb-20">
+          <div>
+            <h1 className="text-[clamp(3.5rem,11vw,6rem)] display">
+              <HeadlineLine>Las fotos de tu partido,</HeadlineLine>{' '}
+              <HeadlineLine>en calidad original.</HeadlineLine>
+            </h1>
+            <motion.p variants={revealItem} className="mt-6 max-w-xl text-lg text-club-ink">
+              Los fotógrafos suben las fotos del evento. Las mirás gratis en vista previa y
+              desbloqueás con coins las que querés guardar.
+            </motion.p>
+            <motion.div variants={revealItem} className="mt-8 flex flex-wrap gap-3">
+              <ButtonLink to="/#fotografos" variant="light" size="lg">
+                Buscar fotógrafo
+              </ButtonLink>
+              <ButtonLink
+                to={photographerLink}
+                size="lg"
+                className="border-2 border-white bg-transparent hover:bg-white hover:text-club"
+              >
+                Soy fotógrafo
+              </ButtonLink>
+            </motion.div>
           </div>
-        </div>
-        <ScoreSheet />
-      </Container>
+          <ScoreSheet />
+        </Container>
+      </motion.div>
     </section>
+  );
+}
+
+/** Renglón del titular: el texto sube desde abajo de su propio renglón (que lo recorta). */
+function HeadlineLine({ children }: { children: string }) {
+  return (
+    // El relleno de abajo deja lugar a los descendentes (p, q) que la interlínea 0.88 corta.
+    <span className="-mb-[0.12em] block overflow-hidden pb-[0.12em]">
+      <motion.span className="block" variants={headlineLine}>
+        {children}
+      </motion.span>
+    </span>
   );
 }
 
@@ -79,31 +101,35 @@ function Hero() {
  */
 function ScoreSheet() {
   return (
-    <div aria-hidden className="border-[3px] border-white bg-club-deep p-5">
+    <motion.div
+      aria-hidden
+      variants={revealItem}
+      className="border-[3px] border-white bg-club-deep p-5"
+    >
       <p className="text-lg font-bold">Así se marca cada foto</p>
-      <ul className="mt-3 divide-y-2 divide-white/25">
-        <li className="flex items-center justify-between py-3">
+      <motion.ul variants={stagger(0.12, 0.15)} className="mt-3 divide-y-2 divide-white/25">
+        <motion.li variants={revealItem} className="flex items-center justify-between py-3">
           <span className="text-5xl numeral">
             <span className="align-top text-lg">Nº</span>03
           </span>
           <span className="inline-flex h-8 items-center border-2 border-white px-3 text-lg numeral uppercase">
             Gratis
           </span>
-        </li>
-        <li className="flex items-center justify-between py-3">
+        </motion.li>
+        <motion.li variants={revealItem} className="flex items-center justify-between py-3">
           <span className="text-5xl numeral">
             <span className="align-top text-lg">Nº</span>07
           </span>
           <PriceTicket coins={25} />
-        </li>
-        <li className="flex items-center justify-between py-3">
+        </motion.li>
+        <motion.li variants={revealItem} className="flex items-center justify-between py-3">
           <span className="text-5xl numeral">
             <span className="align-top text-lg">Nº</span>12
           </span>
           <Stamp tone="light">Tuya</Stamp>
-        </li>
-      </ul>
-    </div>
+        </motion.li>
+      </motion.ul>
+    </motion.div>
   );
 }
 
@@ -125,10 +151,15 @@ const STEPS = [
 function HowItWorks() {
   return (
     <Container className="mt-16">
-      <SectionHeading>Cómo funciona</SectionHeading>
-      <ol className="mt-2 grid gap-x-10 md:grid-cols-3">
+      <Reveal>
+        <SectionHeading>Cómo funciona</SectionHeading>
+      </Reveal>
+      <StaggerList as="ol" step={0.1} className="mt-2 grid gap-x-10 md:grid-cols-3">
         {STEPS.map((step, i) => (
-          <li key={step.title} className="flex gap-4 border-b-2 border-ink py-6 md:border-b-0">
+          <StaggerItem
+            key={step.title}
+            className="flex gap-4 border-b-2 border-ink py-6 md:border-b-0"
+          >
             <span aria-hidden className="text-7xl numeral text-club">
               {i + 1}
             </span>
@@ -136,9 +167,9 @@ function HowItWorks() {
               <h3 className="text-xl font-bold">{step.title}</h3>
               <p className="mt-1.5 text-ink-soft">{step.text}</p>
             </div>
-          </li>
+          </StaggerItem>
         ))}
-      </ol>
+      </StaggerList>
     </Container>
   );
 }
@@ -176,13 +207,13 @@ function CreatorList() {
 
   return (
     <>
-      <ul className="grid gap-x-6 gap-y-10 md:grid-cols-2 xl:grid-cols-3">
+      <StaggerList className="grid gap-x-6 gap-y-10 md:grid-cols-2 xl:grid-cols-3">
         {items.map((creator) => (
-          <li key={creator.handle}>
+          <StaggerItem key={creator.handle}>
             <CreatorEntry creator={creator} />
-          </li>
+          </StaggerItem>
         ))}
-      </ul>
+      </StaggerList>
       {creators.hasNextPage && (
         <div className="flex justify-center">
           <Button
@@ -200,7 +231,7 @@ function CreatorList() {
 
 function CreatorEntry({ creator }: { creator: PublicCreator }) {
   return (
-    <Link to={`/c/${creator.handle}`} className="group block">
+    <MotionLink to={`/c/${creator.handle}`} className="group block" {...pressable}>
       <span className="relative block aspect-[16/10] overflow-hidden bg-club">
         {creator.coverUrl ? (
           <img
@@ -243,6 +274,8 @@ function CreatorEntry({ creator }: { creator: PublicCreator }) {
           className="mb-1 size-6 shrink-0 transition-transform group-hover:translate-x-1"
         />
       </span>
-    </Link>
+    </MotionLink>
   );
 }
+
+const MotionLink = motion.create(Link);

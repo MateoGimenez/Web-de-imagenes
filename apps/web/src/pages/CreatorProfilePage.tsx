@@ -1,6 +1,9 @@
 import type { PublicCreator } from '@app/shared';
-import { useCallback, useMemo, useState } from 'react';
+import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
+import { CountUp } from '../components/motion/CountUp';
+import { Reveal } from '../components/motion/Reveal';
 import { Button } from '../components/ui/Button';
 import { Container, SectionHeading } from '../components/ui/Layout';
 import { Notice } from '../components/ui/Notice';
@@ -14,6 +17,7 @@ import { useCreator, useGallery, useImage } from '../features/images/use-images'
 import { type UnlockTarget, UnlockDialog } from '../features/unlock/UnlockDialog';
 import { formatCoins } from '../features/wallet/format';
 import { ApiError, errorMessage } from '../lib/api-client';
+import { headlineLine, revealItem, stagger } from '../lib/motion';
 import { NotFoundPage } from './NotFoundPage';
 
 /** Perfil público: la "tapa del programa" y la formación de fotos. */
@@ -37,52 +41,92 @@ export function CreatorProfilePage() {
       <title>{`${profile.displayName} (@${profile.handle})`}</title>
       <Cover profile={profile} />
       <Container className="mt-10 space-y-6">
-        <SectionHeading aside={<Legend />}>Fotos</SectionHeading>
+        <Reveal>
+          <SectionHeading aside={<Legend />}>Fotos</SectionHeading>
+        </Reveal>
         <Gallery handle={handle} total={profile.imageCount} />
       </Container>
     </>
   );
 }
 
+const count = new Intl.NumberFormat('es-AR');
+
 function Cover({ profile }: { profile: PublicCreator }) {
   return (
     <header>
-      {profile.coverUrl && (
-        <img
-          src={profile.coverUrl}
-          alt=""
-          className="aspect-[2/1] max-h-[46vh] w-full object-cover sm:aspect-[3/1]"
-        />
-      )}
+      {profile.coverUrl && <ParallaxCover src={profile.coverUrl} />}
       <div className="bg-club text-white">
-        <Container className="flex flex-col gap-6 pt-8 pb-8 sm:flex-row sm:items-end sm:gap-8 sm:pt-10">
-          {profile.avatarUrl && (
-            <img
-              src={profile.avatarUrl}
-              alt=""
-              className={`size-24 shrink-0 border-[3px] border-white object-cover sm:size-32 ${profile.coverUrl ? '-mt-20 sm:-mt-24' : ''}`}
-            />
-          )}
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[clamp(3.25rem,10vw,6rem)] display break-words">
-              {profile.displayName}
-            </h1>
-            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-semibold text-club-ink">
-              <span>@{profile.handle}</span>
-              <span>
-                <span className="text-xl numeral text-white">{profile.imageCount}</span>{' '}
-                {profile.imageCount === 1 ? 'foto' : 'fotos'}
-              </span>
-            </p>
-          </div>
-          {profile.bio && (
-            <p className="max-w-prose whitespace-pre-line text-club-ink sm:max-w-sm sm:text-right">
-              {profile.bio}
-            </p>
-          )}
-        </Container>
+        {/* La tapa del programa se arma en orden: avatar, nombre, datos y bio. */}
+        <motion.div variants={stagger(0.08)} initial="hidden" animate="visible">
+          <Container className="flex flex-col gap-6 pt-8 pb-8 sm:flex-row sm:items-end sm:gap-8 sm:pt-10">
+            {profile.avatarUrl && (
+              <motion.img
+                variants={revealItem}
+                src={profile.avatarUrl}
+                alt=""
+                className={`relative size-24 shrink-0 border-[3px] border-white object-cover sm:size-32 ${profile.coverUrl ? '-mt-20 sm:-mt-24' : ''}`}
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <h1 className="text-[clamp(3.25rem,10vw,6rem)] display break-words">
+                <span className="-mb-[0.12em] block overflow-hidden pb-[0.12em]">
+                  <motion.span className="block" variants={headlineLine}>
+                    {profile.displayName}
+                  </motion.span>
+                </span>
+              </h1>
+              <motion.p
+                variants={revealItem}
+                className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-semibold text-club-ink"
+              >
+                <span>@{profile.handle}</span>
+                <span>
+                  <CountUp
+                    value={profile.imageCount}
+                    format={(n) => count.format(n)}
+                    className="text-xl numeral text-white"
+                  />{' '}
+                  {profile.imageCount === 1 ? 'foto' : 'fotos'}
+                </span>
+              </motion.p>
+            </div>
+            {profile.bio && (
+              <motion.p
+                variants={revealItem}
+                className="max-w-prose whitespace-pre-line text-club-ink sm:max-w-sm sm:text-right"
+              >
+                {profile.bio}
+              </motion.p>
+            )}
+          </Container>
+        </motion.div>
       </div>
     </header>
+  );
+}
+
+/**
+ * Portada con parallax sutil: la foto baja más lento que la página al scrollear.
+ * Está agrandada un poco para que el desplazamiento nunca deje ver el borde.
+ */
+function ParallaxCover({ src }: { src: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
+  const y = useTransform(scrollYProgress, [0, 1], ['0%', '18%']);
+  return (
+    <div
+      ref={ref}
+      className="aspect-[2/1] max-h-[46vh] w-full overflow-hidden bg-club sm:aspect-[3/1]"
+    >
+      <motion.img
+        src={src}
+        alt=""
+        style={reduced ? {} : { y, scale: 1.12 }}
+        className="size-full origin-top object-cover"
+      />
+    </div>
   );
 }
 

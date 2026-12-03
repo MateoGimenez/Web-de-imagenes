@@ -1,4 +1,5 @@
 import type { CoinTransaction } from '@app/shared';
+import { CountUp } from '../components/motion/CountUp';
 import { Button } from '../components/ui/Button';
 import { Container, SectionHeading } from '../components/ui/Layout';
 import { Notice } from '../components/ui/Notice';
@@ -36,9 +37,15 @@ export function WalletPage() {
           <h1 className="text-[clamp(3rem,9vw,6rem)] display">Billetera</h1>
           <p className="flex items-baseline gap-3">
             <span className="font-semibold text-club-ink">Tu saldo</span>
-            <span className="text-[clamp(4rem,12vw,7.5rem)] numeral">
-              {wallet.data ? amount.format(wallet.data.wallet.balanceCoins) : '—'}
-            </span>
+            {wallet.data ? (
+              <CountUp
+                value={wallet.data.wallet.balanceCoins}
+                format={(n) => amount.format(n)}
+                className="text-[clamp(4rem,12vw,7.5rem)] numeral"
+              />
+            ) : (
+              <span className="text-[clamp(4rem,12vw,7.5rem)] numeral">—</span>
+            )}
             <span className="text-2xl numeral text-club-ink uppercase">
               {wallet.data?.wallet.balanceCoins === 1 ? 'coin' : 'coins'}
             </span>

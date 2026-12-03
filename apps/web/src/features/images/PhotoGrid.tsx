@@ -1,6 +1,8 @@
 import type { PublicImage } from '@app/shared';
+import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { AccessMark } from '../../components/ui/Ticket';
+import { IN_VIEW_ONCE, revealItemAt, staggerDelay } from '../../lib/motion';
 import { formatPhotoNumber } from './numbering';
 import { accessLabel } from './price';
 
@@ -28,14 +30,22 @@ export function PhotoGrid({
       className="grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 md:grid-cols-3 xl:grid-cols-4"
     >
       {items.map((item, index) => (
-        <li key={item.image.id}>
+        // Cada foto aparece al entrar en pantalla, escalonada dentro de su fila (4 columnas
+        // como máximo), así las páginas que se cargan después también entran en orden.
+        <motion.li
+          key={item.image.id}
+          variants={revealItemAt(staggerDelay(index % 4, 0.06))}
+          initial="hidden"
+          whileInView="visible"
+          viewport={IN_VIEW_ONCE}
+        >
           <PhotoTile
             item={item}
             onOpen={() => {
               onOpen(index);
             }}
           />
-        </li>
+        </motion.li>
       ))}
     </ul>
   );
@@ -52,7 +62,7 @@ function PhotoTile({ item, onOpen }: { item: GridItem; onOpen: () => void }) {
         aria-label={`Ver foto ${numberText}: ${image.title}, ${accessLabel(image)}`}
         className="group block w-full text-left focus-visible:outline-offset-4"
       >
-        <span className="relative block aspect-[3/2] overflow-hidden bg-paper-sunken">
+        <span className="relative block aspect-[3/2] overflow-hidden bg-paper-sunken transition-transform duration-150 ease-out group-active:scale-[0.985]">
           <img
             src={image.thumbUrl}
             alt=""

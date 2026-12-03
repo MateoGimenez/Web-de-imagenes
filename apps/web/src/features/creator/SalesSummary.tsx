@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { CountUp } from '../../components/motion/CountUp';
 import { ErrorState } from '../../components/ui/States';
 import { errorMessage } from '../../lib/api-client';
 import { useCreatorStats } from '../images/use-images';
@@ -23,19 +23,15 @@ export function SalesSummary() {
         aria-busy={stats.isPending}
         className="grid grid-cols-2 border-y-[3px] border-ink lg:grid-cols-4"
       >
-        <Figure label="Ventas" value={s ? amount.format(s.salesCount) : '—'} />
-        <Figure label="Ingresos" value={s ? amount.format(s.grossCoins) : '—'} unit="coins" />
+        <Figure label="Ventas" value={s?.salesCount} />
+        <Figure label="Ingresos" value={s?.grossCoins} unit="coins" />
         <Figure
           label={s ? `Comisión (${String(s.feePercent)} % hoy)` : 'Comisión'}
-          value={s ? `−${amount.format(s.feeCoins)}` : '—'}
+          value={s?.feeCoins}
+          negative
           unit="coins"
         />
-        <Figure
-          label="Ganancia neta"
-          value={s ? amount.format(s.netCoins) : '—'}
-          unit="coins"
-          highlight
-        />
+        <Figure label="Ganancia neta" value={s?.netCoins} unit="coins" highlight />
       </dl>
       <p className="text-sm text-ink-soft">
         La comisión de la plataforma se descuenta en cada venta, con el porcentaje vigente en ese
@@ -49,11 +45,15 @@ function Figure({
   label,
   value,
   unit,
+  negative = false,
   highlight = false,
 }: {
   label: string;
-  value: ReactNode;
+  /** undefined mientras carga. */
+  value: number | undefined;
   unit?: string;
+  /** Se muestra con signo menos (la comisión). */
+  negative?: boolean;
   highlight?: boolean;
 }) {
   return (
@@ -64,7 +64,15 @@ function Figure({
         {label}
       </dt>
       <dd className="mt-1 flex items-baseline gap-1.5">
-        <span className="text-5xl numeral">{value}</span>
+        {value === undefined ? (
+          <span className="text-5xl numeral">—</span>
+        ) : (
+          <CountUp
+            value={value}
+            format={(n) => `${negative ? '−' : ''}${amount.format(n)}`}
+            className="text-5xl numeral"
+          />
+        )}
         {unit && <span className="text-lg numeral uppercase">{unit}</span>}
       </dd>
     </div>
