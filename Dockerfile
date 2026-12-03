@@ -37,6 +37,11 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm --filter @app/api deploy --prod --legacy --ignore-scripts /out/api \
     && cp -r apps/api/dist /out/api/dist
 
+# Los source maps de la web van a la imagen de la API (privados), nunca a la web pública.
+RUN mkdir -p /out/api/web-sourcemaps \
+    && find apps/web/dist -name '*.map' -exec mv -t /out/api/web-sourcemaps {} + \
+    && test -z "$(find apps/web/dist -name '*.map')"
+
 # ---------- Herramientas: migraciones y scripts de administración ----------
 FROM build AS tools
 WORKDIR /repo/apps/api
@@ -48,7 +53,8 @@ CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
 FROM ${NODE_IMAGE} AS api
 # El commit desplegado: Sentry lo muestra en cada error (lo completa el CI).
 ARG APP_RELEASE
-ENV NODE_ENV=production API_PORT=4000 APP_RELEASE=${APP_RELEASE}
+ENV NODE_ENV=production API_PORT=4000 APP_RELEASE=${APP_RELEASE} \
+    WEB_SOURCEMAPS_DIR=/app/web-sourcemaps
 WORKDIR /app
 COPY --from=build --chown=node:node /out/api ./
 USER node

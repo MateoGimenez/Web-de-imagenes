@@ -1,4 +1,4 @@
-import type { AdminPurchase, CoinPurchaseStatus } from '@app/shared';
+import type { AdminPurchase, CoinPurchaseStatus, PurchaseReview } from '@app/shared';
 import { Search } from 'lucide-react';
 import { type SubmitEvent, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -12,7 +12,18 @@ import { Chip, FilterBar, LoadMore, SheetSkeleton } from './AdminKit';
 import { formatDateTime, PURCHASE_STATUS } from './labels';
 import { useAdminPurchases } from './use-admin';
 
-type StatusFilter = CoinPurchaseStatus | 'ALL' | 'UNRECOVERED';
+type StatusFilter = CoinPurchaseStatus | PurchaseReview | 'ALL';
+
+const REVIEWS: readonly PurchaseReview[] = ['unrecovered', 'partial_refund', 'dispute_won'];
+const isReview = (value: StatusFilter): value is PurchaseReview =>
+  REVIEWS.includes(value as PurchaseReview);
+
+/** Cómo se ve cada caso "para revisar" en la URL (`?revisar=…`). */
+const REVIEW_SLUGS: Record<PurchaseReview, string> = {
+  unrecovered: 'sin-recuperar',
+  partial_refund: 'devolucion-parcial',
+  dispute_won: 'contracargo-ganado',
+};
 
 const STATUS_OPTIONS = [
   { value: 'ALL', label: 'Todas' },
@@ -20,22 +31,34 @@ const STATUS_OPTIONS = [
   { value: 'PENDING', label: 'Pendientes' },
   { value: 'FAILED', label: 'Fallidas' },
   { value: 'REFUNDED', label: 'Devueltas' },
-  { value: 'UNRECOVERED', label: 'Con coins sin recuperar' },
+  { value: 'unrecovered', label: 'Para revisar: coins sin recuperar' },
+  { value: 'partial_refund', label: 'Para revisar: devolución parcial' },
+  { value: 'dispute_won', label: 'Para revisar: contracargo ganado' },
 ] as const satisfies readonly { value: StatusFilter; label: string }[];
+
+const EMPTY_MESSAGES: Partial<Record<StatusFilter, string>> = {
+  unrecovered: 'Todas las devoluciones se pudieron cobrar de la billetera.',
+  partial_refund: 'No hay devoluciones parciales.',
+  dispute_won: 'No hay contracargos ganados.',
+};
 
 function toFilters(status: StatusFilter, q: string): PurchaseFilters {
   return {
     q: q || undefined,
-    ...(status === 'UNRECOVERED' ? { unrecovered: true } : status !== 'ALL' && { status }),
+    ...(isReview(status) ? { review: status } : status !== 'ALL' && { status }),
   };
+}
+
+function statusFromParams(params: URLSearchParams): StatusFilter {
+  const review = REVIEWS.find((r) => REVIEW_SLUGS[r] === params.get('revisar'));
+  if (review) return review;
+  return STATUS_OPTIONS.find((o) => o.value === params.get('estado'))?.value ?? 'ALL';
 }
 
 /** Compras de coins de todos los usuarios, con devoluciones y contracargos. */
 export function PurchasesSection() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const status: StatusFilter = searchParams.has('sin-recuperar')
-    ? 'UNRECOVERED'
-    : (STATUS_OPTIONS.find((o) => o.value === searchParams.get('estado'))?.value ?? 'ALL');
+  const status = statusFromParams(searchParams);
   const [q, setQ] = useState('');
   const purchases = useAdminPurchases(toFilters(status, q));
   const items = purchases.data?.pages.flatMap((page) => page.items) ?? [];
@@ -44,8 +67,8 @@ export function PurchasesSection() {
     setSearchParams(
       (params) => {
         params.delete('estado');
-        params.delete('sin-recuperar');
-        if (next === 'UNRECOVERED') params.set('sin-recuperar', '1');
+        params.delete('revisar');
+        if (isReview(next)) params.set('revisar', REVIEW_SLUGS[next]);
         else if (next !== 'ALL') params.set('estado', next);
         return params;
       },
@@ -96,9 +119,7 @@ export function PurchasesSection() {
         />
       ) : items.length === 0 ? (
         <EmptyState title="No hay compras">
-          {status === 'UNRECOVERED'
-            ? 'Todas las devoluciones se pudieron cobrar de la billetera.'
-            : 'Probá con otro filtro o búsqueda.'}
+          {EMPTY_MESSAGES[status] ?? 'Probá con otro filtro o búsqueda.'}
         </EmptyState>
       ) : (
         <>
@@ -116,7 +137,9 @@ export function PurchasesSection() {
       )}
       <p className="text-sm text-ink-soft">
         Las compras solo se acreditan cuando la pasarela confirma el pago. “Sin recuperar”: coins de
-        una devolución o contracargo que el usuario ya había gastado.
+        una devolución o contracargo que el usuario ya había gastado. Una devolución parcial no
+        quita coins, y si se gana un contracargo las coins no vuelven solas: en los dos casos se
+        corrige con un ajuste desde la ficha del usuario.
       </p>
     </section>
   );
@@ -150,6 +173,16 @@ function PurchaseRow({ purchase }: { purchase: AdminPurchase }) {
           {purchase.unrecoveredCoins > 0 && (
             <span className="font-semibold text-danger">
               {formatCoins(purchase.unrecoveredCoins)} sin recuperar
+            </span>
+          )}
+          {purchase.status === 'PAID' && purchase.refundedCents > 0 && (
+            <span className="font-semibold text-danger">
+              Devolución parcial de {formatMoney(purchase.refundedCents, purchase.currency)}
+            </span>
+          )}
+          {purchase.disputeWonAt && (
+            <span className="font-semibold text-ok">
+              Contracargo ganado: devolver {formatCoins(purchase.coins - purchase.unrecoveredCoins)}
             </span>
           )}
         </span>

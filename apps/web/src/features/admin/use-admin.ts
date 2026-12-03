@@ -164,21 +164,15 @@ export function useSavePackage() {
 }
 
 /** Registro de acciones (todas, o las de un usuario/foto/paquete). */
-/** Registro completo, de a páginas ("Cargar más"). */
-export function useAdminActionLog() {
+/**
+ * Registro de acciones, de a páginas ("Cargar más"): todo (sin ids) o solo lo hecho sobre
+ * esos objetivos (p. ej. la cuenta y el perfil de fotógrafo de un usuario).
+ */
+export function useAdminActions(targetIds: string[] = []) {
   return useInfiniteQuery({
-    queryKey: [...ADMIN, 'actions', 'all'],
-    queryFn: ({ pageParam }) => adminApi.actions(undefined, pageParam),
+    queryKey: [...ADMIN, 'actions', ...targetIds],
+    queryFn: ({ pageParam }) => adminApi.actions(targetIds, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextCursor,
-  });
-}
-
-/** Últimas acciones sobre un objetivo (una cuenta o un fotógrafo): alcanza con la primera página. */
-export function useAdminActions(targetId: string | undefined, enabled = true) {
-  return useQuery({
-    queryKey: [...ADMIN, 'actions', enabled ? targetId : 'off'],
-    queryFn: () => adminApi.actions(targetId),
-    enabled,
   });
 }

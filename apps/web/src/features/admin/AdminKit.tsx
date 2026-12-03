@@ -33,15 +33,24 @@ export function LoadMore({
   hasMore,
   pending,
   onClick,
+  what,
 }: {
   hasMore: boolean;
   pending: boolean;
   onClick: () => void;
+  /** Qué se carga, para lectores de pantalla cuando hay más de una planilla en la página. */
+  what?: string;
 }) {
   if (!hasMore) return null;
   return (
     <div className="pt-4">
-      <Button variant="outline" size="sm" pending={pending} onClick={onClick}>
+      <Button
+        variant="outline"
+        size="sm"
+        pending={pending}
+        onClick={onClick}
+        {...(what && { 'aria-label': `Cargar más ${what}` })}
+      >
         Cargar más
       </Button>
     </div>

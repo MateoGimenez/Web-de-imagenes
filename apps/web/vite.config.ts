@@ -15,6 +15,9 @@ export default defineConfig(({ mode }) => {
     envDir,
     define: { 'import.meta.env.VITE_MAX_UPLOAD_MB': JSON.stringify(maxUploadMb) },
     plugins: [react(), tailwindcss()],
+    // Source maps "ocultos": se generan pero el JS no los enlaza. No se publican: la imagen de
+    // Docker los pasa a la API, que los usa para mostrar los errores con el código original.
+    build: { sourcemap: 'hidden' },
     server: {
       port: 5173,
       strictPort: true,

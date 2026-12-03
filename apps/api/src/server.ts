@@ -5,6 +5,7 @@ import { createErrorReporter } from './lib/error-reporter.js';
 import { createLogger } from './lib/logger.js';
 import { createMailer } from './lib/mailer.js';
 import { createPrismaClient } from './lib/prisma.js';
+import { stackTranslatorFromDir } from './lib/source-maps.js';
 import { createStorageFromEnv } from './lib/storage/index.js';
 import { createMaintenanceService } from './modules/maintenance/maintenance.service.js';
 
@@ -30,6 +31,7 @@ const app = createApp({
   mailer,
   storage,
   errorReporter,
+  stackTranslator: stackTranslatorFromDir(env.WEB_SOURCEMAPS_DIR, logger),
   ...(env.STORAGE_DRIVER === 'local' && {
     localStorage: { directory: env.STORAGE_LOCAL_DIR, secret: env.SESSION_SECRET },
   }),

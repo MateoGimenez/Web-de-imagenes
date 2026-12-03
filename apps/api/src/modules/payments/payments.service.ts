@@ -40,7 +40,13 @@ export type WebhookOutcome =
   | 'payment_id_reused'
   | 'reversed'
   | 'already_reversed'
-  | 'reversed_with_shortfall';
+  | 'reversed_with_shortfall'
+  /** Devolución parcial anotada: las coins no se tocan, el equipo decide. */
+  | 'partial_refund_recorded'
+  /** Contracargo ganado anotado: hay coins para devolver con un ajuste. */
+  | 'dispute_won_recorded'
+  /** El mismo aviso ya se había anotado. */
+  | 'already_recorded';
 
 interface LockedPurchase {
   id: string;
@@ -51,6 +57,8 @@ interface LockedPurchase {
   priceCents: number;
   currency: string;
   providerPaymentId: string | null;
+  refundedCents: number;
+  disputeWonAt: Date | null;
 }
 
 const PURCHASE_SELECT = {
@@ -86,6 +94,7 @@ const HEALTHY_OUTCOMES = new Set<WebhookOutcome>([
   'ignored',
   'reversed',
   'already_reversed',
+  'already_recorded',
 ]);
 
 const REVERSAL_NOTES = {
@@ -105,7 +114,9 @@ async function lockPurchase(tx: Tx, purchaseId: string): Promise<LockedPurchase 
            coins,
            price_cents         AS "priceCents",
            currency,
-           provider_payment_id AS "providerPaymentId"
+           provider_payment_id AS "providerPaymentId",
+           refunded_cents      AS "refundedCents",
+           dispute_won_at      AS "disputeWonAt"
     FROM coin_purchases
     WHERE id = ${purchaseId}::uuid
     FOR UPDATE`;
@@ -126,7 +137,9 @@ async function lockPurchaseByPayment(
            coins,
            price_cents         AS "priceCents",
            currency,
-           provider_payment_id AS "providerPaymentId"
+           provider_payment_id AS "providerPaymentId",
+           refunded_cents      AS "refundedCents",
+           dispute_won_at      AS "disputeWonAt"
     FROM coin_purchases
     WHERE provider = ${provider} AND provider_payment_id = ${providerPaymentId}
     FOR UPDATE`;
@@ -140,6 +153,7 @@ export function isMockProvider(provider: PaymentProvider): provider is MockPayme
 export function createPaymentsService({ prisma, provider, logger, appUrl }: PaymentsServiceDeps) {
   type Approved = Extract<PaymentEvent, { kind: 'approved' }>;
   type Reversed = Extract<PaymentEvent, { kind: 'reversed' }>;
+  type PartialRefund = Extract<PaymentEvent, { kind: 'partially_refunded' }>;
 
   /** Acredita las coins de un pago aprobado. Idempotente: el mismo pago nunca suma dos veces. */
   async function creditInTransaction(tx: Tx, event: Approved): Promise<WebhookOutcome> {
@@ -222,14 +236,66 @@ export function createPaymentsService({ prisma, provider, logger, appUrl }: Paym
     return unrecovered > 0 ? 'reversed_with_shortfall' : 'reversed';
   }
 
+  /**
+   * Devolución parcial: se guarda el total devuelto y NO se quitan coins (cuántas quitar es una
+   * decisión del negocio). Idempotente: un aviso repetido o viejo no cambia nada.
+   */
+  async function recordPartialRefund(event: PartialRefund): Promise<WebhookOutcome> {
+    return prisma.$transaction(async (tx) => {
+      const purchase = await lockPurchaseByPayment(tx, provider.name, event.providerPaymentId);
+      if (!purchase) return 'unknown_purchase';
+      if (purchase.status !== 'PAID') return 'ignored';
+      if (event.refundedCents >= purchase.priceCents) return 'ignored'; // es una devolución total
+      if (event.refundedCents <= purchase.refundedCents) return 'already_recorded';
+      await tx.coinPurchase.update({
+        where: { id: purchase.id },
+        data: { refundedCents: event.refundedCents },
+      });
+      return 'partial_refund_recorded';
+    });
+  }
+
+  /** Contracargo ganado: las coins se quitaron al abrirse; queda marcado para devolverlas. */
+  async function recordDisputeWon(providerPaymentId: string): Promise<WebhookOutcome> {
+    return prisma.$transaction(async (tx) => {
+      const purchase = await lockPurchaseByPayment(tx, provider.name, providerPaymentId);
+      if (!purchase) return 'unknown_purchase';
+      if (purchase.status !== 'REFUNDED') return 'ignored';
+      if (purchase.disputeWonAt) return 'already_recorded';
+      await tx.coinPurchase.update({
+        where: { id: purchase.id },
+        data: { disputeWonAt: new Date() },
+      });
+      return 'dispute_won_recorded';
+    });
+  }
+
+  /** Aprobación que ya trae una devolución parcial (Mercado Pago): primero acredita. */
+  async function creditThenRecordRefund(event: Approved): Promise<WebhookOutcome> {
+    const outcome = await credit(event);
+    if (!event.refundedCents || (outcome !== 'credited' && outcome !== 'already_credited')) {
+      return outcome;
+    }
+    const refund = await recordPartialRefund({
+      kind: 'partially_refunded',
+      providerPaymentId: event.providerPaymentId,
+      refundedCents: event.refundedCents,
+    });
+    return refund === 'partial_refund_recorded' ? refund : outcome;
+  }
+
   async function applyEvent(event: PaymentEvent): Promise<WebhookOutcome> {
     switch (event.kind) {
       case 'approved':
-        return credit(event);
+        return creditThenRecordRefund(event);
       case 'rejected':
         return reject(event.purchaseId);
       case 'reversed':
         return prisma.$transaction((tx) => reverseInTransaction(tx, event));
+      case 'partially_refunded':
+        return recordPartialRefund(event);
+      case 'dispute_won':
+        return recordDisputeWon(event.providerPaymentId);
       case 'ignored':
         return 'ignored';
     }

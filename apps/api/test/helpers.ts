@@ -13,6 +13,7 @@ import {
   type RateLimitConfig,
 } from '../src/config/app-config.js';
 import type { ErrorReporter } from '../src/lib/error-reporter.js';
+import type { StackTranslator } from '../src/lib/source-maps.js';
 import type { MailMessage, Mailer } from '../src/lib/mailer.js';
 import { createPrismaClient } from '../src/lib/prisma.js';
 import { createLocalStorage } from '../src/lib/storage/local-storage.js';
@@ -111,6 +112,7 @@ export function createTestApp(
     /** Para simular varias instancias de la API que comparten los contadores. */
     rateLimitStore?: RateLimitStoreFactory;
     errorReporter?: ErrorReporter;
+    stackTranslator?: StackTranslator;
   } = {},
 ) {
   const mailer = new MemoryMailer();
@@ -133,6 +135,7 @@ export function createTestApp(
     ...(options.checkDatabase && { checkDatabase: options.checkDatabase }),
     ...(options.fetch && { fetch: options.fetch }),
     ...(options.errorReporter && { errorReporter: options.errorReporter }),
+    ...(options.stackTranslator && { stackTranslator: options.stackTranslator }),
   });
   return { app, mailer, storage };
 }

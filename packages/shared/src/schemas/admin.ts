@@ -212,10 +212,19 @@ export type SetCreatorActiveInput = z.infer<typeof setCreatorActiveInputSchema>;
 
 // ---------------- Compras ----------------
 
+/**
+ * Casos para revisar a mano:
+ * - unrecovered: devolución o contracargo con coins que el usuario ya había gastado.
+ * - partial_refund: devolución parcial (las coins no se tocaron).
+ * - dispute_won: contracargo ganado (las coins se quitaron y no volvieron solas).
+ */
+export const PURCHASE_REVIEWS = ['unrecovered', 'partial_refund', 'dispute_won'] as const;
+export type PurchaseReview = (typeof PURCHASE_REVIEWS)[number];
+
 export const adminPurchaseQuerySchema = z.object({
   status: z.enum(COIN_PURCHASE_STATUSES).optional(),
-  /** Solo devoluciones/contracargos con coins sin recuperar. */
-  unrecovered: z.stringbool().optional(),
+  /** Compras que el equipo tiene que mirar (ver PURCHASE_REVIEWS). */
+  review: z.enum(PURCHASE_REVIEWS).optional(),
   /** Email del comprador (o parte). */
   q: searchText,
   ...cursorQuery,
@@ -234,6 +243,9 @@ export const adminPurchaseSchema = z.object({
   paidAt: z.iso.datetime().nullable(),
   refundedAt: z.iso.datetime().nullable(),
   unrecoveredCoins: z.number().int(),
+  /** Total devuelto en una devolución parcial (centavos). 0 si no hubo. */
+  refundedCents: z.number().int(),
+  disputeWonAt: z.iso.datetime().nullable(),
   user: z.object({ id: z.uuid(), email: z.string() }),
 });
 export type AdminPurchase = z.infer<typeof adminPurchaseSchema>;
@@ -302,8 +314,15 @@ export const adminActionSchema = z.object({
 });
 export type AdminAction = z.infer<typeof adminActionSchema>;
 export const adminActionQuerySchema = z.object({
-  /** Solo las acciones sobre una foto, usuario, fotógrafo, etc. */
-  targetId: z.uuid().optional(),
+  /**
+   * Solo las acciones sobre estos objetivos (foto, usuario, fotógrafo…): uno o varios ids
+   * separados por coma (p. ej. la cuenta y el perfil de fotógrafo de una persona).
+   */
+  targetId: z
+    .string()
+    .transform((value) => value.split(','))
+    .pipe(z.array(z.uuid()).min(1).max(5))
+    .optional(),
   ...cursorQuery,
 });
 export type AdminActionQuery = z.infer<typeof adminActionQuerySchema>;

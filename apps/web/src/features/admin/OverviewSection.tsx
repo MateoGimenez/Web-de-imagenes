@@ -30,7 +30,7 @@ export function OverviewSection() {
             </Attention>
           )}
           {o.unrecovered.purchases > 0 && (
-            <Attention to="?seccion=compras&sin-recuperar=1">
+            <Attention to="?seccion=compras&revisar=sin-recuperar">
               {`${amount.format(o.unrecovered.coins)} coins de ${amount.format(o.unrecovered.purchases)} ${o.unrecovered.purchases === 1 ? 'devolución' : 'devoluciones'} no se pudieron recuperar (ya se habían gastado).`}
             </Attention>
           )}

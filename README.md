@@ -252,7 +252,17 @@ la pasarela → vuelve a `/pagos/resultado/:id`, que espera → llega el aviso f
 Mercado Pago pagos en `refunded` o `charged_back`. Se quitan las coins con un movimiento
 `PURCHASE_REVERSAL` y la compra pasa a `REFUNDED`. Si el usuario ya gastó parte, se quita lo que
 tenga (el saldo nunca queda negativo) y lo que falta queda en `coin_purchases.unrecovered_coins`
-(y en el log como error) para revisar. Una devolución **parcial** no quita coins: queda en el log.
+(y en el log como error) para revisar.
+
+**Para revisar a mano** (en el panel: Compras → Estado → "Para revisar"):
+
+- **Devolución parcial** (Stripe `charge.refunded` con una parte; Mercado Pago pago `approved`
+  con `transaction_amount_refunded`): se guarda el total devuelto en `refunded_cents`, sin tocar
+  coins. Los avisos repetidos o atrasados no suman dos veces. Si el aviso llega antes de que se
+  acreditara la compra, primero se acredita.
+- **Contracargo ganado** (Stripe `charge.dispute.closed` con `won`): las coins se quitaron al
+  abrirse la disputa; la compra queda marcada (`dispute_won_at`) y el panel muestra cuántas
+  hay que devolver con un ajuste.
 
 **Configurar Stripe**
 
@@ -292,9 +302,9 @@ Ninguna respuesta del panel se cachea (`Cache-Control: private, no-store`).
 | `GET /api/admin/users?q=`                     | Buscar por email o @usuario                                             |
 | `GET /api/admin/users/:id` y `/transactions`  | Ficha, saldo y movimientos                                              |
 | `POST /api/admin/users/:id/adjustments`       | Ajuste de coins (`ADJUSTMENT`) con motivo e `idempotencyKey`            |
-| `GET /api/admin/purchases`                    | Compras (filtros: estado, "sin recuperar", email)                       |
+| `GET /api/admin/purchases`                    | Compras (filtros: estado, email y `review` para revisar)                |
 | `GET/POST /api/admin/packages`, `PATCH …/:id` | Paquetes de coins: listar, crear, editar, pausar                        |
-| `GET /api/admin/actions`                      | Registro de acciones del equipo, paginado (`cursor`, `targetId`)        |
+| `GET /api/admin/actions`                      | Registro de acciones, paginado (`cursor`; `targetId` acepta hasta 5)    |
 | `POST /api/images/:id/reports`                | Cualquier usuario con sesión denuncia una foto (10 por hora)            |
 
 Reglas:
@@ -422,6 +432,12 @@ $C exec backup restore ultima --confirmar # restaura la más nueva (o el nombre 
 $C start api
 ```
 
+**Copias cifradas (opcional):** con `BACKUP_ENCRYPTION_PASSWORD`, rclone cifra cada copia antes
+de subirla (carpeta `postgres-cifrado/` del bucket). Sin la clave no se pueden leer, aunque
+alguien tenga acceso al bucket. **Si se pierde la clave, se pierden las copias**: guardala
+también fuera del servidor. `restore` la usa sola; con una clave equivocada no restaura nada. Al
+activarla, las copias sin cifrar de antes quedan en `postgres/` y no se borran solas.
+
 `restore` **reemplaza** los datos actuales, en una sola transacción: si algo falla, la base queda
 como estaba. Si la copia no está en el disco, la baja del bucket. Las fotos no entran en la copia
 (están en R2). Conviene probar una restauración cada tanto: la copia probada en esta etapa
@@ -439,6 +455,11 @@ se restauró desde el bucket después de borrar los datos, y volvieron completos
   cookies, cabeceras, cuerpos ni la query de las URLs (ahí viajan tokens): del usuario solo va
   el id. Sin DSN los errores quedan igual en los logs. Cada error lleva el commit desplegado
   (`APP_RELEASE`, lo completa el CI).
+- **Errores del navegador con el código original:** la web se compila con source maps
+  "ocultos" que **no se publican**: el `Dockerfile` los pasa a la imagen de la API
+  (`WEB_SOURCEMAPS_DIR`) y la API traduce el stack antes de mandarlo (por ejemplo
+  `src/pages/CreatorProfilePage.tsx:42:7` en vez de `index-a1b2.js:1:20345`). No hace falta subir nada a
+  Sentry ni ningún token.
 - **Copias:** el aviso de `BACKUP_PING_URL` (ver arriba).
 - Si una página de la web se rompe, se muestra una pantalla propia con "Recargar la página" e
   "Ir al inicio", y el error se reporta.
@@ -500,6 +521,8 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - Emails en minúsculas; coins y montos siempre enteros.
 - `admin_actions` es de solo agregar (trigger) y `idempotency_key` solo existe en ajustes.
 - Una sola denuncia abierta por persona y foto; motivo dentro de la lista permitida.
+- Lo devuelto en una devolución parcial va de 0 al precio de la compra, y solo una compra
+  revertida puede tener un contracargo ganado.
 
 ## Decisiones pendientes del cliente
 
@@ -507,7 +530,9 @@ Además de la validación en la API, Postgres rechaza estados inválidos
   elegir, crear la cuenta y cargar las credenciales.
 - Qué hacer cuando una devolución o contracargo llega después de que el usuario gastó las coins
   (hoy: se quita lo que tenga y el resto queda anotado; ¿bloquear la cuenta? ¿descontar al creador?).
-- Devoluciones parciales: hoy no quitan coins (quedan en el log para resolver a mano).
+- Devoluciones parciales: hoy no quitan coins (quedan marcadas en el panel para resolver a mano).
+- Contracargos ganados: ¿las coins se devuelven solas? Hoy quedan marcados en el panel y el
+  equipo las devuelve con un ajuste.
 - Porcentaje de comisión de la plataforma (`PLATFORM_FEE_PERCENT`, hoy 20 % de ejemplo) y si
   el redondeo favorece al creador (actual) o a la plataforma.
 - Retiros de creadores (`PAYOUT`): si existen, cómo y con qué mínimos.
@@ -536,15 +561,8 @@ Además de la validación en la API, Postgres rechaza estados inválidos
   miniaturas (el de originales nunca puede ser público). Hoy se cachean en el navegador.
 - Ganancias del creador y coins compradas están en la **misma** wallet (las ganancias se pueden
   gastar). Si se habilitan retiros, hace falta separar el saldo "retirable".
-- Si un contracargo se gana después (Stripe `charge.dispute.closed` con `won`), las coins no se
-  devuelven solas: el admin las devuelve con un ajuste.
-- Devoluciones parciales: siguen quedando solo en los logs; el panel todavía no las muestra.
 - Stripe: no se aceptan monedas sin decimales (JPY, CLP, etc.) porque los precios están en centavos.
-- La ficha de un usuario en el panel muestra solo las últimas 30 acciones sobre esa cuenta (el
-  registro general sí se recorre entero con "Cargar más").
-- Los errores del navegador llegan a Sentry con el código minificado: para ver el código
-  original hay que subir los source maps de la web en el CI (necesita un token de Sentry).
-- Las copias de la base no van cifradas aparte (R2 cifra todo lo que guarda). Si se quiere un
-  cifrado propio, rclone tiene `crypt`; habría que sumarlo también a `restore`.
+- `restore ultima` busca las copias por el nombre de la base (`PGDATABASE`): para restaurar en
+  otra base de prueba hay que pasar el nombre del archivo.
 - El job `publish` del CI todavía no corrió: la rama `main` no existe (hoy se trabaja en otra
   rama). Va a correr con el primer push a `main` o el primer tag `v*`.

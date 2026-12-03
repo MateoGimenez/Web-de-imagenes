@@ -38,6 +38,11 @@ const envSchema = z
     SENTRY_ENVIRONMENT: z.string().trim().min(1).max(64).optional(),
     /** Versión desplegada (el commit). La imagen de Docker la completa sola. */
     APP_RELEASE: z.string().trim().min(1).max(100).optional(),
+    /**
+     * Carpeta con los source maps de la web (privados). Con ella, los errores del navegador se
+     * reportan con el código original. La imagen de Docker la completa sola.
+     */
+    WEB_SOURCEMAPS_DIR: z.string().trim().min(1).optional(),
 
     // --- Sesión ---
     /** Secreto para firmar los tokens CSRF. Mínimo 32 caracteres aleatorios. */

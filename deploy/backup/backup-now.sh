@@ -31,7 +31,7 @@ log "Guardada en el disco ($(du -h "$BACKUP_DIR/$name" | cut -f1))"
 
 if remote_enabled; then
   rclone copyto "$BACKUP_DIR/$name" "$REMOTE/$name" --s3-no-check-bucket || fail "no se pudo subir al bucket"
-  log "Subida al bucket ${BACKUP_S3_BUCKET}"
+  log "Subida al bucket $(remote_label)"
   rclone delete "$REMOTE" --min-age "${BACKUP_REMOTE_KEEP_DAYS}d" --include "${PREFIX}-*.dump" \
     || log "No se pudieron borrar copias viejas del bucket"
 else

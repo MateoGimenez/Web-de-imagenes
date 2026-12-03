@@ -34,4 +34,28 @@ if remote_enabled; then
   export RCLONE_CONFIG_REMOTO_NO_CHECK_BUCKET=true
   # shellcheck disable=SC2034
   REMOTE="remoto:${BACKUP_S3_BUCKET}/postgres"
+
+  # Cifrado propio (opcional): rclone cifra cada copia ANTES de subirla. Sin la clave no se
+  # pueden leer, ni siquiera con acceso al bucket. Si se pierde la clave, se pierden las copias.
+  if [ -n "${BACKUP_ENCRYPTION_PASSWORD:-}" ]; then
+    export RCLONE_CONFIG_CIFRADO_TYPE=crypt
+    # Carpeta aparte: las copias sin cifrar de antes no se mezclan con las cifradas.
+    export RCLONE_CONFIG_CIFRADO_REMOTE="remoto:${BACKUP_S3_BUCKET}/postgres-cifrado"
+    RCLONE_CONFIG_CIFRADO_PASSWORD="$(rclone obscure "$BACKUP_ENCRYPTION_PASSWORD")"
+    export RCLONE_CONFIG_CIFRADO_PASSWORD
+    # Se cifra el contenido, no el nombre: así se ve la fecha y se borran las copias viejas.
+    export RCLONE_CONFIG_CIFRADO_FILENAME_ENCRYPTION=off
+    export RCLONE_CONFIG_CIFRADO_DIRECTORY_NAME_ENCRYPTION=false
+    # shellcheck disable=SC2034
+    REMOTE="cifrado:"
+  fi
 fi
+
+# Para los mensajes: dónde quedan las copias.
+remote_label() {
+  if [ -n "${BACKUP_ENCRYPTION_PASSWORD:-}" ]; then
+    echo "${BACKUP_S3_BUCKET:-} (cifradas)"
+  else
+    echo "${BACKUP_S3_BUCKET:-}"
+  fi
+}

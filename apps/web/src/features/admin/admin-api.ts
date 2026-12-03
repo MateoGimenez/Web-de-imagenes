@@ -14,6 +14,7 @@ import {
   type ImageStatus,
   type ModerateImageInput,
   type PackageInput,
+  type PurchaseReview,
   type ReportStatus,
   type ResolveReportInput,
   type SetCreatorActiveInput,
@@ -34,7 +35,7 @@ export interface ImageFilters {
 
 export interface PurchaseFilters {
   status?: CoinPurchaseStatus | undefined;
-  unrecovered?: boolean | undefined;
+  review?: PurchaseReview | undefined;
   q?: string | undefined;
 }
 
@@ -104,8 +105,12 @@ export const adminApi = {
       schema: adminPackageResponseSchema,
     }),
 
-  actions: (targetId?: string, cursor?: string) =>
-    apiRequest(`/admin/actions${queryString({ targetId, cursor })}`, {
-      schema: adminActionPageSchema,
-    }),
+  /** `targetIds`: sin ids, todo el registro; con ids, solo lo hecho sobre esos objetivos. */
+  actions: (targetIds: string[], cursor?: string) =>
+    apiRequest(
+      `/admin/actions${queryString({ targetId: targetIds.join(',') || undefined, cursor })}`,
+      {
+        schema: adminActionPageSchema,
+      },
+    ),
 };

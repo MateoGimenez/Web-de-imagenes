@@ -252,6 +252,10 @@ model CoinPurchase {
   // descontar porque el usuario ya las había gastado (queda para revisión).
   refundedAt        DateTime?          @map("refunded_at")
   unrecoveredCoins  Int                @default(0) @map("unrecovered_coins")
+  // Devolución parcial: total devuelto por la pasarela (no quita coins, queda para revisión).
+  refundedCents     Int                @default(0) @map("refunded_cents")
+  // Contracargo ganado después de revertir la compra: hay coins para devolver a mano.
+  disputeWonAt      DateTime?          @map("dispute_won_at")
   createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
 

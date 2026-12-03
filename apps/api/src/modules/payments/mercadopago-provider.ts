@@ -44,6 +44,8 @@ const paymentSchema = z.object({
   status: z.string(),
   external_reference: z.string().nullish(),
   transaction_amount: z.number(),
+  /** Total devuelto (las devoluciones parciales dejan el pago en `approved`). */
+  transaction_amount_refunded: z.number().optional(),
   currency_id: z.string(),
 });
 type MercadoPagoPayment = z.infer<typeof paymentSchema>;
@@ -108,12 +110,14 @@ export function mapMercadoPagoPayment(payment: MercadoPagoPayment): PaymentEvent
       if (!purchaseId.success || amountCents === undefined) {
         return { kind: 'ignored', reason: 'pago sin compra asociada o monto inválido' };
       }
+      const refundedCents = toCents(payment.transaction_amount_refunded ?? 0);
       return {
         kind: 'approved',
         purchaseId: purchaseId.data,
         providerPaymentId,
         amountCents,
         currency: payment.currency_id.toUpperCase(),
+        ...(refundedCents !== undefined && { refundedCents }),
       };
     }
     case 'rejected':

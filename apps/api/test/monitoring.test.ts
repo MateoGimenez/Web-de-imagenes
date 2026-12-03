@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ErrorContext, ErrorReporter } from '../src/lib/error-reporter.js';
+import type { StackTranslator } from '../src/lib/source-maps.js';
 import { createAgent, createTestApp, generousLimits } from './helpers.js';
 
 /** Reporter falso: guarda lo que se habría mandado a Sentry. */
@@ -38,6 +39,23 @@ describe('POST /api/client-errors', () => {
     expect((error as Error).stack).toBe(report.stack);
     expect(context?.tags).toEqual({ origen: 'web', tipo: 'error' });
     expect(context?.extra?.ruta).toBe('/c/club-atletico');
+  });
+
+  it('manda el stack traducido al código original (source maps privados)', async () => {
+    const { reporter, captured } = memoryReporter();
+    const stackTranslator: StackTranslator = {
+      translate: (stack) =>
+        Promise.resolve(stack.replace(/https:\S+index-abc\.js:1:200/, 'src/pages/Visor.tsx:42:7')),
+    };
+    const { app } = createTestApp({ errorReporter: reporter, stackTranslator });
+    const { agent, csrfToken } = await createAgent(app);
+
+    const res = await agent.post('/api/client-errors').set('X-CSRF-Token', csrfToken).send(report);
+
+    expect(res.status).toBe(204);
+    expect((captured[0]?.error as Error).stack).toBe(
+      'TypeError: x\n    at Visor (src/pages/Visor.tsx:42:7)',
+    );
   });
 
   it('exige el token CSRF (un sitio ajeno no puede llenar el panel)', async () => {

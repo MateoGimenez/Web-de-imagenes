@@ -23,8 +23,8 @@ import {
  * - Stripe avisa por webhook. Se verifica `Stripe-Signature: t=<unix>,v1=<hmac>` con
  *   HMAC-SHA256(secreto del endpoint, `${t}.${cuerpo}`) en hex, con tolerancia de tiempo.
  * - Eventos que usamos: checkout.session.completed / async_payment_succeeded (pagado),
- *   async_payment_failed / expired (no pagado), charge.refunded (devolución total) y
- *   charge.dispute.created (contracargo).
+ *   async_payment_failed / expired (no pagado), charge.refunded (devolución total o parcial),
+ *   charge.dispute.created (contracargo) y charge.dispute.closed (contracargo ganado).
  */
 
 export const STRIPE_SIGNATURE_HEADER = 'stripe-signature';
@@ -84,7 +84,10 @@ const chargeSchema = z.object({
   refunded: z.boolean(),
 });
 
-const disputeSchema = z.object({ payment_intent: z.string().nullish() });
+const disputeSchema = z.object({
+  payment_intent: z.string().nullish(),
+  status: z.string().optional(),
+});
 
 const checkoutResponseSchema = z.object({ id: z.string(), url: z.url() });
 
@@ -156,9 +159,14 @@ export function mapStripeEvent(type: string, object: Record<string, unknown>): P
     case 'charge.refunded': {
       const charge = chargeSchema.parse(object);
       if (!charge.payment_intent) return { kind: 'ignored', reason: 'cargo sin pago' };
-      // Devolución parcial: no se sabe cuántas coins quitar. Queda para revisión manual.
+      // Devolución parcial: no se sabe cuántas coins quitar. Se anota para revisión manual.
       if (!charge.refunded || charge.amount_refunded < charge.amount) {
-        return { kind: 'ignored', reason: 'devolución parcial (revisar a mano)' };
+        if (charge.amount_refunded <= 0) return { kind: 'ignored', reason: 'cargo sin devolución' };
+        return {
+          kind: 'partially_refunded',
+          providerPaymentId: charge.payment_intent,
+          refundedCents: charge.amount_refunded,
+        };
       }
       return { kind: 'reversed', providerPaymentId: charge.payment_intent, reason: 'refund' };
     }
@@ -166,6 +174,15 @@ export function mapStripeEvent(type: string, object: Record<string, unknown>): P
       const dispute = disputeSchema.parse(object);
       if (!dispute.payment_intent) return { kind: 'ignored', reason: 'disputa sin pago' };
       return { kind: 'reversed', providerPaymentId: dispute.payment_intent, reason: 'chargeback' };
+    }
+    case 'charge.dispute.closed': {
+      // Las coins ya se quitaron al abrirse la disputa. Si se perdió, no hay nada más que hacer.
+      const dispute = disputeSchema.parse(object);
+      if (!dispute.payment_intent) return { kind: 'ignored', reason: 'disputa sin pago' };
+      if (dispute.status !== 'won') {
+        return { kind: 'ignored', reason: `disputa cerrada (${dispute.status ?? 'sin estado'})` };
+      }
+      return { kind: 'dispute_won', providerPaymentId: dispute.payment_intent };
     }
     default:
       return { kind: 'ignored', reason: `evento ${type} no usado` };

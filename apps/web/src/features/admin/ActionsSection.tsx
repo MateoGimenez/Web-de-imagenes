@@ -3,7 +3,7 @@ import { ErrorState } from '../../components/ui/States';
 import { errorMessage } from '../../lib/api-client';
 import { LoadMore, SheetSkeleton } from './AdminKit';
 import { actionLabel, formatDateTime } from './labels';
-import { useAdminActionLog } from './use-admin';
+import { useAdminActions } from './use-admin';
 
 const TARGET_LABELS: Record<string, string> = {
   image: 'Foto',
@@ -15,7 +15,7 @@ const TARGET_LABELS: Record<string, string> = {
 
 /** Registro de todo lo que hizo el equipo (no se puede editar ni borrar). */
 export function ActionsSection() {
-  const actions = useAdminActionLog();
+  const actions = useAdminActions();
   return (
     <section aria-labelledby="registro" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">

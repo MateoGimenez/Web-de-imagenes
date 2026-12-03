@@ -290,6 +290,7 @@ function Transactions({ userId }: { userId: string }) {
             hasMore={txs.hasNextPage}
             pending={txs.isFetchingNextPage}
             onClick={() => void txs.fetchNextPage()}
+            what="movimientos"
           />
         </>
       )}
@@ -299,16 +300,7 @@ function Transactions({ userId }: { userId: string }) {
 
 /** Lo que hizo el equipo sobre la cuenta (ajustes) y sobre su perfil de fotógrafo. */
 function UserActions({ userId, creatorId }: { userId: string; creatorId: string | undefined }) {
-  const onUser = useAdminActions(userId);
-  const onCreator = useAdminActions(creatorId, creatorId !== undefined);
-  const actions = onUser.isError ? onUser : onCreator.isError ? onCreator : onUser;
-  const items =
-    onUser.data && (creatorId === undefined || onCreator.data)
-      ? [
-          ...onUser.data.items,
-          ...(creatorId === undefined ? [] : (onCreator.data?.items ?? [])),
-        ].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      : undefined;
+  const actions = useAdminActions(creatorId ? [userId, creatorId] : [userId]);
   return (
     <section aria-labelledby="historial" className="space-y-3">
       <h3 id="historial" className="text-xl font-bold">
@@ -317,7 +309,18 @@ function UserActions({ userId, creatorId }: { userId: string; creatorId: string 
       {actions.isError ? (
         <ErrorState message={errorMessage(actions.error)} onRetry={() => void actions.refetch()} />
       ) : (
-        <ActionList items={items} empty="Ninguna todavía." />
+        <>
+          <ActionList
+            items={actions.data?.pages.flatMap((page) => page.items)}
+            empty="Ninguna todavía."
+          />
+          <LoadMore
+            hasMore={actions.hasNextPage}
+            pending={actions.isFetchingNextPage}
+            onClick={() => void actions.fetchNextPage()}
+            what="acciones"
+          />
+        </>
       )}
     </section>
   );

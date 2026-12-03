@@ -52,6 +52,8 @@ export type PaymentEvent =
       providerPaymentId: string;
       amountCents: number;
       currency: string;
+      /** Total ya devuelto de este pago, si la pasarela lo informa junto con la aprobación. */
+      refundedCents?: number;
     }
   | { kind: 'rejected'; purchaseId: string; providerPaymentId: string }
   /**
@@ -59,6 +61,13 @@ export type PaymentEvent =
    * hay que quitar las coins. Se identifica por el id del pago, no de la compra.
    */
   | { kind: 'reversed'; providerPaymentId: string; reason: 'refund' | 'chargeback' }
+  /**
+   * Devolución parcial de un pago acreditado. `refundedCents` es el TOTAL devuelto hasta ahora
+   * (no el de esta devolución), así repetir el aviso no suma dos veces. No quita coins.
+   */
+  | { kind: 'partially_refunded'; providerPaymentId: string; refundedCents: number }
+  /** Contracargo que la plataforma ganó: la pasarela devolvió el dinero retenido. */
+  | { kind: 'dispute_won'; providerPaymentId: string }
   /** Eventos que no nos interesan (la pasarela manda muchos tipos). */
   | { kind: 'ignored'; reason: string };
 

@@ -130,6 +130,15 @@ describe('Mercado Pago: estados del pago', () => {
     });
   });
 
+  it('un pago aprobado con devolución parcial informa el total devuelto en centavos', () => {
+    expect(
+      mapMercadoPagoPayment({ ...approvedPayment, transaction_amount_refunded: 200.25 }),
+    ).toMatchObject({ kind: 'approved', amountCents: 150050, refundedCents: 20025 });
+    expect(
+      mapMercadoPagoPayment({ ...approvedPayment, transaction_amount_refunded: 0 }),
+    ).not.toHaveProperty('refundedCents');
+  });
+
   it('convierte montos decimales a centavos enteros sin errores de redondeo', () => {
     expect(toCents(1500)).toBe(150000);
     expect(toCents(1500.5)).toBe(150050);

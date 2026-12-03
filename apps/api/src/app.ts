@@ -9,6 +9,7 @@ import type { ErrorReporter } from './lib/error-reporter.js';
 import type { Logger } from './lib/logger.js';
 import type { Mailer } from './lib/mailer.js';
 import { noopErrorReporter } from './lib/error-reporter.js';
+import { noopStackTranslator, type StackTranslator } from './lib/source-maps.js';
 import { isDatabaseUp } from './lib/prisma.js';
 import { LOCAL_STORAGE_ROUTE, localStorageRouter } from './lib/storage/local-storage.js';
 import type { ObjectStorage } from './lib/storage/object-storage.js';
@@ -60,6 +61,8 @@ export interface AppDeps {
   rateLimitStore?: RateLimitStoreFactory;
   /** Seguimiento de errores (Sentry). Por defecto no reporta nada. */
   errorReporter?: ErrorReporter;
+  /** Traduce los stacks del navegador al código original. Por defecto no traduce. */
+  stackTranslator?: StackTranslator;
 }
 
 /** Arma la app de Express. Recibe sus dependencias para poder testearla. */
@@ -113,7 +116,15 @@ export function createApp(deps: AppDeps): Express {
   app.use(csrfProtection(config));
 
   app.use('/api/health', healthRouter({ checkDatabase }));
-  app.use('/api/client-errors', clientErrorsRouter({ logger, reporter, limits }));
+  app.use(
+    '/api/client-errors',
+    clientErrorsRouter({
+      logger,
+      reporter,
+      limits,
+      stacks: deps.stackTranslator ?? noopStackTranslator,
+    }),
+  );
   app.use('/api/auth', authRouter({ auth, sessions, config, limits }));
   app.use('/api/creator', creatorRouter({ creators, images, config, limits }));
   app.use('/api/creators', publicCreatorsRouter({ creators, images, limits, reports }));

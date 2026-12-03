@@ -138,6 +138,63 @@ describe('Stripe de punta a punta', () => {
     await expectLedgerConsistent(user.email);
   });
 
+  it('una devolución parcial se anota (sin tocar coins) y no se suma dos veces', async () => {
+    const { app, user } = await stripeSetup();
+    const { purchase } = await startPurchase(user, (await createPackage(50)).id);
+    await stripeWebhook(app, 'checkout.session.completed', paidSession(purchase, 'pi_p1'));
+    const charge = { payment_intent: 'pi_p1', amount: 500, amount_refunded: 200, refunded: false };
+
+    const first = await stripeWebhook(app, 'charge.refunded', charge);
+    expect(first.body.outcome).toBe('partial_refund_recorded');
+    expect((await stripeWebhook(app, 'charge.refunded', charge)).body.outcome).toBe(
+      'already_recorded',
+    );
+    const second = { ...charge, amount_refunded: 300 };
+    expect((await stripeWebhook(app, 'charge.refunded', second)).body.outcome).toBe(
+      'partial_refund_recorded',
+    );
+    // Un aviso viejo (llega tarde, con menos devuelto) no baja el total.
+    expect((await stripeWebhook(app, 'charge.refunded', charge)).body.outcome).toBe(
+      'already_recorded',
+    );
+
+    const row = await prisma.coinPurchase.findUniqueOrThrow({ where: { id: purchase.id } });
+    expect(row).toMatchObject({ status: 'PAID', refundedCents: 300 });
+    expect(await balanceOf(user)).toBe(50);
+
+    // Si después se devuelve el resto, es una devolución total: se quitan las coins.
+    const full = { ...charge, amount_refunded: 500, refunded: true };
+    expect((await stripeWebhook(app, 'charge.refunded', full)).body.outcome).toBe('reversed');
+    expect(await balanceOf(user)).toBe(0);
+    await expectLedgerConsistent(user.email);
+  });
+
+  it('un contracargo ganado queda marcado para devolver las coins a mano', async () => {
+    const { app, user } = await stripeSetup();
+    const { purchase } = await startPurchase(user, (await createPackage(30)).id);
+    await stripeWebhook(app, 'checkout.session.completed', paidSession(purchase, 'pi_w1'));
+
+    // Mientras la compra sigue acreditada, cerrar una disputa no hace nada.
+    const won = { payment_intent: 'pi_w1', status: 'won' };
+    expect((await stripeWebhook(app, 'charge.dispute.closed', won)).body.outcome).toBe('ignored');
+
+    await stripeWebhook(app, 'charge.dispute.created', { payment_intent: 'pi_w1' });
+    const lost = { payment_intent: 'pi_w1', status: 'lost' };
+    expect((await stripeWebhook(app, 'charge.dispute.closed', lost)).body.outcome).toBe('ignored');
+    expect((await stripeWebhook(app, 'charge.dispute.closed', won)).body.outcome).toBe(
+      'dispute_won_recorded',
+    );
+    expect((await stripeWebhook(app, 'charge.dispute.closed', won)).body.outcome).toBe(
+      'already_recorded',
+    );
+
+    const row = await prisma.coinPurchase.findUniqueOrThrow({ where: { id: purchase.id } });
+    expect(row.status).toBe('REFUNDED');
+    expect(row.disputeWonAt).not.toBeNull();
+    // Las coins NO vuelven solas: lo decide el equipo con un ajuste.
+    expect(await balanceOf(user)).toBe(0);
+  });
+
   it('devoluciones de pagos desconocidos o de compras no pagadas no hacen nada', async () => {
     const { app, user } = await stripeSetup();
     const { purchase } = await startPurchase(user, (await createPackage(10)).id);
@@ -213,6 +270,7 @@ interface MpPayment {
   status: string;
   external_reference: string;
   transaction_amount: number;
+  transaction_amount_refunded?: number;
   currency_id: string;
 }
 
@@ -349,6 +407,26 @@ describe('Mercado Pago de punta a punta', () => {
     payments.set('900', { ...payment, status: 'refunded' });
     expect((await mpNotify(app, 900)).body.outcome).toBe('reversed');
     expect(await balanceOf(user)).toBe(0);
+    await expectLedgerConsistent(user.email);
+  });
+
+  it('una devolución parcial en Mercado Pago se anota; si llega antes de acreditar, acredita igual', async () => {
+    const { app, user, payments } = await mpSetup();
+    const { purchase } = await startPurchase(user, (await createPackage(40, 4000)).id);
+    // El primer aviso se perdió: cuando llega uno, el pago ya tiene una devolución parcial.
+    payments.set('901', {
+      id: 901,
+      status: 'approved',
+      external_reference: purchase.id,
+      transaction_amount: 40,
+      transaction_amount_refunded: 12.5,
+      currency_id: 'ARS',
+    });
+    expect((await mpNotify(app, 901)).body.outcome).toBe('partial_refund_recorded');
+    expect((await mpNotify(app, 901)).body.outcome).toBe('already_credited');
+    expect(await balanceOf(user)).toBe(40);
+    const row = await prisma.coinPurchase.findUniqueOrThrow({ where: { id: purchase.id } });
+    expect(row).toMatchObject({ status: 'PAID', refundedCents: 1250 });
     await expectLedgerConsistent(user.email);
   });
 });

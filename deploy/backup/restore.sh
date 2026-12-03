@@ -12,7 +12,7 @@ list_remote() { remote_enabled && rclone lsf "$REMOTE" --include "${PREFIX}-*.du
 
 if [ "${1:-}" = "--list" ] || [ $# -eq 0 ]; then
   echo "En el disco ($BACKUP_DIR):"; list_local
-  remote_enabled && { echo "En el bucket ($BACKUP_S3_BUCKET):"; list_remote; }
+  remote_enabled && { echo "En el bucket ($(remote_label)):"; list_remote; }
   exit 0
 fi
 
@@ -32,7 +32,8 @@ target=$(basename "$target")
 if [ ! -f "$BACKUP_DIR/$target" ]; then
   remote_enabled || { log "No existe $BACKUP_DIR/$target"; exit 1; }
   log "Bajando $target del bucket"
-  rclone copyto "$REMOTE/$target" "$BACKUP_DIR/$target"
+  rclone copyto "$REMOTE/$target" "$BACKUP_DIR/$target" \
+    || { log "No se pudo bajar la copia (si están cifradas: ¿BACKUP_ENCRYPTION_PASSWORD es la correcta?)"; exit 1; }
 fi
 
 log "Restaurando $target en $PGDATABASE"

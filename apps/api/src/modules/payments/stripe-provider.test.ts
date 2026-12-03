@@ -111,7 +111,7 @@ describe('Stripe: traducción de eventos', () => {
     }
   });
 
-  it('devolución total y contracargo revierten; devolución parcial queda para revisar', () => {
+  it('devolución total y contracargo revierten; devolución parcial se anota con el total', () => {
     const charge = {
       payment_intent: 'pi_123',
       amount: 1000,
@@ -125,12 +125,26 @@ describe('Stripe: traducción de eventos', () => {
     });
     expect(
       mapStripeEvent('charge.refunded', { ...charge, amount_refunded: 500, refunded: false }),
+    ).toEqual({ kind: 'partially_refunded', providerPaymentId: 'pi_123', refundedCents: 500 });
+    expect(
+      mapStripeEvent('charge.refunded', { ...charge, amount_refunded: 0, refunded: false }),
     ).toMatchObject({ kind: 'ignored' });
     expect(mapStripeEvent('charge.dispute.created', { payment_intent: 'pi_123' })).toEqual({
       kind: 'reversed',
       providerPaymentId: 'pi_123',
       reason: 'chargeback',
     });
+  });
+
+  it('solo una disputa cerrada a favor cuenta como contracargo ganado', () => {
+    expect(
+      mapStripeEvent('charge.dispute.closed', { payment_intent: 'pi_123', status: 'won' }),
+    ).toEqual({ kind: 'dispute_won', providerPaymentId: 'pi_123' });
+    for (const status of ['lost', 'warning_closed', undefined]) {
+      expect(
+        mapStripeEvent('charge.dispute.closed', { payment_intent: 'pi_123', status }),
+      ).toMatchObject({ kind: 'ignored' });
+    }
   });
 
   it('otros eventos se ignoran', () => {

@@ -200,6 +200,25 @@ describe('ajustes de coins', () => {
     expect((await admin.agent.get('/api/admin/actions?limit=500')).status).toBe(400);
     expect((await admin.agent.get('/api/admin/actions?cursor=x')).status).toBe(400);
   });
+
+  it('el registro filtra por varios objetivos a la vez (cuenta y perfil de fotógrafo)', async () => {
+    const admin = await adminUser();
+    const [a, b, c] = [
+      await userId((await verifiedUser(app, mailer)).email),
+      await userId((await verifiedUser(app, mailer)).email),
+      await userId((await verifiedUser(app, mailer)).email),
+    ];
+    for (const id of [a, b, c]) expect((await adjust(admin, id, 1)).status).toBe(201);
+
+    const res = await admin.agent.get(`/api/admin/actions?targetId=${a},${b}`);
+    expect(res.status).toBe(200);
+    const targets = (res.body.items as { targetId: string }[]).map((x) => x.targetId);
+    expect(targets.sort()).toEqual([a, b].sort());
+
+    expect((await admin.agent.get(`/api/admin/actions?targetId=${a},nada`)).status).toBe(400);
+    const many = Array.from({ length: 6 }, () => randomUUID()).join(',');
+    expect((await admin.agent.get(`/api/admin/actions?targetId=${many}`)).status).toBe(400);
+  });
 });
 
 describe('moderación', () => {
@@ -388,6 +407,53 @@ describe('compras y paquetes', () => {
     expect(res.body.items).toHaveLength(1);
     expect(res.body.items[0]).toMatchObject({ status: 'PAID', coins: 40 });
     expect((await admin.agent.get('/api/admin/purchases?status=RARO')).status).toBe(400);
+  });
+
+  it('filtra las compras para revisar: sin recuperar, devolución parcial y contracargo ganado', async () => {
+    const admin = await adminUser();
+    const buyer = await verifiedUser(app, mailer);
+    const [partial, won, lost, normal] = [
+      await buyCoins(buyer, 10),
+      await buyCoins(buyer, 20),
+      await buyCoins(buyer, 30),
+      await buyCoins(buyer, 40),
+    ];
+    // Los estados los arma la pasarela (ver real-payments.test.ts); acá solo se lista.
+    await prisma.coinPurchase.update({ where: { id: partial }, data: { refundedCents: 50 } });
+    const reversed = { status: 'REFUNDED', refundedAt: new Date() } as const;
+    await prisma.coinPurchase.update({
+      where: { id: won },
+      data: { ...reversed, disputeWonAt: new Date() },
+    });
+    await prisma.coinPurchase.update({
+      where: { id: lost },
+      data: { ...reversed, unrecoveredCoins: 5 },
+    });
+
+    const ids = async (review: string) => {
+      const res = await admin.agent.get(`/api/admin/purchases?review=${review}&q=${buyer.email}`);
+      expect(res.status).toBe(200);
+      return (res.body.items as { id: string }[]).map((p) => p.id);
+    };
+    expect(await ids('partial_refund')).toEqual([partial]);
+    expect(await ids('dispute_won')).toEqual([won]);
+    expect(await ids('unrecovered')).toEqual([lost]);
+    expect(await ids('partial_refund')).not.toContain(normal);
+
+    const res = await admin.agent.get(`/api/admin/purchases?review=dispute_won&q=${buyer.email}`);
+    expect(res.body.items[0]).toMatchObject({ refundedCents: 0, disputeWonAt: expect.any(String) });
+    expect((await admin.agent.get('/api/admin/purchases?review=otra')).status).toBe(400);
+  });
+
+  it('la base no deja marcar un contracargo ganado en una compra acreditada', async () => {
+    const buyer = await verifiedUser(app, mailer);
+    const id = await buyCoins(buyer, 10);
+    await expect(
+      prisma.coinPurchase.update({ where: { id }, data: { disputeWonAt: new Date() } }),
+    ).rejects.toThrow();
+    await expect(
+      prisma.coinPurchase.update({ where: { id }, data: { refundedCents: 100_000_000 } }),
+    ).rejects.toThrow();
   });
 
   it('crea, edita y desactiva paquetes; el público solo ve los activos', async () => {

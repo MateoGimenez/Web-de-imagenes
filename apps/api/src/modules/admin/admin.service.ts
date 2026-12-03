@@ -9,6 +9,7 @@ import type {
   AdminUserQuery,
   PackageInput,
   UpdatePackageInput,
+  PurchaseReview,
 } from '@app/shared';
 import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
 import { HttpError } from '../../lib/http-error.js';
@@ -61,6 +62,13 @@ function toAdminPackage(row: Prisma.CoinPackageGetPayload<{ select: typeof PACKA
 }
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
+
+/** Qué compras entran en cada caso "para revisar". */
+const REVIEW_FILTERS: Record<PurchaseReview, Prisma.CoinPurchaseWhereInput> = {
+  unrecovered: { unrecoveredCoins: { gt: 0 } },
+  partial_refund: { status: 'PAID', refundedCents: { gt: 0 } },
+  dispute_won: { disputeWonAt: { not: null } },
+};
 
 /** Consultas del panel de admin y gestión de paquetes. No mueve coins. */
 export function createAdminService({
@@ -137,7 +145,7 @@ export function createAdminService({
       const rows = await prisma.coinPurchase.findMany({
         where: {
           ...(query.status && { status: query.status }),
-          ...(query.unrecovered && { unrecoveredCoins: { gt: 0 } }),
+          ...(query.review && REVIEW_FILTERS[query.review]),
           ...(query.q && { user: { email: { contains: query.q.toLowerCase() } } }),
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -155,6 +163,8 @@ export function createAdminService({
           paidAt: true,
           refundedAt: true,
           unrecoveredCoins: true,
+          refundedCents: true,
+          disputeWonAt: true,
           user: { select: { id: true, email: true } },
         },
       });
@@ -165,6 +175,7 @@ export function createAdminService({
           createdAt: row.createdAt.toISOString(),
           paidAt: iso(row.paidAt),
           refundedAt: iso(row.refundedAt),
+          disputeWonAt: iso(row.disputeWonAt),
         })),
         nextCursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
       };
@@ -235,7 +246,7 @@ export function createAdminService({
     /** Acciones del admin, de la más nueva a la más vieja (todas o de un objetivo). */
     async listActions(query: AdminActionQuery): Promise<AdminActionPage> {
       const rows = await prisma.adminAction.findMany({
-        where: query.targetId ? { targetId: query.targetId } : {},
+        where: query.targetId ? { targetId: { in: query.targetId } } : {},
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: query.limit + 1,
         ...(query.cursor && { cursor: { id: query.cursor }, skip: 1 }),
