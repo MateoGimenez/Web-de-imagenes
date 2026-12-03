@@ -1,9 +1,9 @@
 import type { PublicCreator } from '@app/shared';
 import { ArrowRight } from 'lucide-react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
-import { Reveal, StaggerItem, StaggerList } from '../components/motion/Reveal';
+import { Reveal, StaggerItem } from '../components/motion/Reveal';
 import { Button, ButtonLink } from '../components/ui/Button';
 import { Container, SectionHeading } from '../components/ui/Layout';
 import { EmptyState, ErrorState } from '../components/ui/States';
@@ -12,17 +12,20 @@ import { BRAND_NAME } from '../config/brand';
 import { useMe } from '../features/auth/use-auth';
 import { useCreators } from '../features/images/use-images';
 import { errorMessage } from '../lib/api-client';
-import { headlineLine, pressable, revealItem, stagger } from '../lib/motion';
+import { pressable, revealItem, stagger } from '../lib/motion';
+import { useGridColumns } from '../lib/use-grid-columns';
 
 export function HomePage() {
   const location = useLocation();
+  const creatorsLoaded = useCreators().isSuccess;
 
-  // Los enlaces "/#fotografos" llevan a la lista.
+  // Los enlaces "/#fotografos" llevan a la lista, cuando ya cargó (si no, el esqueleto cambia de
+  // alto y el scroll queda corto). El encabezado fijo se descuenta con scroll-padding-top.
   useEffect(() => {
-    if (location.hash === '#fotografos') {
+    if (location.hash === '#fotografos' && creatorsLoaded) {
       document.getElementById('fotografos')?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [location.hash]);
+  }, [location.hash, creatorsLoaded]);
 
   return (
     <>
@@ -50,20 +53,20 @@ function Hero() {
 
   return (
     <section className="bg-club text-white">
-      {/* Entrada escalonada: el titular sube renglón por renglón como un marcador, después el
-          texto, los botones y la planilla. */}
-      <motion.div variants={stagger(0.1)} initial="hidden" animate="visible">
+      {/* El titular se pinta de entrada (es el elemento más grande de la carga: animarlo
+          retrasaba el LCP). Después entran el texto, los botones y la planilla, que marca sus
+          tres filas como un marcador. */}
+      <m.div variants={stagger(0.08, 0.05)} initial="hidden" animate="visible">
         <Container className="grid gap-10 pt-12 pb-14 sm:pt-16 lg:grid-cols-[1.4fr_1fr] lg:items-end lg:pb-20">
           <div>
             <h1 className="text-[clamp(3.5rem,11vw,6rem)] display">
-              <HeadlineLine>Las fotos de tu partido,</HeadlineLine>{' '}
-              <HeadlineLine>en calidad original.</HeadlineLine>
+              Las fotos de tu partido, en calidad original.
             </h1>
-            <motion.p variants={revealItem} className="mt-6 max-w-xl text-lg text-club-ink">
+            <m.p variants={revealItem} className="mt-6 max-w-xl text-lg text-club-ink">
               Los fotógrafos suben las fotos del evento. Las mirás gratis en vista previa y
               desbloqueás con coins las que querés guardar.
-            </motion.p>
-            <motion.div variants={revealItem} className="mt-8 flex flex-wrap gap-3">
+            </m.p>
+            <m.div variants={revealItem} className="mt-8 flex flex-wrap gap-3">
               <ButtonLink to="/#fotografos" variant="light" size="lg">
                 Buscar fotógrafo
               </ButtonLink>
@@ -74,24 +77,12 @@ function Hero() {
               >
                 Soy fotógrafo
               </ButtonLink>
-            </motion.div>
+            </m.div>
           </div>
           <ScoreSheet />
         </Container>
-      </motion.div>
+      </m.div>
     </section>
-  );
-}
-
-/** Renglón del titular: el texto sube desde abajo de su propio renglón (que lo recorta). */
-function HeadlineLine({ children }: { children: string }) {
-  return (
-    // El relleno de abajo deja lugar a los descendentes (p, q) que la interlínea 0.88 corta.
-    <span className="-mb-[0.12em] block overflow-hidden pb-[0.12em]">
-      <motion.span className="block" variants={headlineLine}>
-        {children}
-      </motion.span>
-    </span>
   );
 }
 
@@ -101,35 +92,31 @@ function HeadlineLine({ children }: { children: string }) {
  */
 function ScoreSheet() {
   return (
-    <motion.div
-      aria-hidden
-      variants={revealItem}
-      className="border-[3px] border-white bg-club-deep p-5"
-    >
+    <m.div aria-hidden variants={revealItem} className="border-[3px] border-white bg-club-deep p-5">
       <p className="text-lg font-bold">Así se marca cada foto</p>
-      <motion.ul variants={stagger(0.12, 0.15)} className="mt-3 divide-y-2 divide-white/25">
-        <motion.li variants={revealItem} className="flex items-center justify-between py-3">
+      <m.ul variants={stagger(0.08)} className="mt-3 divide-y-2 divide-white/25">
+        <m.li variants={revealItem} className="flex items-center justify-between py-3">
           <span className="text-5xl numeral">
             <span className="align-top text-lg">Nº</span>03
           </span>
           <span className="inline-flex h-8 items-center border-2 border-white px-3 text-lg numeral uppercase">
             Gratis
           </span>
-        </motion.li>
-        <motion.li variants={revealItem} className="flex items-center justify-between py-3">
+        </m.li>
+        <m.li variants={revealItem} className="flex items-center justify-between py-3">
           <span className="text-5xl numeral">
             <span className="align-top text-lg">Nº</span>07
           </span>
           <PriceTicket coins={25} />
-        </motion.li>
-        <motion.li variants={revealItem} className="flex items-center justify-between py-3">
+        </m.li>
+        <m.li variants={revealItem} className="flex items-center justify-between py-3">
           <span className="text-5xl numeral">
             <span className="align-top text-lg">Nº</span>12
           </span>
           <Stamp tone="light">Tuya</Stamp>
-        </motion.li>
-      </motion.ul>
-    </motion.div>
+        </m.li>
+      </m.ul>
+    </m.div>
   );
 }
 
@@ -149,15 +136,19 @@ const STEPS = [
 ] as const;
 
 function HowItWorks() {
+  const columns = useGridColumns([[768, 3]], 1);
   return (
     <Container className="mt-16">
       <Reveal>
         <SectionHeading>Cómo funciona</SectionHeading>
       </Reveal>
-      <StaggerList as="ol" step={0.1} className="mt-2 grid gap-x-10 md:grid-cols-3">
+      <ol className="mt-2 grid gap-x-10 md:grid-cols-3">
         {STEPS.map((step, i) => (
           <StaggerItem
             key={step.title}
+            index={i}
+            columns={columns}
+            step={0.1}
             className="flex gap-4 border-b-2 border-ink py-6 md:border-b-0"
           >
             <span aria-hidden className="text-7xl numeral text-club">
@@ -169,13 +160,20 @@ function HowItWorks() {
             </div>
           </StaggerItem>
         ))}
-      </StaggerList>
+      </ol>
     </Container>
   );
 }
 
 function CreatorList() {
   const creators = useCreators();
+  const columns = useGridColumns(
+    [
+      [1280, 3],
+      [768, 2],
+    ],
+    1,
+  );
 
   if (creators.isPending) {
     return (
@@ -207,13 +205,15 @@ function CreatorList() {
 
   return (
     <>
-      <StaggerList className="grid gap-x-6 gap-y-10 md:grid-cols-2 xl:grid-cols-3">
-        {items.map((creator) => (
-          <StaggerItem key={creator.handle}>
+      {/* Columnas explícitas (minmax(0,1fr)) y min-w-0: un nombre largo se recorta en vez de
+          ensanchar la página. */}
+      <ul className="grid grid-cols-1 gap-x-6 gap-y-10 md:grid-cols-2 xl:grid-cols-3">
+        {items.map((creator, index) => (
+          <StaggerItem key={creator.handle} index={index} columns={columns} className="min-w-0">
             <CreatorEntry creator={creator} />
           </StaggerItem>
         ))}
-      </StaggerList>
+      </ul>
       {creators.hasNextPage && (
         <div className="flex justify-center">
           <Button
@@ -259,10 +259,12 @@ function CreatorEntry({ creator }: { creator: PublicCreator }) {
       </span>
       <span className="flex items-end justify-between gap-3 border-b-[3px] border-ink py-3">
         <span className="min-w-0">
-          <span className="block truncate text-4xl display group-hover:text-club">
+          {/* truncate recorta con overflow: la interlínea de 1.1 deja lugar a las tildes de las
+              mayúsculas (Á, Ó), que con la 0.88 del display quedaban cortadas. */}
+          <span className="block truncate pt-[0.06em] text-4xl display leading-[1.1] group-hover:text-club">
             {creator.displayName}
           </span>
-          <span className="mt-1 block text-sm text-ink-soft">
+          <span className="mt-0.5 block truncate text-sm text-ink-soft">
             @{creator.handle} ·{' '}
             <span className="tabular-nums">
               {creator.imageCount} {creator.imageCount === 1 ? 'foto' : 'fotos'}
@@ -278,4 +280,4 @@ function CreatorEntry({ creator }: { creator: PublicCreator }) {
   );
 }
 
-const MotionLink = motion.create(Link);
+const MotionLink = m.create(Link);

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button } from './Button';
+import { Container } from './Layout';
 import { Spinner } from './Spinner';
 
 /** Carga de una sección entera. */
@@ -42,5 +43,14 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
         </Button>
       )}
     </div>
+  );
+}
+
+/** Mientras baja el código de una pantalla que se carga aparte (solo en la primera visita). */
+export function PageLoading() {
+  return (
+    <Container>
+      <Loading />
+    </Container>
   );
 }

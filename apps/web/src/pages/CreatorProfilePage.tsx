@@ -1,5 +1,5 @@
 import type { PublicCreator } from '@app/shared';
-import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import { m, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { CountUp } from '../components/motion/CountUp';
@@ -7,7 +7,7 @@ import { Reveal } from '../components/motion/Reveal';
 import { Button } from '../components/ui/Button';
 import { Container, SectionHeading } from '../components/ui/Layout';
 import { Notice } from '../components/ui/Notice';
-import { EmptyState, ErrorState, Loading } from '../components/ui/States';
+import { EmptyState, ErrorState } from '../components/ui/States';
 import { AccessMark } from '../components/ui/Ticket';
 import { useToast } from '../components/ui/toast-context';
 import { photoNumber } from '../features/images/numbering';
@@ -24,8 +24,10 @@ import { NotFoundPage } from './NotFoundPage';
 export function CreatorProfilePage() {
   const { handle = '' } = useParams();
   const creator = useCreator(handle);
+  // La galería se pide en paralelo con el perfil (no recién cuando el perfil llega).
+  useGallery(handle);
 
-  if (creator.isPending) return <Loading />;
+  if (creator.isPending) return <ProfileSkeleton />;
   if (creator.error instanceof ApiError && creator.error.status === 404) return <NotFoundPage />;
   if (creator.isError) {
     return (
@@ -52,16 +54,38 @@ export function CreatorProfilePage() {
 
 const count = new Intl.NumberFormat('es-AR');
 
+/**
+ * Mientras carga el perfil: la misma geometría que la tapa y la grilla, así el pie de página
+ * no aparece arriba para después saltar hacia abajo (CLS).
+ */
+function ProfileSkeleton() {
+  return (
+    <div role="status" aria-label="Cargando perfil">
+      <div className="aspect-[2/1] max-h-[46vh] w-full animate-pulse bg-club-deep sm:aspect-[3/1]" />
+      <div className="bg-club">
+        <Container className="pt-8 pb-8 sm:pt-10">
+          <div className="h-[clamp(3.25rem,10vw,6rem)] w-2/3 max-w-xl bg-club-deep" />
+          <div className="mt-3 h-6 w-48 bg-club-deep" />
+        </Container>
+      </div>
+      <Container className="mt-10 space-y-6">
+        <div className="h-14 border-b-[3px] border-ink" />
+        <PhotoGridSkeleton />
+      </Container>
+    </div>
+  );
+}
+
 function Cover({ profile }: { profile: PublicCreator }) {
   return (
     <header>
       {profile.coverUrl && <ParallaxCover src={profile.coverUrl} />}
       <div className="bg-club text-white">
         {/* La tapa del programa se arma en orden: avatar, nombre, datos y bio. */}
-        <motion.div variants={stagger(0.08)} initial="hidden" animate="visible">
+        <m.div variants={stagger(0.08)} initial="hidden" animate="visible">
           <Container className="flex flex-col gap-6 pt-8 pb-8 sm:flex-row sm:items-end sm:gap-8 sm:pt-10">
             {profile.avatarUrl && (
-              <motion.img
+              <m.img
                 variants={revealItem}
                 src={profile.avatarUrl}
                 alt=""
@@ -70,17 +94,20 @@ function Cover({ profile }: { profile: PublicCreator }) {
             )}
             <div className="min-w-0 flex-1">
               <h1 className="text-[clamp(3.25rem,10vw,6rem)] display break-words">
-                <span className="-mb-[0.12em] block overflow-hidden pb-[0.12em]">
-                  <motion.span className="block" variants={headlineLine}>
+                {/* El renglón recorta el nombre mientras sube: el relleno arriba y abajo (compensado
+                    con márgenes negativos) deja lugar a tildes y descendentes, que la interlínea
+                    0.88 del display deja afuera. */}
+                <span className="-my-[0.14em] block overflow-hidden py-[0.14em]">
+                  <m.span className="block" variants={headlineLine}>
                     {profile.displayName}
-                  </motion.span>
+                  </m.span>
                 </span>
               </h1>
-              <motion.p
+              <m.p
                 variants={revealItem}
                 className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-semibold text-club-ink"
               >
-                <span>@{profile.handle}</span>
+                <span className="min-w-0 break-all">@{profile.handle}</span>
                 <span>
                   <CountUp
                     value={profile.imageCount}
@@ -89,18 +116,18 @@ function Cover({ profile }: { profile: PublicCreator }) {
                   />{' '}
                   {profile.imageCount === 1 ? 'foto' : 'fotos'}
                 </span>
-              </motion.p>
+              </m.p>
             </div>
             {profile.bio && (
-              <motion.p
+              <m.p
                 variants={revealItem}
-                className="max-w-prose whitespace-pre-line text-club-ink sm:max-w-sm sm:text-right"
+                className="max-w-prose min-w-0 [overflow-wrap:anywhere] whitespace-pre-line text-club-ink sm:max-w-sm sm:shrink sm:text-right"
               >
                 {profile.bio}
-              </motion.p>
+              </m.p>
             )}
           </Container>
-        </motion.div>
+        </m.div>
       </div>
     </header>
   );
@@ -120,9 +147,11 @@ function ParallaxCover({ src }: { src: string }) {
       ref={ref}
       className="aspect-[2/1] max-h-[46vh] w-full overflow-hidden bg-club sm:aspect-[3/1]"
     >
-      <motion.img
+      <m.img
         src={src}
         alt=""
+        // Es el elemento más grande de la carga del perfil (LCP): se pide primero.
+        fetchPriority="high"
         style={reduced ? {} : { y, scale: 1.12 }}
         className="size-full origin-top object-cover"
       />
@@ -234,7 +263,20 @@ function Gallery({ handle, total }: { handle: string; total: number }) {
       {needsStandalone && standalone.isError && (
         <div className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-md">
           <Notice tone="error">
-            No encontramos esa foto. Puede que el fotógrafo la haya quitado.{' '}
+            {standalone.error instanceof ApiError && standalone.error.status === 404 ? (
+              'No encontramos esa foto. Puede que el fotógrafo la haya quitado.'
+            ) : (
+              <>
+                {errorMessage(standalone.error)}{' '}
+                <button
+                  type="button"
+                  onClick={() => void standalone.refetch()}
+                  className="font-semibold underline"
+                >
+                  Reintentar
+                </button>
+              </>
+            )}{' '}
             <button type="button" onClick={closeViewer} className="font-semibold underline">
               Cerrar aviso
             </button>

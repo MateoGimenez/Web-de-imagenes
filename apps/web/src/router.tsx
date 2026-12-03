@@ -1,22 +1,24 @@
+import type { ComponentType } from 'react';
 import { createBrowserRouter } from 'react-router';
+import { PageLoading } from './components/ui/States';
 import { RequireAdmin } from './features/auth/RequireAdmin';
 import { RequireAuth } from './features/auth/RequireAuth';
 import { RootLayout } from './layouts/RootLayout';
-import { AccountPage } from './pages/AccountPage';
-import { CreatorDashboardPage } from './pages/CreatorDashboardPage';
 import { CreatorProfilePage } from './pages/CreatorProfilePage';
-import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
-import { LoginPage } from './pages/auth/LoginPage';
-import { RegisterPage } from './pages/auth/RegisterPage';
-import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
-import { VerifyEmailPage } from './pages/auth/VerifyEmailPage';
 import { HomePage } from './pages/HomePage';
-import { MockCheckoutPage } from './pages/MockCheckoutPage';
-import { MyPhotosPage } from './pages/MyPhotosPage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { PaymentResultPage } from './pages/PaymentResultPage';
 import { RouteErrorPage } from './pages/RouteErrorPage';
-import { WalletPage } from './pages/WalletPage';
+
+/**
+ * Pantalla que se descarga aparte: quien entra al inicio o a un perfil (las páginas públicas,
+ * que se cargan síncronas) no baja el código de la billetera, el panel ni los formularios.
+ */
+function lazyPage(load: () => Promise<ComponentType>) {
+  return {
+    lazy: async () => ({ Component: await load() }),
+    HydrateFallback: PageLoading,
+  };
+}
 
 export const router = createBrowserRouter([
   {
@@ -25,28 +27,65 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'ingresar', element: <LoginPage /> },
-      { path: 'registro', element: <RegisterPage /> },
-      { path: 'verificar-email', element: <VerifyEmailPage /> },
-      { path: 'recuperar-clave', element: <ForgotPasswordPage /> },
-      { path: 'restablecer-clave', element: <ResetPasswordPage /> },
+      {
+        path: 'ingresar',
+        ...lazyPage(async () => (await import('./pages/auth/LoginPage')).LoginPage),
+      },
+      {
+        path: 'registro',
+        ...lazyPage(async () => (await import('./pages/auth/RegisterPage')).RegisterPage),
+      },
+      {
+        path: 'verificar-email',
+        ...lazyPage(async () => (await import('./pages/auth/VerifyEmailPage')).VerifyEmailPage),
+      },
+      {
+        path: 'recuperar-clave',
+        ...lazyPage(
+          async () => (await import('./pages/auth/ForgotPasswordPage')).ForgotPasswordPage,
+        ),
+      },
+      {
+        path: 'restablecer-clave',
+        ...lazyPage(async () => (await import('./pages/auth/ResetPasswordPage')).ResetPasswordPage),
+      },
       { path: 'c/:handle', element: <CreatorProfilePage /> },
       {
         element: <RequireAuth />,
         children: [
-          { path: 'cuenta', element: <AccountPage /> },
-          { path: 'billetera', element: <WalletPage /> },
-          { path: 'mis-fotos', element: <MyPhotosPage /> },
-          { path: 'creador', element: <CreatorDashboardPage /> },
-          { path: 'pagos/prueba/:purchaseId', element: <MockCheckoutPage /> },
-          { path: 'pagos/resultado/:purchaseId', element: <PaymentResultPage /> },
+          {
+            path: 'cuenta',
+            ...lazyPage(async () => (await import('./pages/AccountPage')).AccountPage),
+          },
+          {
+            path: 'billetera',
+            ...lazyPage(async () => (await import('./pages/WalletPage')).WalletPage),
+          },
+          {
+            path: 'mis-fotos',
+            ...lazyPage(async () => (await import('./pages/MyPhotosPage')).MyPhotosPage),
+          },
+          {
+            path: 'creador',
+            ...lazyPage(
+              async () => (await import('./pages/CreatorDashboardPage')).CreatorDashboardPage,
+            ),
+          },
+          {
+            path: 'pagos/prueba/:purchaseId',
+            ...lazyPage(async () => (await import('./pages/MockCheckoutPage')).MockCheckoutPage),
+          },
+          {
+            path: 'pagos/resultado/:purchaseId',
+            ...lazyPage(async () => (await import('./pages/PaymentResultPage')).PaymentResultPage),
+          },
           {
             element: <RequireAdmin />,
             children: [
               {
                 path: 'admin',
                 // El panel se descarga aparte: el público nunca baja ese código.
-                lazy: async () => ({ Component: (await import('./pages/AdminPage')).AdminPage }),
+                ...lazyPage(async () => (await import('./pages/AdminPage')).AdminPage),
               },
             ],
           },
