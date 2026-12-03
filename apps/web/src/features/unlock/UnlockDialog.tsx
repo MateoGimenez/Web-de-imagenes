@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { Notice } from '../../components/ui/Notice';
-import { Loading } from '../../components/ui/States';
+import { ErrorState, Loading } from '../../components/ui/States';
 import { PriceTicket } from '../../components/ui/Ticket';
 import { ApiError, errorMessage } from '../../lib/api-client';
 import { photoPath, saveReturnTo } from '../../lib/return-to';
@@ -132,7 +132,11 @@ function Checkout({
   const unlock = useUnlockImage();
 
   if (wallet.isPending) return <Loading label="Consultando tu saldo…" />;
-  if (wallet.isError) return <Notice tone="error">{errorMessage(wallet.error)}</Notice>;
+  if (wallet.isError) {
+    return (
+      <ErrorState message={errorMessage(wallet.error)} onRetry={() => void wallet.refetch()} />
+    );
+  }
 
   const price = image.priceCoins ?? 0;
   const balance = wallet.data.wallet.balanceCoins;
@@ -213,7 +217,11 @@ function BuyCoins({ missing, returnPath }: { missing: number; returnPath: string
   const [chosen, setChosen] = useState<string | null>(null);
 
   if (packages.isPending) return <Loading label="Cargando paquetes…" />;
-  if (packages.isError) return <Notice tone="error">{errorMessage(packages.error)}</Notice>;
+  if (packages.isError) {
+    return (
+      <ErrorState message={errorMessage(packages.error)} onRetry={() => void packages.refetch()} />
+    );
+  }
   if (packages.data.items.length === 0) {
     return <Notice tone="info">Por ahora no hay paquetes de coins a la venta.</Notice>;
   }

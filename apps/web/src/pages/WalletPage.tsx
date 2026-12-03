@@ -39,6 +39,7 @@ export function WalletPage() {
             <span className="font-semibold text-club-ink">Tu saldo</span>
             {wallet.data ? (
               <CountUp
+                id="saldo"
                 value={wallet.data.wallet.balanceCoins}
                 format={(n) => amount.format(n)}
                 className="text-[clamp(4rem,12vw,7.5rem)] numeral"
@@ -53,7 +54,9 @@ export function WalletPage() {
         </Container>
       </section>
       <Container className="mt-10 space-y-16">
-        {wallet.isError && <Notice tone="error">{errorMessage(wallet.error)}</Notice>}
+        {wallet.isError && (
+          <ErrorState message={errorMessage(wallet.error)} onRetry={() => void wallet.refetch()} />
+        )}
         <section className="space-y-6">
           <SectionHeading aside="Pagás en la pasarela; las coins se acreditan cuando se confirma el pago.">
             Cargar coins

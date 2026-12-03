@@ -6,7 +6,10 @@ import { Spinner } from './Spinner';
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** Muestra un indicador y deshabilita el botón mientras se completa la acción. */
+  /**
+   * Muestra un indicador y bloquea el botón mientras se completa la acción. Usa aria-disabled
+   * (no `disabled`) para que el foco no se pierda: un botón deshabilitado suelta el foco al body.
+   */
   pending?: boolean;
   pendingLabel?: string;
   icon?: ReactNode;
@@ -22,14 +25,25 @@ export function Button({
   children,
   disabled,
   type = 'button',
+  onClick,
   ...rest
 }: ButtonProps) {
   return (
     <button
       type={type}
-      disabled={Boolean(disabled) || pending}
+      disabled={disabled}
+      aria-disabled={pending || undefined}
       aria-busy={pending || undefined}
       className={buttonClasses(variant, size, className)}
+      // Mientras está pendiente no hace nada: ni el click ni el envío del formulario (Enter en un
+      // campo también "clickea" el botón de envío, y el preventDefault lo cancela).
+      onClick={
+        pending
+          ? (event) => {
+              event.preventDefault();
+            }
+          : onClick
+      }
       {...rest}
     >
       {pending ? <Spinner /> : icon}

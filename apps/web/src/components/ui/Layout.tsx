@@ -33,7 +33,7 @@ export function PageBand({
       <Container className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pt-10 pb-7 sm:pt-14">
         <div className="min-w-0">
           <h1 className="text-[clamp(3rem,9vw,6rem)] display">{title}</h1>
-          {meta && <div className="mt-3 text-club-ink">{meta}</div>}
+          {meta && <div className="mt-3 [overflow-wrap:anywhere] text-club-ink">{meta}</div>}
         </div>
         {actions && <div className="flex flex-wrap gap-3">{actions}</div>}
       </Container>

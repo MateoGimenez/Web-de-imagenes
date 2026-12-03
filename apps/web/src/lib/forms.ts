@@ -36,3 +36,14 @@ export function safeNextPath(next: string | null): string {
   if (!next?.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return '/';
   return next;
 }
+
+/**
+ * Después de mostrar errores de validación, lleva el foco al primer campo marcado como inválido
+ * (así el lector de pantalla lee la etiqueta y el error). Espera un cuadro para que React pinte
+ * los `aria-invalid` nuevos.
+ */
+export function focusFirstInvalid(form: HTMLFormElement): void {
+  requestAnimationFrame(() => {
+    form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  });
+}

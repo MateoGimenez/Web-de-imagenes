@@ -7,7 +7,7 @@ import { Notice } from '../../components/ui/Notice';
 import { AuthShell } from '../../features/auth/AuthShell';
 import { useLogin } from '../../features/auth/use-auth';
 import { errorMessage } from '../../lib/api-client';
-import { type FieldErrors, parseForm, safeNextPath } from '../../lib/forms';
+import { type FieldErrors, focusFirstInvalid, parseForm, safeNextPath } from '../../lib/forms';
 
 export function LoginPage() {
   const login = useLogin();
@@ -21,6 +21,11 @@ export function LoginPage() {
     event.preventDefault();
     const parsed = parseForm(loginInputSchema, event.currentTarget);
     setErrors(parsed.ok ? {} : parsed.errors);
+    if (!parsed.ok) {
+      // El error anterior del servidor ya no corresponde a lo que se está mandando.
+      login.reset();
+      focusFirstInvalid(event.currentTarget);
+    }
     if (!parsed.ok) return;
 
     login.mutate(parsed.data, {

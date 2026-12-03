@@ -33,7 +33,10 @@ export type RegisterInput = z.infer<typeof registerInputSchema>;
 export const loginInputSchema = z.object({
   email: emailSchema,
   // En el login no se valida el largo mínimo: solo se compara contra el hash.
-  password: z.string().min(1, 'Ingresá tu contraseña').max(PASSWORD_MAX_LENGTH),
+  password: z
+    .string()
+    .min(1, 'Ingresá tu contraseña')
+    .max(PASSWORD_MAX_LENGTH, `Máximo ${String(PASSWORD_MAX_LENGTH)} caracteres`),
 });
 export type LoginInput = z.infer<typeof loginInputSchema>;
 

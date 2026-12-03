@@ -110,12 +110,17 @@ export function PhotoViewer({
                 <span className="mr-1 align-top text-lg">Nº</span>
                 {formatPhotoNumber(current.number)}
                 {total !== undefined && (
-                  <span className="ml-2 text-lg text-club-ink">de {total}</span>
+                  <>
+                    {' '}
+                    <span className="ml-1 text-lg text-club-ink">de {total}</span>
+                  </>
                 )}
               </p>
             )}
             <div className="min-w-0 flex-1">
-              <h2 className="truncate font-semibold">{current.image.title}</h2>
+              <h2 className="line-clamp-2 font-semibold [overflow-wrap:anywhere]">
+                {current.image.title}
+              </h2>
               {showCreator && (
                 <Link
                   to={`/c/${current.image.creatorHandle}`}
@@ -179,11 +184,13 @@ function NavButton({
 }) {
   const Icon = side === 'left' ? ChevronLeft : ChevronRight;
   return (
+    // En la primera o la última foto queda atenuado con aria-disabled (no `disabled`): si se
+    // deshabilitara, el foco del teclado caería al body.
     <button
       type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`absolute top-1/2 ${side === 'left' ? 'left-2 sm:left-4' : 'right-2 sm:right-4'} grid size-12 -translate-y-1/2 place-items-center bg-night/70 text-paper transition-opacity hover:bg-club disabled:opacity-0`}
+      onClick={disabled ? undefined : onClick}
+      aria-disabled={disabled || undefined}
+      className={`absolute top-1/2 ${side === 'left' ? 'left-2 sm:left-4' : 'right-2 sm:right-4'} grid size-12 -translate-y-1/2 place-items-center bg-night/70 text-paper transition-opacity hover:bg-club aria-disabled:cursor-default aria-disabled:opacity-25 aria-disabled:hover:bg-night/70`}
     >
       <Icon aria-hidden className="size-7" />
       <span className="sr-only">{side === 'left' ? 'Foto anterior' : 'Foto siguiente'}</span>

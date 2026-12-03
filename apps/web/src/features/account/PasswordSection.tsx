@@ -5,7 +5,7 @@ import { TextField } from '../../components/ui/Field';
 import { SectionHeading } from '../../components/ui/Layout';
 import { Notice } from '../../components/ui/Notice';
 import { errorMessage } from '../../lib/api-client';
-import { type FieldErrors, parseForm } from '../../lib/forms';
+import { type FieldErrors, focusFirstInvalid, parseForm } from '../../lib/forms';
 import { useChangePassword } from './use-account';
 
 /** Cambiar la contraseña con la sesión iniciada. Cierra las sesiones de los otros dispositivos. */
@@ -18,6 +18,11 @@ export function PasswordSection() {
     const form = event.currentTarget;
     const parsed = parseForm(changePasswordInputSchema, form);
     setErrors(parsed.ok ? {} : parsed.errors);
+    if (!parsed.ok) {
+      // El error anterior del servidor ya no corresponde a lo que se está mandando.
+      change.reset();
+      focusFirstInvalid(form);
+    }
     if (!parsed.ok) return;
     change.mutate(parsed.data, {
       onSuccess: () => {

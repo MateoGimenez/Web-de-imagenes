@@ -105,6 +105,8 @@
     text-rendering: optimizeLegibility;
     scrollbar-color: var(--color-ink-muted) var(--color-paper-sunken);
     accent-color: var(--color-club);
+    /* El encabezado fijo (64 px + filete) no tapa lo que recibe el foco ni los anclas. */
+    scroll-padding-top: 5rem;
   }
 
   body {
@@ -156,6 +158,19 @@
       left / 51% 100% no-repeat,
     radial-gradient(circle at right center, #0000 var(--notch), #000 calc(var(--notch) + 0.5px))
       right / 51% 100% no-repeat;
+}
+
+/*
+ * Al imprimir no hay scroll que dispare las apariciones: todo lo que todavía no entró en pantalla
+ * (opacity 0 / desplazado por motion) se muestra en su lugar.
+ */
+@media print {
+  [style*='opacity'] {
+    opacity: 1 !important;
+  }
+  [style*='transform'] {
+    transform: none !important;
+  }
 }
 
 /* Con un modal abierto, la página de fondo no se desplaza. */
