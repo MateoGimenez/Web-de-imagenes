@@ -43,13 +43,17 @@ export interface CoinsConfig {
   platformFeePercent: number;
 }
 
-/** Pasarela de pago. Etapa 5: se agregan Mercado Pago / Stripe como otras variantes. */
-export interface PaymentsConfig {
-  provider: 'mock';
-  webhookSecret: string;
+/** Pasarela de pago elegida y sus credenciales. */
+export type PaymentsConfig = {
+  /** Base pública de la API para los avisos de pago (sin `/api`). */
+  webhookBaseUrl: string;
   /** Antigüedad máxima aceptada de un webhook firmado (frena reenvíos viejos). */
   webhookToleranceSeconds: number;
-}
+} & (
+  | { provider: 'mock'; webhookSecret: string }
+  | { provider: 'stripe'; secretKey: string; webhookSecret: string }
+  | { provider: 'mercadopago'; accessToken: string; webhookSecret: string }
+);
 
 /** Configuración ya interpretada que usa la app. Se arma desde el entorno. */
 export interface AppConfig {
@@ -109,12 +113,37 @@ export function buildAppConfig(env: Env): AppConfig {
   };
 }
 
+/** loadEnv ya validó que estén las credenciales de la pasarela elegida. */
+function required(value: string | undefined, name: string): string {
+  if (!value) throw new Error(`Falta ${name}`);
+  return value;
+}
+
 function buildPaymentsConfig(env: Env): PaymentsConfig {
-  // loadEnv ya exige el secreto cuando la pasarela es la de prueba.
-  if (!env.MOCK_PAYMENT_WEBHOOK_SECRET) throw new Error('Falta MOCK_PAYMENT_WEBHOOK_SECRET');
-  return {
-    provider: env.PAYMENT_PROVIDER,
-    webhookSecret: env.MOCK_PAYMENT_WEBHOOK_SECRET,
+  const common = {
+    webhookBaseUrl: env.PAYMENT_WEBHOOK_BASE_URL ?? env.APP_URL,
     webhookToleranceSeconds: 5 * 60,
   };
+  switch (env.PAYMENT_PROVIDER) {
+    case 'mock':
+      return {
+        ...common,
+        provider: 'mock',
+        webhookSecret: required(env.MOCK_PAYMENT_WEBHOOK_SECRET, 'MOCK_PAYMENT_WEBHOOK_SECRET'),
+      };
+    case 'stripe':
+      return {
+        ...common,
+        provider: 'stripe',
+        secretKey: required(env.STRIPE_SECRET_KEY, 'STRIPE_SECRET_KEY'),
+        webhookSecret: required(env.STRIPE_WEBHOOK_SECRET, 'STRIPE_WEBHOOK_SECRET'),
+      };
+    case 'mercadopago':
+      return {
+        ...common,
+        provider: 'mercadopago',
+        accessToken: required(env.MERCADOPAGO_ACCESS_TOKEN, 'MERCADOPAGO_ACCESS_TOKEN'),
+        webhookSecret: required(env.MERCADOPAGO_WEBHOOK_SECRET, 'MERCADOPAGO_WEBHOOK_SECRET'),
+      };
+  }
 }

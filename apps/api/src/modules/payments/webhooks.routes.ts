@@ -1,6 +1,6 @@
 import express, { Router } from 'express';
 import type { Logger } from '../../lib/logger.js';
-import { InvalidWebhookError } from './payment-provider.js';
+import { InvalidWebhookError, PaymentProviderError } from './payment-provider.js';
 import type { PaymentsService } from './payments.service.js';
 
 export interface WebhooksRoutesDeps {
@@ -17,17 +17,31 @@ export function webhooksRouter({ payments, logger }: WebhooksRoutesDeps): Router
   const router = Router();
 
   router.post(
+    // Montado en /api/webhooks: la ruta completa es webhookPath(proveedor).
     `/payments/${payments.providerName}`,
     express.raw({ type: () => true, limit: '64kb' }),
     async (req, res) => {
       const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
       try {
-        const outcome = await payments.handleWebhook({ rawBody, headers: req.headers });
+        const outcome = await payments.handleWebhook({
+          rawBody,
+          headers: req.headers,
+          query: req.query,
+        });
         res.json({ received: true, outcome });
       } catch (error) {
-        if (!(error instanceof InvalidWebhookError)) throw error;
-        logger.warn({ reason: error.message, ip: req.ip }, 'Webhook de pago rechazado');
-        res.status(400).json({ error: { code: 'INVALID_WEBHOOK', message: 'Webhook inválido' } });
+        if (error instanceof InvalidWebhookError) {
+          logger.warn({ reason: error.message, ip: req.ip }, 'Webhook de pago rechazado');
+          res.status(400).json({ error: { code: 'INVALID_WEBHOOK', message: 'Webhook inválido' } });
+          return;
+        }
+        if (error instanceof PaymentProviderError) {
+          // No pudimos consultar el pago: 503 para que la pasarela vuelva a avisar más tarde.
+          logger.error({ err: error }, 'No se pudo procesar el webhook: la pasarela no respondió');
+          res.status(503).json({ error: { code: 'PROVIDER_UNAVAILABLE', message: 'Reintentar' } });
+          return;
+        }
+        throw error;
       }
     },
   );

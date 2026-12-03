@@ -12,6 +12,7 @@ import { VerifyEmailPage } from './pages/auth/VerifyEmailPage';
 import { HomePage } from './pages/HomePage';
 import { MockCheckoutPage } from './pages/MockCheckoutPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PaymentResultPage } from './pages/PaymentResultPage';
 
 export const router = createBrowserRouter([
   {
@@ -31,6 +32,7 @@ export const router = createBrowserRouter([
           { path: 'cuenta', element: <AccountPage /> },
           { path: 'creador', element: <CreatorDashboardPage /> },
           { path: 'pagos/prueba/:purchaseId', element: <MockCheckoutPage /> },
+          { path: 'pagos/resultado/:purchaseId', element: <PaymentResultPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

@@ -15,9 +15,6 @@ const originListSchema = z
 
 const httpUrl = z.url({ protocol: /^https?$/ });
 
-/** La pasarela de prueba: necesita su secreto y está prohibida en producción. */
-const isMockPayments = (provider: string) => provider === 'mock';
-
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -72,10 +69,29 @@ const envSchema = z
     // --- Coins y pagos (valores a confirmar con el cliente) ---
     /** Comisión de la plataforma en cada desbloqueo, en % entero (0 a 100). */
     PLATFORM_FEE_PERCENT: z.coerce.number().int().min(0).max(100).default(20),
-    /** Pasarela de pago. Por ahora solo la de prueba; Mercado Pago o Stripe llegan en la etapa 5. */
-    PAYMENT_PROVIDER: z.enum(['mock']).default('mock'),
+    /** Pasarela de pago: mock (prueba, solo desarrollo), stripe o mercadopago. */
+    PAYMENT_PROVIDER: z.enum(['mock', 'stripe', 'mercadopago']).default('mock'),
+    /**
+     * Base pública de la API para los avisos de pago (sin `/api`). Por defecto APP_URL
+     * (web y API en el mismo dominio). En desarrollo, la URL de un túnel (ngrok, cloudflared).
+     */
+    PAYMENT_WEBHOOK_BASE_URL: httpUrl.transform((url) => url.replace(/\/+$/, '')).optional(),
     /** Secreto con el que se firman los webhooks de la pasarela de prueba. */
     MOCK_PAYMENT_WEBHOOK_SECRET: z.string().min(32, 'Debe tener al menos 32 caracteres').optional(),
+    STRIPE_SECRET_KEY: z
+      .string()
+      .regex(/^(sk|rk)_(test|live)_\w+$/, 'Tiene que empezar con sk_test_ o sk_live_')
+      .optional(),
+    STRIPE_WEBHOOK_SECRET: z
+      .string()
+      .regex(/^whsec_\w+$/, 'Tiene que empezar con whsec_')
+      .optional(),
+    MERCADOPAGO_ACCESS_TOKEN: z
+      .string()
+      .regex(/^(TEST|APP_USR)-[\w-]+$/, 'Tiene que empezar con TEST- o APP_USR-')
+      .optional(),
+    /** "Clave secreta" de la sección Webhooks de la aplicación de Mercado Pago. */
+    MERCADOPAGO_WEBHOOK_SECRET: z.string().min(16, 'Debe tener al menos 16 caracteres').optional(),
   })
   .refine((env) => env.PRICE_MIN_COINS <= env.PRICE_MAX_COINS, {
     path: ['PRICE_MAX_COINS'],
@@ -95,11 +111,30 @@ const envSchema = z
     path: ['STORAGE_DRIVER'],
     error: 'En producción las imágenes tienen que ir a R2/S3',
   })
-  .refine((env) => !isMockPayments(env.PAYMENT_PROVIDER) || env.MOCK_PAYMENT_WEBHOOK_SECRET, {
+  .refine((env) => env.PAYMENT_PROVIDER !== 'mock' || env.MOCK_PAYMENT_WEBHOOK_SECRET, {
     path: ['MOCK_PAYMENT_WEBHOOK_SECRET'],
     error: 'Con PAYMENT_PROVIDER=mock hace falta MOCK_PAYMENT_WEBHOOK_SECRET',
   })
-  .refine((env) => env.NODE_ENV !== 'production' || !isMockPayments(env.PAYMENT_PROVIDER), {
+  .refine(
+    (env) =>
+      env.PAYMENT_PROVIDER !== 'stripe' ||
+      Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET),
+    {
+      path: ['PAYMENT_PROVIDER'],
+      error: 'Con PAYMENT_PROVIDER=stripe hacen falta STRIPE_SECRET_KEY y STRIPE_WEBHOOK_SECRET',
+    },
+  )
+  .refine(
+    (env) =>
+      env.PAYMENT_PROVIDER !== 'mercadopago' ||
+      Boolean(env.MERCADOPAGO_ACCESS_TOKEN && env.MERCADOPAGO_WEBHOOK_SECRET),
+    {
+      path: ['PAYMENT_PROVIDER'],
+      error:
+        'Con PAYMENT_PROVIDER=mercadopago hacen falta MERCADOPAGO_ACCESS_TOKEN y MERCADOPAGO_WEBHOOK_SECRET',
+    },
+  )
+  .refine((env) => env.NODE_ENV !== 'production' || env.PAYMENT_PROVIDER !== 'mock', {
     path: ['PAYMENT_PROVIDER'],
     error: 'En producción no se puede usar la pasarela de prueba (mock)',
   })
@@ -110,7 +145,14 @@ const envSchema = z
   .refine((env) => env.NODE_ENV !== 'production' || env.APP_URL.startsWith('https://'), {
     path: ['APP_URL'],
     error: 'En producción la web tiene que usar HTTPS',
-  });
+  })
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      !env.PAYMENT_WEBHOOK_BASE_URL ||
+      env.PAYMENT_WEBHOOK_BASE_URL.startsWith('https://'),
+    { path: ['PAYMENT_WEBHOOK_BASE_URL'], error: 'En producción los avisos de pago van por HTTPS' },
+  );
 
 export type Env = z.infer<typeof envSchema>;
 

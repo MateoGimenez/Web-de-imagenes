@@ -124,6 +124,7 @@ export function createMockProvider(options: MockProviderOptions): MockPaymentPro
       const timestamp = now();
       return {
         rawBody: Buffer.from(body, 'utf8'),
+        query: {},
         headers: {
           'content-type': 'application/json',
           [MOCK_SIGNATURE_HEADER]: `t=${String(timestamp)},v1=${sign(timestamp, body)}`,

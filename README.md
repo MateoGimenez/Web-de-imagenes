@@ -145,11 +145,12 @@ Cómo se protege el original:
 | `POST /api/wallet/purchases`              | Inicia una compra (`{ packageId }`) y devuelve `checkoutUrl` | 20/hora por usuario |
 | `GET /api/wallet/purchases/:id`           | Estado de una compra mía                                     |                     |
 | `POST /api/wallet/purchases/:id/simulate` | **Solo pasarela de prueba:** aprobar o rechazar el pago      |                     |
-| `POST /api/webhooks/payments/mock`        | Webhook de la pasarela (firma HMAC, sin sesión ni CSRF)      |                     |
+| `POST /api/webhooks/payments/<pasarela>`  | Aviso de la pasarela (`mock`, `stripe` o `mercadopago`)      |                     |
 | `POST /api/images/:id/unlock`             | Desbloquea una imagen con coins (201 nuevo / 200 ya estaba)  | 30/min por usuario  |
 
 Comprar y desbloquear exigen el email confirmado. Pantallas (provisorias, etapa 6): saldo, compra
-e historial en `/cuenta`, botón "Desbloquear" en `/c/:handle` y la pasarela de prueba en `/pagos/prueba/:id`.
+e historial en `/cuenta`, botón "Desbloquear" en `/c/:handle`, la pasarela de prueba en
+`/pagos/prueba/:id` y la vuelta desde Stripe/Mercado Pago en `/pagos/resultado/:id` (espera el aviso).
 
 Cómo se protege el dinero:
 
@@ -182,6 +183,48 @@ Cómo se protege el dinero:
   webhooks repetidos y simultáneos, firmas falsas o vencidas, montos que no coinciden, y que el
   saldo siempre sea igual a la suma de los movimientos.
 
+## Pagos reales (Stripe o Mercado Pago)
+
+Se elige con `PAYMENT_PROVIDER` (`mock`, `stripe` o `mercadopago`); las dos pasarelas reales
+están implementadas porque la elección es del cliente. Cada una cumple la interfaz
+`PaymentProvider` (`apps/api/src/modules/payments/`): crea el checkout y traduce sus avisos a
+eventos. **Ninguna mueve coins**: eso lo hace `payments.service.ts` y solo con un aviso verificado.
+
+| Pasarela     | Checkout                   | Cómo se verifica el aviso                                                                                                                 |
+| ------------ | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Stripe       | Checkout Session           | `Stripe-Signature`: HMAC-SHA256 de `t.cuerpo` con `STRIPE_WEBHOOK_SECRET`, máximo 5 min de antigüedad                                     |
+| Mercado Pago | Checkout Pro (preferencia) | `x-signature`: HMAC-SHA256 de `id:…;request-id:…;ts:…;` con `MERCADOPAGO_WEBHOOK_SECRET`, **y además** se consulta el pago a la API de MP |
+
+Flujo: `POST /api/wallet/purchases` crea la compra `PENDING` y el checkout → el usuario paga en
+la pasarela → vuelve a `/pagos/resultado/:id`, que espera → llega el aviso firmado → se acredita
+(una sola vez, verificando monto y moneda). Volver a la web **no** acredita nada.
+
+**Devoluciones y contracargos.** Stripe `charge.refunded` (total) y `charge.dispute.created`;
+Mercado Pago pagos en `refunded` o `charged_back`. Se quitan las coins con un movimiento
+`PURCHASE_REVERSAL` y la compra pasa a `REFUNDED`. Si el usuario ya gastó parte, se quita lo que
+tenga (el saldo nunca queda negativo) y lo que falta queda en `coin_purchases.unrecovered_coins`
+(y en el log como error) para revisar. Una devolución **parcial** no quita coins: queda en el log.
+
+**Configurar Stripe**
+
+1. Dashboard → Developers → API keys: copiá la secret key a `STRIPE_SECRET_KEY`.
+2. Webhooks → agregar endpoint `<PAYMENT_WEBHOOK_BASE_URL>/api/webhooks/payments/stripe` con los
+   eventos listados en `.env.example`. Copiá el "signing secret" a `STRIPE_WEBHOOK_SECRET`.
+3. En desarrollo: `stripe listen --forward-to localhost:4000/api/webhooks/payments/stripe` y usá
+   el `whsec_…` que imprime. Tarjeta de prueba: `4242 4242 4242 4242`.
+
+**Configurar Mercado Pago**
+
+1. Tus integraciones → crear aplicación (Checkout Pro) → credenciales: `MERCADOPAGO_ACCESS_TOKEN`.
+2. Webhooks → activar el evento **Pagos** y copiar la "clave secreta" a `MERCADOPAGO_WEBHOOK_SECRET`.
+   La URL de aviso la manda la API en cada compra (`notification_url`).
+3. En desarrollo Mercado Pago no llega a `localhost`: levantá un túnel (p. ej.
+   `cloudflared tunnel --url http://localhost:4000`) y poné su URL en `PAYMENT_WEBHOOK_BASE_URL`.
+   Probá con usuarios y tarjetas de prueba de Mercado Pago.
+
+Si la pasarela no responde al crear el checkout, la API devuelve 502 y la compra queda `FAILED`.
+Si Mercado Pago no responde al consultar un pago, el aviso recibe 503 y Mercado Pago lo reintenta.
+
 ## Reglas de integridad en la base de datos
 
 Además de la validación en la API, Postgres rechaza estados inválidos
@@ -191,6 +234,7 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - `coin_transactions` es **inmutable**: un trigger bloquea `UPDATE`, `DELETE` y `TRUNCATE`.
   Los errores se corrigen con un movimiento nuevo (`REFUND` o `ADJUSTMENT`).
 - El signo de cada movimiento coincide con su tipo (un gasto siempre es negativo, una compra positiva).
+- Compra devuelta (`REFUNDED`) ⇔ tiene `refunded_at`; las coins no recuperadas van de 0 a las compradas.
 - Un `ADJUSTMENT` exige el admin que lo hizo y una nota.
 - Imagen gratis ⇒ sin precio; imagen de pago ⇒ precio entero > 0. Solo JPG, PNG y WebP.
 - `unlocks` es único por `(user_id, image_id)` y `coin_purchases.provider_payment_id` es único:
@@ -199,7 +243,11 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 
 ## Decisiones pendientes del cliente
 
-- Pasarela de pago: Mercado Pago o Stripe (`PAYMENT_PROVIDER`). Hoy solo existe `mock`.
+- Pasarela de pago: Mercado Pago o Stripe (`PAYMENT_PROVIDER`). Las dos están listas; falta
+  elegir, crear la cuenta y cargar las credenciales.
+- Qué hacer cuando una devolución o contracargo llega después de que el usuario gastó las coins
+  (hoy: se quita lo que tenga y el resto queda anotado; ¿bloquear la cuenta? ¿descontar al creador?).
+- Devoluciones parciales: hoy no quitan coins (quedan en el log para resolver a mano).
 - Porcentaje de comisión de la plataforma (`PLATFORM_FEE_PERCENT`, hoy 20 % de ejemplo) y si
   el redondeo favorece al creador (actual) o a la plataforma.
 - Retiros de creadores (`PAYOUT`): si existen, cómo y con qué mínimos.
@@ -220,7 +268,10 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - Las imágenes de MinIO en `docker-compose.yml` no se pudieron verificar desde el entorno de desarrollo.
 - Ganancias del creador y coins compradas están en la **misma** wallet (las ganancias se pueden
   gastar). Si se habilitan retiros, hace falta separar el saldo "retirable" (etapa 5 o 7).
-- Devoluciones y contracargos de la pasarela (`REFUNDED`): todavía no se procesan (etapa 5).
+- Si un contracargo se gana después (Stripe `charge.dispute.closed` con `won`), las coins no se
+  devuelven solas: hace falta un ajuste del admin (etapa 7).
+- Stripe: no se aceptan monedas sin decimales (JPY, CLP, etc.) porque los precios están en centavos.
+- El admin todavía no ve compras con `unrecovered_coins > 0` ni devoluciones parciales (etapa 7).
 - Las compras `PENDING` que nunca se pagan quedan así; falta una limpieza periódica.
 - El admin todavía no ve compras, comisiones ni puede hacer ajustes (`ADJUSTMENT`) (etapa 7).
 - Quien desbloqueó una imagen sigue viendo la vista previa con marca de agua en la galería

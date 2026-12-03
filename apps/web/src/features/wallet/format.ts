@@ -24,6 +24,7 @@ const TRANSACTION_LABELS: Record<CoinTransaction['type'], string> = {
   REFUND: 'Devolución',
   ADJUSTMENT: 'Ajuste',
   PAYOUT: 'Retiro',
+  PURCHASE_REVERSAL: 'Compra devuelta',
 };
 
 export function transactionLabel(tx: Pick<CoinTransaction, 'type' | 'image'>): string {

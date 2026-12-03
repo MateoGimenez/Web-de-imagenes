@@ -33,6 +33,7 @@ enum CoinTransactionType {
   REFUND
   ADJUSTMENT // ajuste manual de un admin (con nota y autor)
   PAYOUT // retiro del creador (PENDIENTE de definir con el cliente)
+  PURCHASE_REVERSAL // se quitan coins porque la compra se devolvió o tuvo contracargo
 }
 
 enum CoinPurchaseStatus {
@@ -241,6 +242,10 @@ model CoinPurchase {
   currency          String             @db.Char(3)
   status            CoinPurchaseStatus @default(PENDING)
   paidAt            DateTime?          @map("paid_at")
+  // Devolución o contracargo: cuándo se revirtió y cuántas coins NO se pudieron
+  // descontar porque el usuario ya las había gastado (queda para revisión).
+  refundedAt        DateTime?          @map("refunded_at")
+  unrecoveredCoins  Int                @default(0) @map("unrecovered_coins")
   createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
 

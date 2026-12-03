@@ -1,5 +1,6 @@
 import type { SimulatePaymentInput } from '@app/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { walletApi } from './wallet-api';
 
 const WALLET_KEY = ['wallet'] as const;
@@ -41,6 +42,42 @@ export function usePurchase(id: string) {
     queryKey: [...WALLET_KEY, 'purchases', id],
     queryFn: () => walletApi.purchase(id),
   });
+}
+
+const POLL_MS = 2_000;
+/** Después de este tiempo se deja de consultar (el aviso de la pasarela puede tardar). */
+const POLL_LIMIT_MS = 2 * 60_000;
+
+/**
+ * Estado de una compra al volver de la pasarela. El usuario suele volver ANTES de que llegue
+ * el aviso (webhook), así que se consulta cada 2 s mientras siga pendiente (hasta 2 minutos).
+ */
+export function usePurchaseUntilSettled(id: string) {
+  const queryClient = useQueryClient();
+  // Pasado el límite se deja de consultar (y la página explica que puede tardar).
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setExpired(true);
+    }, POLL_LIMIT_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+  const query = useQuery({
+    queryKey: [...WALLET_KEY, 'purchases', id, 'settle'],
+    queryFn: async () => {
+      const result = await walletApi.purchase(id);
+      // Si ya se resolvió, se refresca el saldo del encabezado.
+      if (result.purchase.status !== 'PENDING') {
+        await queryClient.invalidateQueries({ queryKey: [...WALLET_KEY, 'balance'] });
+      }
+      return result;
+    },
+    refetchInterval: (q) =>
+      q.state.data?.purchase.status === 'PENDING' && !expired ? POLL_MS : false,
+  });
+  return { ...query, gaveUp: expired && query.data?.purchase.status === 'PENDING' };
 }
 
 export function useSimulatePayment(id: string) {

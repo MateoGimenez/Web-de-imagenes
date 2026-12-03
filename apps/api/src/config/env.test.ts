@@ -103,4 +103,56 @@ describe('loadEnv', () => {
       loadEnv({ ...validEnv, NODE_ENV: 'production', APP_URL: 'https://ejemplo.com' }),
     ).toThrow(/PAYMENT_PROVIDER/);
   });
+
+  it('Stripe exige su clave y el secreto del webhook, con el formato correcto', () => {
+    expect(() => loadEnv({ ...validEnv, PAYMENT_PROVIDER: 'stripe' })).toThrow(/STRIPE_SECRET_KEY/);
+    expect(() =>
+      loadEnv({
+        ...validEnv,
+        PAYMENT_PROVIDER: 'stripe',
+        STRIPE_SECRET_KEY: 'pk_test_publica',
+        STRIPE_WEBHOOK_SECRET: 'whsec_abc',
+      }),
+    ).toThrow(/STRIPE_SECRET_KEY/);
+    const env = loadEnv({
+      ...validEnv,
+      PAYMENT_PROVIDER: 'stripe',
+      STRIPE_SECRET_KEY: 'sk_test_abc',
+      STRIPE_WEBHOOK_SECRET: 'whsec_abc',
+    });
+    expect(env.PAYMENT_PROVIDER).toBe('stripe');
+  });
+
+  it('Mercado Pago exige access token y clave secreta de webhooks', () => {
+    expect(() => loadEnv({ ...validEnv, PAYMENT_PROVIDER: 'mercadopago' })).toThrow(
+      /MERCADOPAGO_ACCESS_TOKEN/,
+    );
+    const env = loadEnv({
+      ...validEnv,
+      PAYMENT_PROVIDER: 'mercadopago',
+      MERCADOPAGO_ACCESS_TOKEN: 'TEST-1234-abcd',
+      MERCADOPAGO_WEBHOOK_SECRET: 'z'.repeat(16),
+      PAYMENT_WEBHOOK_BASE_URL: 'https://mi-tunel.ejemplo.com/',
+    });
+    expect(env.PAYMENT_WEBHOOK_BASE_URL).toBe('https://mi-tunel.ejemplo.com');
+  });
+
+  it('en producción los avisos de pago tienen que ir por HTTPS', () => {
+    expect(() =>
+      loadEnv({
+        ...validEnv,
+        NODE_ENV: 'production',
+        APP_URL: 'https://ejemplo.com',
+        STORAGE_DRIVER: 's3',
+        S3_ENDPOINT: 'https://r2.ejemplo.com',
+        S3_BUCKET: 'b',
+        S3_ACCESS_KEY_ID: 'k',
+        S3_SECRET_ACCESS_KEY: 's',
+        PAYMENT_PROVIDER: 'stripe',
+        STRIPE_SECRET_KEY: 'sk_live_abc',
+        STRIPE_WEBHOOK_SECRET: 'whsec_abc',
+        PAYMENT_WEBHOOK_BASE_URL: 'http://ejemplo.com',
+      }),
+    ).toThrow(/PAYMENT_WEBHOOK_BASE_URL/);
+  });
 });

@@ -58,6 +58,8 @@ export interface Movement {
   imageId?: string;
   unlockId?: string;
   coinPurchaseId?: string;
+  /** Aclaración para auditoría (p. ej. por qué se revirtió una compra). */
+  note?: string;
 }
 
 /**
@@ -83,6 +85,7 @@ export async function postMovement(tx: Tx, wallet: LockedWallet, movement: Movem
       imageId: movement.imageId ?? null,
       unlockId: movement.unlockId ?? null,
       coinPurchaseId: movement.coinPurchaseId ?? null,
+      note: movement.note ?? null,
     },
   });
   wallet.balanceCoins = balanceAfter;

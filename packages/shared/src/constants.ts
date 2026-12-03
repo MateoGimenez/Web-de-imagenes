@@ -14,6 +14,7 @@ export const COIN_TRANSACTION_TYPES = [
   'REFUND',
   'ADJUSTMENT',
   'PAYOUT',
+  'PURCHASE_REVERSAL',
 ] as const;
 export type CoinTransactionType = (typeof COIN_TRANSACTION_TYPES)[number];
 

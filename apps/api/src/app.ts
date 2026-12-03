@@ -38,6 +38,8 @@ export interface AppDeps {
   storage: ObjectStorage;
   /** Solo con el driver de disco (desarrollo/tests): sirve los archivos firmados. */
   localStorage?: { directory: string; secret: string };
+  /** `fetch` para las APIs de las pasarelas de pago (en tests, una pasarela falsa). */
+  fetch?: typeof fetch;
   /** Permite simular la base caída en tests. Por defecto hace `SELECT 1`. */
   checkDatabase?: () => Promise<boolean>;
 }
@@ -54,8 +56,8 @@ export function createApp(deps: AppDeps): Express {
   const images = createImagesService({ prisma, storage, logger, config: config.images });
   const wallet = createWalletService(prisma);
   const unlocks = createUnlockService({ prisma, config: config.coins });
-  const provider = createPaymentProvider(config.payments, config.appUrl);
-  const payments = createPaymentsService({ prisma, provider, logger });
+  const provider = createPaymentProvider(config.payments, config.appUrl, deps.fetch);
+  const payments = createPaymentsService({ prisma, provider, logger, appUrl: config.appUrl });
 
   const app = express();
 

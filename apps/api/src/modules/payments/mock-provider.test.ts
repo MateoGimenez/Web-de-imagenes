@@ -62,6 +62,8 @@ describe('MockPaymentProvider', () => {
       priceCents: 1500,
       currency: 'ARS',
       payerEmail: 'a@b.com',
+      returnUrl: 'http://localhost:5173/pagos/resultado/x',
+      cancelUrl: 'http://localhost:5173/cuenta',
     });
     expect(session.checkoutUrl).toBe(`http://localhost:5173/pagos/prueba/${purchase.id}`);
   });

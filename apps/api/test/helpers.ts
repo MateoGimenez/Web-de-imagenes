@@ -93,13 +93,18 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
       provider: 'mock',
       webhookSecret: TEST_WEBHOOK_SECRET,
       webhookToleranceSeconds: 300,
+      webhookBaseUrl: 'https://api.ejemplo.com',
     },
     ...overrides,
   };
 }
 
 export function createTestApp(
-  options: { config?: Partial<AppConfig>; checkDatabase?: () => Promise<boolean> } = {},
+  options: {
+    config?: Partial<AppConfig>;
+    checkDatabase?: () => Promise<boolean>;
+    fetch?: typeof fetch;
+  } = {},
 ) {
   const mailer = new MemoryMailer();
   const config = testConfig(options.config);
@@ -113,6 +118,7 @@ export function createTestApp(
     storage,
     localStorage,
     ...(options.checkDatabase && { checkDatabase: options.checkDatabase }),
+    ...(options.fetch && { fetch: options.fetch }),
   });
   return { app, mailer, storage };
 }

@@ -12,12 +12,19 @@ import { isUniqueViolation } from '../../lib/prisma.js';
 import type { AuthUser } from '../auth/auth-context.js';
 import { getLocked, lockWallets, postMovement, type Tx } from '../coins/ledger.js';
 import { type MockPaymentProvider, mockPaymentPayload } from './mock-provider.js';
-import type { PaymentEvent, PaymentProvider, WebhookRequest } from './payment-provider.js';
+import {
+  type PaymentEvent,
+  type PaymentProvider,
+  PaymentProviderError,
+  type WebhookRequest,
+} from './payment-provider.js';
 
 export interface PaymentsServiceDeps {
   prisma: PrismaClient;
   provider: PaymentProvider;
   logger: Logger;
+  /** URL pública de la web: a dónde vuelve el usuario después de pagar. */
+  appUrl: string;
 }
 
 /** Qué pasó con un webhook. Siempre se responde 200 (salvo firma inválida) y se registra. */
@@ -30,7 +37,10 @@ export type WebhookOutcome =
   | 'provider_mismatch'
   | 'amount_mismatch'
   | 'duplicate_payment'
-  | 'payment_id_reused';
+  | 'payment_id_reused'
+  | 'reversed'
+  | 'already_reversed'
+  | 'reversed_with_shortfall';
 
 interface LockedPurchase {
   id: string;
@@ -74,7 +84,14 @@ const HEALTHY_OUTCOMES = new Set<WebhookOutcome>([
   'already_credited',
   'marked_failed',
   'ignored',
+  'reversed',
+  'already_reversed',
 ]);
+
+const REVERSAL_NOTES = {
+  refund: 'Compra devuelta por la pasarela',
+  chargeback: 'Contracargo del pago',
+} as const;
 
 const purchaseNotFound = () => new HttpError(404, 'NOT_FOUND', 'Compra no encontrada');
 
@@ -95,12 +112,34 @@ async function lockPurchase(tx: Tx, purchaseId: string): Promise<LockedPurchase 
   return rows[0];
 }
 
+/** Igual que lockPurchase, pero buscando por el id del pago en la pasarela. */
+async function lockPurchaseByPayment(
+  tx: Tx,
+  provider: string,
+  providerPaymentId: string,
+): Promise<LockedPurchase | undefined> {
+  const rows = await tx.$queryRaw<LockedPurchase[]>`
+    SELECT id,
+           user_id             AS "userId",
+           provider,
+           status::text        AS status,
+           coins,
+           price_cents         AS "priceCents",
+           currency,
+           provider_payment_id AS "providerPaymentId"
+    FROM coin_purchases
+    WHERE provider = ${provider} AND provider_payment_id = ${providerPaymentId}
+    FOR UPDATE`;
+  return rows[0];
+}
+
 export function isMockProvider(provider: PaymentProvider): provider is MockPaymentProvider {
   return provider.name === 'mock';
 }
 
-export function createPaymentsService({ prisma, provider, logger }: PaymentsServiceDeps) {
+export function createPaymentsService({ prisma, provider, logger, appUrl }: PaymentsServiceDeps) {
   type Approved = Extract<PaymentEvent, { kind: 'approved' }>;
+  type Reversed = Extract<PaymentEvent, { kind: 'reversed' }>;
 
   /** Acredita las coins de un pago aprobado. Idempotente: el mismo pago nunca suma dos veces. */
   async function creditInTransaction(tx: Tx, event: Approved): Promise<WebhookOutcome> {
@@ -113,7 +152,7 @@ export function createPaymentsService({ prisma, provider, logger }: PaymentsServ
         ? 'already_credited'
         : 'duplicate_payment'; // la pagó dos veces: hay que devolver un pago a mano
     }
-    if (purchase.status === 'REFUNDED') return 'ignored';
+    if (purchase.status === 'REFUNDED') return 'already_reversed'; // ya se devolvió: no se acredita
     // PENDING o FAILED (un pago rechazado puede aprobarse en un reintento).
     if (event.amountCents !== purchase.priceCents || event.currency !== purchase.currency) {
       return 'amount_mismatch';
@@ -153,10 +192,47 @@ export function createPaymentsService({ prisma, provider, logger }: PaymentsServ
     });
   }
 
+  /**
+   * Devolución o contracargo de un pago ya acreditado: se quitan las coins de la compra.
+   * Si el usuario ya gastó parte, se quita lo que tenga (el saldo nunca queda negativo) y lo
+   * que falta queda en `unrecovered_coins` para revisión. Idempotente: se revierte una sola vez.
+   */
+  async function reverseInTransaction(tx: Tx, event: Reversed): Promise<WebhookOutcome> {
+    const purchase = await lockPurchaseByPayment(tx, provider.name, event.providerPaymentId);
+    if (!purchase) return 'unknown_purchase';
+    if (purchase.status === 'REFUNDED') return 'already_reversed';
+    if (purchase.status !== 'PAID') return 'ignored';
+
+    const wallets = await lockWallets(tx, [purchase.userId]);
+    const wallet = getLocked(wallets, purchase.userId);
+    const recovered = Math.min(wallet.balanceCoins, purchase.coins);
+    const unrecovered = purchase.coins - recovered;
+    if (recovered > 0) {
+      await postMovement(tx, wallet, {
+        type: 'PURCHASE_REVERSAL',
+        amount: -recovered,
+        coinPurchaseId: purchase.id,
+        note: REVERSAL_NOTES[event.reason],
+      });
+    }
+    await tx.coinPurchase.update({
+      where: { id: purchase.id },
+      data: { status: 'REFUNDED', refundedAt: new Date(), unrecoveredCoins: unrecovered },
+    });
+    return unrecovered > 0 ? 'reversed_with_shortfall' : 'reversed';
+  }
+
   async function applyEvent(event: PaymentEvent): Promise<WebhookOutcome> {
-    if (event.kind === 'approved') return credit(event);
-    if (event.kind === 'rejected') return reject(event.purchaseId);
-    return 'ignored';
+    switch (event.kind) {
+      case 'approved':
+        return credit(event);
+      case 'rejected':
+        return reject(event.purchaseId);
+      case 'reversed':
+        return prisma.$transaction((tx) => reverseInTransaction(tx, event));
+      case 'ignored':
+        return 'ignored';
+    }
   }
 
   /**
@@ -225,6 +301,8 @@ export function createPaymentsService({ prisma, provider, logger }: PaymentsServ
           priceCents: pack.priceCents,
           currency: pack.currency,
           payerEmail: user.email,
+          returnUrl: `${appUrl}/pagos/resultado/${purchase.id}`,
+          cancelUrl: `${appUrl}/cuenta`,
         });
         return { purchase: toCoinPurchase(purchase), checkoutUrl: session.checkoutUrl };
       } catch (error) {
@@ -232,7 +310,13 @@ export function createPaymentsService({ prisma, provider, logger }: PaymentsServ
           where: { id: purchase.id },
           data: { status: 'FAILED' },
         });
-        throw error;
+        if (!(error instanceof PaymentProviderError)) throw error;
+        logger.error({ err: error, purchaseId: purchase.id }, 'La pasarela no creó el checkout');
+        throw new HttpError(
+          502,
+          'PAYMENT_PROVIDER_ERROR',
+          'No pudimos conectar con la pasarela de pago. Probá de nuevo en unos minutos.',
+        );
       }
     },
 
