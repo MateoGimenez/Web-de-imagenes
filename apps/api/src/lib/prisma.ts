@@ -4,7 +4,10 @@ import { Prisma, PrismaClient } from '../generated/prisma/client.js';
 export type { PrismaClient };
 
 export function createPrismaClient(databaseUrl: string): PrismaClient {
-  const adapter = new PrismaPg({ connectionString: databaseUrl });
+  // Sesión siempre en UTC: las columnas TIMESTAMP sin zona y los `now()` de las consultas crudas
+  // (rate limit, mantenimiento) asumen UTC. Con la base en otra zona (p. ej. un Postgres en
+  // Windows o uno administrado con hora local) el rate limit dejaba de descontar los pedidos OK.
+  const adapter = new PrismaPg({ connectionString: databaseUrl, options: '-c TimeZone=UTC' });
   return new PrismaClient({ adapter });
 }
 

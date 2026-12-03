@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const ROOT = path.join(import.meta.dirname, '../..');
@@ -10,11 +11,17 @@ const ROOT = path.join(import.meta.dirname, '../..');
  */
 export const canUseFixtures = !process.env.E2E_BASE_URL;
 
+const API_DIR = path.join(ROOT, 'apps/api');
+
 function runFixture(...args: string[]): void {
-  execFileSync('pnpm', ['--filter', '@app/api', '--silent', 'e2e:fixtures', ...args], {
-    cwd: ROOT,
-    stdio: ['ignore', 'ignore', 'inherit'],
-  });
+  // Igual que `pnpm --filter @app/api e2e:fixtures`, pero lanzando tsx con el mismo Node:
+  // `pnpm` en Windows es un .cmd y execFileSync no lo encuentra.
+  const tsxCli = createRequire(path.join(API_DIR, 'package.json')).resolve('tsx/cli');
+  execFileSync(
+    process.execPath,
+    [tsxCli, '--env-file-if-exists=../../.env', 'src/scripts/e2e-fixtures.ts', ...args],
+    { cwd: API_DIR, stdio: ['ignore', 'ignore', 'inherit'] },
+  );
 }
 
 /** Convierte la cuenta en administradora (como el script admin:promote del servidor). */

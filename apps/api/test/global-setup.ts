@@ -4,6 +4,7 @@
  * Por seguridad, solo acepta bases cuyo nombre termina en `_test`.
  */
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { config } from 'dotenv';
 import pg from 'pg';
 
@@ -33,7 +34,9 @@ export default async function globalSetup(): Promise<void> {
     await client.end();
   }
 
-  execFileSync('pnpm', ['exec', 'prisma', 'migrate', 'deploy'], {
+  // El CLI de Prisma con el mismo Node: `pnpm` en Windows es un .cmd y execFileSync no lo encuentra.
+  const prismaCli = createRequire(import.meta.url).resolve('prisma/build/index.js');
+  execFileSync(process.execPath, [prismaCli, 'migrate', 'deploy'], {
     env: { ...process.env, DATABASE_URL: testUrl },
     stdio: 'pipe',
   });

@@ -50,7 +50,14 @@ const stopMaintenance = createMaintenanceService({
   previewCdn: createPreviewCdnService({ prisma, storage, cdn: previewCdn, logger }),
 }).schedule();
 
-const server = app.listen(env.API_PORT, () => {
+// Express 5 llama a este callback también si no se pudo escuchar (p. ej. puerto ocupado).
+const server = app.listen(env.API_PORT, (error?: Error) => {
+  if (error) {
+    logger.fatal({ err: error }, `No se pudo escuchar en el puerto ${env.API_PORT}`);
+    // Sale con error después de que el logger (transporte en otro hilo) escriba el mensaje.
+    logger.flush(() => process.exit(1));
+    return;
+  }
   logger.info(`API escuchando en http://localhost:${env.API_PORT}`);
 });
 
