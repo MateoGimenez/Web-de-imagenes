@@ -17,6 +17,7 @@ export const PUBLIC_IMAGE_SELECT = {
   thumbKey: true,
   previewKey: true,
   cleanThumbKey: true,
+  cdnPreviews: true,
   status: true,
   createdAt: true,
   creator: { select: { handle: true } },
@@ -34,6 +35,7 @@ export interface PublicImageRow {
   thumbKey: string | null;
   previewKey: string | null;
   cleanThumbKey: string | null;
+  cdnPreviews: boolean;
   status: ImageStatus;
   createdAt: Date;
   creator: { handle: string };
@@ -48,21 +50,51 @@ export function thumbKeyFor(row: PublicImageRow, access: ImageAccess): string | 
   return canSeeClean && row.cleanThumbKey ? row.cleanThumbKey : row.thumbKey;
 }
 
+/** De dónde salen las URLs de miniaturas y vistas previas. */
+export interface PreviewUrlSource {
+  storage: ObjectStorage;
+  ttlSeconds: number;
+  /** Dirección pública del CDN de vistas previas; null = todo con URLs firmadas. */
+  cdnBaseUrl: string | null;
+}
+
+/**
+ * ¿Esta clave está copiada en el CDN público? Solo la miniatura y la vista previa PROTEGIDAS
+ * de una foto de pago ya publicada en el CDN. La limpia y el original, nunca.
+ */
+export function isOnCdn(
+  row: Pick<PublicImageRow, 'cdnPreviews' | 'isPaid' | 'thumbKey' | 'previewKey' | 'cleanThumbKey'>,
+  key: string,
+): boolean {
+  return (
+    row.cdnPreviews &&
+    row.isPaid &&
+    key !== row.cleanThumbKey &&
+    (key === row.thumbKey || key === row.previewKey)
+  );
+}
+
+function previewUrl(row: PublicImageRow, key: string, source: PreviewUrlSource): Promise<string> {
+  if (source.cdnBaseUrl && isOnCdn(row, key)) {
+    return Promise.resolve(`${source.cdnBaseUrl}/${key}`);
+  }
+  // La limpia también se firma "reutilizable" (para que el navegador la cachee): solo la
+  // recibe quien puede verla y vence en minutos, igual que el resto.
+  return source.storage.signedUrl(key, source.ttlSeconds, { reusable: true });
+}
+
 export async function toPublicImage(
   row: PublicImageRow,
   access: ImageAccess,
-  storage: ObjectStorage,
-  ttlSeconds: number,
+  source: PreviewUrlSource,
 ): Promise<PublicImage> {
   const thumbKey = thumbKeyFor(row, access);
   if (!thumbKey || !row.previewKey) {
     throw new Error(`La imagen ${row.id} no tiene versiones públicas`);
   }
-  // La limpia también se firma "reutilizable" (para que el navegador la cachee): solo la
-  // recibe quien puede verla y vence en minutos, igual que el resto.
-  const [thumbUrl, previewUrl] = await Promise.all([
-    storage.signedUrl(thumbKey, ttlSeconds, { reusable: true }),
-    storage.signedUrl(row.previewKey, ttlSeconds, { reusable: true }),
+  const [thumbUrl, previewUrlValue] = await Promise.all([
+    previewUrl(row, thumbKey, source),
+    previewUrl(row, row.previewKey, source),
   ]);
   return {
     id: row.id,
@@ -73,7 +105,7 @@ export async function toPublicImage(
     width: row.width,
     height: row.height,
     thumbUrl,
-    previewUrl,
+    previewUrl: previewUrlValue,
     createdAt: row.createdAt.toISOString(),
     creatorHandle: row.creator.handle,
     access,
@@ -82,11 +114,10 @@ export async function toPublicImage(
 
 export async function toCreatorImage(
   row: PublicImageRow & { sizeBytes: number; _count: { unlocks: number } },
-  storage: ObjectStorage,
-  ttlSeconds: number,
+  source: PreviewUrlSource,
 ): Promise<CreatorImage> {
   return {
-    ...(await toPublicImage(row, 'owner', storage, ttlSeconds)),
+    ...(await toPublicImage(row, 'owner', source)),
     status: row.status,
     sizeBytes: row.sizeBytes,
     unlockCount: row._count.unlocks,

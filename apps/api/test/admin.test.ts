@@ -495,6 +495,46 @@ describe('compras y paquetes', () => {
     expect(bad.status).toBe(400);
   });
 
+  it('en monedas sin centavos (JPY) el precio del paquete tiene que ser entero', async () => {
+    const admin = await adminUser();
+    const patch = (id: string, body: object) =>
+      admin.agent
+        .patch(`/api/admin/packages/${id}`)
+        .set('X-CSRF-Token', admin.csrfToken)
+        .send(body);
+
+    const withCents = await post(admin, '/api/admin/packages', {
+      name: 'Yenes',
+      coins: 100,
+      priceCents: 1500_50,
+      currency: 'JPY',
+      isActive: false,
+      sortOrder: 0,
+    });
+    expect(withCents.status).toBe(400);
+
+    const created = await post(admin, '/api/admin/packages', {
+      name: 'Yenes',
+      coins: 100,
+      priceCents: 1500_00,
+      currency: 'JPY',
+      isActive: false,
+      sortOrder: 0,
+    });
+    expect(created.status).toBe(201);
+    const id = created.body.package.id as string;
+
+    // Cambia solo el precio: la API lo revisa con la moneda guardada.
+    const onlyPrice = await patch(id, { priceCents: 1600_50 });
+    expect(onlyPrice.status).toBe(400);
+    expect(onlyPrice.body.error.code).toBe('INVALID_PRICE_FOR_CURRENCY');
+
+    // Un paquete en pesos con centavos no puede pasar a CLP sin cambiar el precio.
+    const ars = await createPackage(100, 1000_50);
+    expect((await patch(ars.id, { currency: 'CLP' })).status).toBe(400);
+    expect((await patch(ars.id, { currency: 'CLP', priceCents: 1000_00 })).status).toBe(200);
+  });
+
   it('cambiar el precio de un paquete no cambia una compra ya iniciada', async () => {
     const admin = await adminUser();
     const buyer = await verifiedUser(app, mailer);

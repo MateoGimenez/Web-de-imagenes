@@ -1,6 +1,7 @@
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import type { ErrorReporter } from '../../lib/error-reporter.js';
 import type { Logger } from '../../lib/logger.js';
+import type { CdnReconcileResult, PreviewCdnService } from '../images/preview-cdn.service.js';
 
 export interface MaintenanceConfig {
   /** Cada cuánto corre la limpieza dentro de la API. 0 = no corre (se usa un cron externo). */
@@ -14,6 +15,8 @@ export interface MaintenanceResult {
   expiredTokens: number;
   expiredRateLimits: number;
   abandonedPurchases: number;
+  /** Fotos corregidas en el CDN de vistas previas (null si no hay CDN). */
+  cdn: CdnReconcileResult | null;
 }
 
 /**
@@ -25,12 +28,25 @@ export function createMaintenanceService({
   logger,
   config,
   reporter,
+  previewCdn,
 }: {
   prisma: PrismaClient;
   logger: Logger;
   config: MaintenanceConfig;
   reporter?: ErrorReporter;
+  /** Con CDN: reintenta lo que falló, copia lo nuevo al activarlo y lo vacía al apagarlo. */
+  previewCdn?: Pick<PreviewCdnService, 'reconcile'>;
 }) {
+  /** Por dónde sigue el CDN en la próxima pasada (de a tandas, dando la vuelta). */
+  let cdnCursor: string | undefined;
+
+  async function reconcileCdn(): Promise<CdnReconcileResult | null> {
+    if (!previewCdn) return null;
+    const result = await previewCdn.reconcile({ ...(cdnCursor && { afterId: cdnCursor }) });
+    cdnCursor = result.lastId ?? undefined;
+    return result;
+  }
+
   async function runOnce(now = new Date()): Promise<MaintenanceResult> {
     const sessions = await prisma.session.deleteMany({ where: { expiresAt: { lt: now } } });
     const tokens = await prisma.authToken.deleteMany({ where: { expiresAt: { lt: now } } });
@@ -50,6 +66,7 @@ export function createMaintenanceService({
       expiredTokens: tokens.count,
       expiredRateLimits: rateLimits.count,
       abandonedPurchases: purchases.count,
+      cdn: await reconcileCdn(),
     };
     logger.info({ maintenance: result }, 'Limpieza periódica terminada');
     return result;

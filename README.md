@@ -47,6 +47,8 @@ docker compose --profile s3 up -d   # RustFS en :9000 (consola :9001) + buckets 
 ```
 
 y en el `.env` poné `STORAGE_DRIVER=s3` con los valores de RustFS que están comentados en `.env.example`.
+El mismo comando crea el bucket público `vistas` para probar el CDN de vistas previas
+(`CDN_PREVIEWS_BUCKET=vistas` y `CDN_PREVIEWS_PUBLIC_URL=http://localhost:9000/vistas`).
 
 **Paquetes de coins de ejemplo** (para probar compras en desarrollo):
 
@@ -69,7 +71,10 @@ borra y se recrea en cada corrida. Necesitan Postgres levantado.
 **Pruebas de punta a punta (e2e):** abren un navegador real (escritorio y celular) y recorren
 la app como una persona: registro con el email de Mailpit, perfil de fotógrafo, subir una foto
 paga, comprar coins en la pasarela de prueba, desbloquear y abrir el original. Necesitan
-Postgres, Mailpit (`pnpm db:up`), `MAIL_TRANSPORT=smtp` y `PAYMENT_PROVIDER=mock`:
+Postgres, Mailpit (`pnpm db:up`), `MAIL_TRANSPORT=smtp` y `PAYMENT_PROVIDER=mock`. También
+prueban "Mi cuenta" (cambiar la contraseña, cerrar sesiones) y el filtro "Para revisar" del
+panel de compras; para eso crean un admin y una devolución parcial con
+`pnpm --filter @app/api e2e:fixtures` (solo desarrollo y CI: en producción no corre):
 
 ```bash
 pnpm --filter @app/api packages:seed
@@ -78,24 +83,26 @@ pnpm --filter @app/e2e e2e              # si `pnpm dev` no está corriendo, lo l
 ```
 
 La primera vez: `pnpm --filter @app/e2e exec playwright install chromium`. Contra otro entorno
-(por ejemplo el stack de producción local): `E2E_BASE_URL=http://localhost:8080 E2E_PAYMENTS=off`.
+(por ejemplo el stack de producción local): `E2E_BASE_URL=http://localhost:8080 E2E_PAYMENTS=off`
+(las pruebas que necesitan la base local se saltean).
 
 ## Scripts útiles
 
-| Comando                                    | Qué hace                                                        |
-| ------------------------------------------ | --------------------------------------------------------------- |
-| `pnpm dev`                                 | API y web en modo desarrollo                                    |
-| `pnpm build`                               | Compila todo                                                    |
-| `pnpm test`                                | Corre los tests                                                 |
-| `pnpm lint`                                | ESLint (TypeScript estricto con reglas de tipos)                |
-| `pnpm typecheck`                           | Chequeo de tipos de todos los paquetes                          |
-| `pnpm format`                              | Formatea con Prettier                                           |
-| `pnpm check`                               | lint + formato + tipos + tests (antes de un PR)                 |
-| `pnpm db:migrate`                          | Crea/aplica migraciones de Prisma                               |
-| `pnpm db:studio`                           | Abre Prisma Studio para ver los datos                           |
-| `pnpm --filter @app/api maintenance`       | Corre la limpieza una vez (sesiones, compras abandonadas)       |
-| `pnpm --filter @app/api images:regenerate` | Rehace miniaturas y vistas previas (ver "Creadores e imágenes") |
-| `pnpm --filter @app/e2e e2e`               | Pruebas de punta a punta en el navegador (Playwright)           |
+| Comando                                    | Qué hace                                                             |
+| ------------------------------------------ | -------------------------------------------------------------------- |
+| `pnpm dev`                                 | API y web en modo desarrollo                                         |
+| `pnpm build`                               | Compila todo                                                         |
+| `pnpm test`                                | Corre los tests                                                      |
+| `pnpm lint`                                | ESLint (TypeScript estricto con reglas de tipos)                     |
+| `pnpm typecheck`                           | Chequeo de tipos de todos los paquetes                               |
+| `pnpm format`                              | Formatea con Prettier                                                |
+| `pnpm check`                               | lint + formato + tipos + tests (antes de un PR)                      |
+| `pnpm db:migrate`                          | Crea/aplica migraciones de Prisma                                    |
+| `pnpm db:studio`                           | Abre Prisma Studio para ver los datos                                |
+| `pnpm --filter @app/api maintenance`       | Corre la limpieza una vez (sesiones, compras abandonadas)            |
+| `pnpm --filter @app/api images:regenerate` | Rehace miniaturas y vistas previas (ver "Creadores e imágenes")      |
+| `pnpm --filter @app/api images:cdn-sync`   | Pone al día el CDN de vistas previas (ver "CDN para vistas previas") |
+| `pnpm --filter @app/e2e e2e`               | Pruebas de punta a punta en el navegador (Playwright)                |
 
 ## Autenticación y roles
 
@@ -180,6 +187,47 @@ Cómo se protege el original:
   tamaño máximo `MAX_UPLOAD_MB`, límite de píxeles contra "bombas" de descompresión, y se
   re-codifica la imagen sin metadatos (se borran EXIF y GPS).
 - Imágenes ocultas: no aparecen en público, pero quien ya pagó las sigue pudiendo abrir.
+
+### CDN para vistas previas (opcional)
+
+Sin configurar, todo funciona como arriba: cada miniatura y vista previa sale con una URL
+firmada. Con muchas visitas conviene servir las vistas previas **protegidas** desde un CDN
+(menos pedidos a la API y al bucket, y el navegador las guarda más tiempo):
+
+- Es un **bucket público aparte** (`CDN_PREVIEWS_BUCKET`), en el mismo R2/S3 y con las mismas
+  credenciales. Solo guarda una **copia** de la miniatura y la vista previa con marca de agua (o
+  desenfoque) de las fotos **de pago, publicadas y de fotógrafos activos**. Nunca originales ni
+  miniaturas limpias: la API no las copia, la base lo impide (`cdn_previews` solo en fotos de
+  pago) y la configuración rechaza usar el bucket de los originales.
+- La copia privada sigue existiendo siempre. Las URLs de quien compró (miniatura limpia) y del
+  original siguen firmadas y cortas, como siempre.
+- Las fotos gratis no van al CDN (decisión pendiente, ver abajo).
+- Al ocultar, retirar, borrar o pasar a gratis una foto, o suspender al fotógrafo, sus copias se
+  borran del bucket público en el momento. Si el bucket falla, la acción del usuario sigue igual y
+  la limpieza periódica lo corrige después (`cdn` en el log de la limpieza).
+- **Caché:** el CDN y el navegador pueden guardar cada copia `CDN_PREVIEWS_MAX_AGE_SECONDS` (1 h
+  por defecto). Una foto retirada puede seguir viéndose ese tiempo para quien ya tenga el
+  enlace; si es urgente, purgá esa URL en el CDN (en Cloudflare: Caching → Purge).
+
+Cómo activarlo (Cloudflare R2):
+
+1. Crear otro bucket (p. ej. `imagenes-vistas`) y conectarle un dominio propio
+   (Settings → Public access → Custom domain, p. ej. `vistas.ejemplo.com`). No activar el
+   listado: solo se tiene que poder leer un archivo por su nombre.
+2. En `.env.production`: `CDN_PREVIEWS_BUCKET=imagenes-vistas`,
+   `CDN_PREVIEWS_PUBLIC_URL=https://vistas.ejemplo.com` y `PREVIEWS_CDN_ORIGIN` con el mismo
+   origen (para la Content-Security-Policy de Caddy). Las credenciales de `S3_*` tienen que poder
+   escribir en ese bucket.
+3. Reiniciar la API y copiar las fotos que ya existen (la limpieza periódica también lo hace, de
+   a 200 fotos por pasada; una foto que falla siempre queda en el log y no frena a las demás):
+
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env.production run --rm migrate \
+     pnpm exec tsx src/scripts/sync-cdn.ts
+   ```
+
+Para **apagarlo** sin dejar copias: sacar `CDN_PREVIEWS_PUBLIC_URL` (dejando el bucket), reiniciar
+y correr el mismo comando, que borra todas las copias. Después se puede sacar `CDN_PREVIEWS_BUCKET`.
 
 ## Billetera, compras y desbloqueos
 
@@ -280,6 +328,12 @@ tenga (el saldo nunca queda negativo) y lo que falta queda en `coin_purchases.un
 3. En desarrollo Mercado Pago no llega a `localhost`: levantá un túnel (p. ej.
    `cloudflared tunnel --url http://localhost:4000`) y poné su URL en `PAYMENT_WEBHOOK_BASE_URL`.
    Probá con usuarios y tarjetas de prueba de Mercado Pago.
+
+**Monedas.** Los precios se guardan siempre en centavos enteros. En las monedas sin centavos
+(JPY, CLP, PYG, KRW, ISK, etc.) el precio del paquete tiene que ser un número entero: el panel y la
+API rechazan, por ejemplo, ¥1.500,50 (también si se cambia solo la moneda o solo el precio).
+Stripe recibe cada monto en el formato de su moneda (¥1.500 → `1500`, 5 ISK → `500`, 1,50 KWD →
+`1500`) y los avisos se vuelven a pasar a centavos antes de comparar.
 
 Si la pasarela no responde al crear el checkout, la API devuelve 502 y la compra queda `FAILED`.
 Si Mercado Pago no responde al consultar un pago, el aviso recibe 503 y Mercado Pago lo reintenta.
@@ -432,6 +486,18 @@ $C exec backup restore ultima --confirmar # restaura la más nueva (o el nombre 
 $C start api
 ```
 
+**Probar una copia sin tocar la base de verdad:** `--en` restaura en otra base (si no existe, la
+crea) y la API sigue usando la de siempre, así que no hace falta frenarla:
+
+```bash
+$C exec backup restore ultima --en imagenes_prueba --confirmar
+$C exec db psql -U app -d imagenes_prueba -c 'select count(*) from users'
+$C exec db dropdb -U app imagenes_prueba   # al terminar
+```
+
+`--de <base>` busca las copias de otra base (por defecto, las de `PGDATABASE`), también con
+`--list`. Los nombres de base solo aceptan minúsculas, números y `_`.
+
 **Copias cifradas (opcional):** con `BACKUP_ENCRYPTION_PASSWORD`, rclone cifra cada copia antes
 de subirla (carpeta `postgres-cifrado/` del bucket). Sin la clave no se pueden leer, aunque
 alguien tenga acceso al bucket. **Si se pierde la clave, se pierden las copias**: guardala
@@ -554,15 +620,17 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - Servicio de seguimiento de errores: Sentry (hay plan gratis) o GlitchTip alojado por uno mismo;
   y quién recibe las alertas (de errores, de la web caída y de las copias que fallan).
 - Cuántos días se guardan las copias de la base (hoy 7 en el servidor y 30 en el bucket).
+- CDN de vistas previas: si se usa, con qué dominio y cuánto tiempo puede guardar cada copia
+  (`CDN_PREVIEWS_MAX_AGE_SECONDS`, hoy 1 h: es lo que tarda en dejar de verse una foto retirada
+  si nadie purga el CDN). Si las fotos **gratis** también van al CDN (hoy no: solo las vistas
+  previas protegidas de las de pago).
+- Monedas de los paquetes: si se cobra en una moneda sin centavos (CLP, PYG, JPY…), los precios
+  tienen que ser enteros.
 
 ## Pendientes técnicos
 
-- CDN real para vistas previas: necesita un bucket **aparte** solo con vistas previas y
-  miniaturas (el de originales nunca puede ser público). Hoy se cachean en el navegador.
 - Ganancias del creador y coins compradas están en la **misma** wallet (las ganancias se pueden
   gastar). Si se habilitan retiros, hace falta separar el saldo "retirable".
-- Stripe: no se aceptan monedas sin decimales (JPY, CLP, etc.) porque los precios están en centavos.
-- `restore ultima` busca las copias por el nombre de la base (`PGDATABASE`): para restaurar en
-  otra base de prueba hay que pasar el nombre del archivo.
+- CDN: avatares y portadas siguen con URLs firmadas (podrían ir al CDN, son públicas).
 - El job `publish` del CI todavía no corrió: la rama `main` no existe (hoy se trabaja en otra
   rama). Va a correr con el primer push a `main` o el primer tag `v*`.

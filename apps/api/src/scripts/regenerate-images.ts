@@ -12,7 +12,9 @@ import { loadEnv } from '../config/env.js';
 import { createLogger } from '../lib/logger.js';
 import { createPrismaClient } from '../lib/prisma.js';
 import { createStorageFromEnv } from '../lib/storage/index.js';
+import { createPreviewCdnFromEnv } from '../lib/storage/preview-cdn.js';
 import { createImagesService } from '../modules/images/images.service.js';
+import { createPreviewCdnService } from '../modules/images/preview-cdn.service.js';
 import { regenerateAll } from '../modules/images/regenerate.js';
 
 const onlyMissing = process.argv.includes('--solo-faltantes');
@@ -21,11 +23,18 @@ const logger = createLogger(env);
 const prisma = createPrismaClient(env.DATABASE_URL);
 try {
   const config = buildAppConfig(env);
+  const storage = createStorageFromEnv(env);
   const images = createImagesService({
     prisma,
-    storage: createStorageFromEnv(env),
+    storage,
     logger,
     config: config.images,
+    previewCdn: createPreviewCdnService({
+      prisma,
+      storage,
+      cdn: createPreviewCdnFromEnv(env),
+      logger,
+    }),
   });
   logger.info(
     { onlyMissing, previewStyle: config.images.previewStyle },

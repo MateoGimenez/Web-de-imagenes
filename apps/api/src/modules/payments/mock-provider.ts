@@ -21,17 +21,36 @@ import {
 
 export const MOCK_SIGNATURE_HEADER = 'x-mock-signature';
 
-const mockWebhookSchema = z.object({
-  id: z.string().min(1),
-  type: z.enum(['payment.approved', 'payment.rejected']),
-  data: z.object({
-    purchaseId: z.uuid(),
-    paymentId: z.string().min(1).max(100),
-    amountCents: z.number().int().positive(),
-    currency: z.string().regex(/^[A-Z]{3}$/),
-  }),
+const paymentIdSchema = z.string().min(1).max(100);
+const paymentDataSchema = z.object({
+  purchaseId: z.uuid(),
+  paymentId: paymentIdSchema,
+  amountCents: z.number().int().positive(),
+  currency: z.string().regex(/^[A-Z]{3}$/),
 });
+
+const mockWebhookSchema = z.discriminatedUnion('type', [
+  z.object({
+    id: z.string().min(1),
+    type: z.enum(['payment.approved', 'payment.rejected']),
+    data: paymentDataSchema,
+  }),
+  // Devolución parcial de un pago ya acreditado (total devuelto hasta ahora, en centavos).
+  z.object({
+    id: z.string().min(1),
+    type: z.literal('payment.partially_refunded'),
+    data: z.object({
+      paymentId: paymentIdSchema,
+      refundedCents: z.number().int().positive(),
+    }),
+  }),
+]);
 export type MockWebhookPayload = z.infer<typeof mockWebhookSchema>;
+/** Aviso de pago aprobado o rechazado. */
+export type MockPaymentWebhook = Extract<
+  MockWebhookPayload,
+  { type: 'payment.approved' | 'payment.rejected' }
+>;
 
 export interface MockProviderOptions {
   secret: string;
@@ -88,18 +107,29 @@ export function createMockProvider(options: MockProviderOptions): MockPaymentPro
     const parsed = mockWebhookSchema.safeParse(json);
     if (!parsed.success) throw new InvalidWebhookError('Contenido inválido');
 
-    const { type, data } = parsed.data;
-    const event: PaymentEvent =
-      type === 'payment.approved'
-        ? {
-            kind: 'approved',
-            purchaseId: data.purchaseId,
-            providerPaymentId: data.paymentId,
-            amountCents: data.amountCents,
-            currency: data.currency,
-          }
-        : { kind: 'rejected', purchaseId: data.purchaseId, providerPaymentId: data.paymentId };
-    return event;
+    const webhook = parsed.data;
+    switch (webhook.type) {
+      case 'payment.approved':
+        return {
+          kind: 'approved',
+          purchaseId: webhook.data.purchaseId,
+          providerPaymentId: webhook.data.paymentId,
+          amountCents: webhook.data.amountCents,
+          currency: webhook.data.currency,
+        };
+      case 'payment.rejected':
+        return {
+          kind: 'rejected',
+          purchaseId: webhook.data.purchaseId,
+          providerPaymentId: webhook.data.paymentId,
+        };
+      case 'payment.partially_refunded':
+        return {
+          kind: 'partially_refunded',
+          providerPaymentId: webhook.data.paymentId,
+          refundedCents: webhook.data.refundedCents,
+        };
+    }
   }
 
   return {
@@ -138,7 +168,7 @@ export function createMockProvider(options: MockProviderOptions): MockPaymentPro
 export function mockPaymentPayload(
   purchase: { id: string; priceCents: number; currency: string },
   outcome: 'approved' | 'rejected',
-): MockWebhookPayload {
+): MockPaymentWebhook {
   return {
     id: `evt_${randomUUID()}`,
     type: outcome === 'approved' ? 'payment.approved' : 'payment.rejected',

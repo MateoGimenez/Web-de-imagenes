@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidPriceForCurrency, wholeUnitsMessage } from '../currency.js';
 import { safeUrlSchema } from './urls.js';
 import {
   COIN_PURCHASE_STATUSES,
@@ -272,7 +273,7 @@ export const adminPackageListSchema = z.object({ items: z.array(adminPackageSche
 export const adminPackageResponseSchema = z.object({ package: adminPackageSchema });
 
 /** Datos editables de un paquete. Precio en centavos enteros. */
-export const packageInputSchema = z
+const packageFieldsSchema = z
   .object({
     name: z.string().trim().min(1, 'Poné un nombre').max(60, 'Máximo 60 caracteres'),
     coins: z
@@ -294,11 +295,33 @@ export const packageInputSchema = z
     sortOrder: z.number().int().min(0).max(1000),
   })
   .strict();
+
+/** En monedas sin centavos (JPY, CLP…) el precio tiene que ser entero. */
+function checkPriceForCurrency(
+  value: { priceCents?: number | undefined; currency?: string | undefined },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.priceCents === undefined || value.currency === undefined) return;
+  if (!isValidPriceForCurrency(value.priceCents, value.currency)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['priceCents'],
+      message: wholeUnitsMessage(value.currency),
+    });
+  }
+}
+
+export const packageInputSchema = packageFieldsSchema.superRefine(checkPriceForCurrency);
 export type PackageInput = z.infer<typeof packageInputSchema>;
 
-export const updatePackageInputSchema = packageInputSchema
+/**
+ * Si cambia solo el precio o solo la moneda, la combinación final se revisa en la API
+ * (acá no se conoce el otro valor).
+ */
+export const updatePackageInputSchema = packageFieldsSchema
   .partial()
-  .refine((value) => Object.keys(value).length > 0, 'No hay cambios');
+  .refine((value) => Object.keys(value).length > 0, 'No hay cambios')
+  .superRefine(checkPriceForCurrency);
 export type UpdatePackageInput = z.infer<typeof updatePackageInputSchema>;
 
 // ---------------- Registro de acciones ----------------

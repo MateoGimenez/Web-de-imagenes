@@ -63,6 +63,27 @@ services:
       RCLONE_CONFIG_LOCAL_SECRET_ACCESS_KEY: rustfs12345
     entrypoint: ['sh', '-c', 'rclone mkdir local:imagenes && rclone mkdir local:copias']
 
+  # Bucket PÚBLICO "vistas" para probar el CDN de vistas previas (solo lectura de objetos:
+  # no se puede listar). Nunca se usa para originales ni miniaturas limpias.
+  s3-cdn-init:
+    profiles: ['s3']
+    image: amazon/aws-cli:2.27.50
+    depends_on:
+      s3:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: rustfs
+      AWS_SECRET_ACCESS_KEY: rustfs12345
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        (aws --endpoint-url http://s3:9000 s3api head-bucket --bucket vistas ||
+        aws --endpoint-url http://s3:9000 s3api create-bucket --bucket vistas) &&
+        aws --endpoint-url http://s3:9000 s3api put-bucket-policy --bucket vistas
+        --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":["s3:GetObject"],"Resource":["arn:aws:s3:::vistas/*"]}]}'
+
 volumes:
   pgdata:
   s3data:

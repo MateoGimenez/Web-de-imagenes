@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createImagesService } from '../src/modules/images/images.service.js';
+import { createPreviewCdnService } from '../src/modules/images/preview-cdn.service.js';
 import { regenerateAll } from '../src/modules/images/regenerate.js';
 import {
   type Agent,
@@ -145,11 +146,13 @@ describe('regenerar versiones (script images:regenerate)', () => {
     // Una foto subida antes de esta etapa: sin miniatura limpia.
     const old = await prisma.image.update({ where: { id }, data: { cleanThumbKey: null } });
     const config = testConfig();
+    const logger = pino({ level: 'silent' });
     const images = createImagesService({
       prisma,
       storage,
-      logger: pino({ level: 'silent' }),
+      logger,
       config: { ...config.images, previewStyle: 'blur' },
+      previewCdn: createPreviewCdnService({ prisma, storage, logger }),
     });
 
     expect(await images.regenerateVersions(id)).toBe(true);

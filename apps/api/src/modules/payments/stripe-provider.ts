@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { isValidPriceForCurrency, wholeUnitsMessage } from '@app/shared';
 import { z } from 'zod';
 import { safeEqual } from '../../lib/crypto.js';
 import {
@@ -31,10 +32,15 @@ export const STRIPE_SIGNATURE_HEADER = 'stripe-signature';
 const STRIPE_API = 'https://api.stripe.com/v1';
 
 /**
- * Monedas sin decimales en Stripe: ahí el monto NO va en centavos.
- * Nuestros precios están en centavos, así que se rechazan para no cobrar 100 veces más.
+ * Montos de Stripe (https://docs.stripe.com/currencies). Nuestros precios están SIEMPRE en
+ * centavos (1/100 de la unidad); Stripe usa la unidad más chica de cada moneda:
+ * - Monedas sin decimales (JPY, CLP…): el monto va en unidades enteras (¥1.500 → 1500).
+ * - ISK y UGX: tampoco tienen centavos, pero por compatibilidad Stripe los pide con dos
+ *   decimales en 00 (5 ISK → 500).
+ * - Monedas de tres decimales (BHD, KWD…): en milésimos (1,50 BHD → 1500).
+ * - El resto: en centavos, igual que nosotros.
  */
-const ZERO_DECIMAL_CURRENCIES = new Set([
+const STRIPE_ZERO_DECIMAL = new Set([
   'BIF',
   'CLP',
   'DJF',
@@ -45,13 +51,32 @@ const ZERO_DECIMAL_CURRENCIES = new Set([
   'MGA',
   'PYG',
   'RWF',
-  'UGX',
   'VND',
   'VUV',
   'XAF',
   'XOF',
   'XPF',
 ]);
+const STRIPE_THREE_DECIMAL = new Set(['BHD', 'JOD', 'KWD', 'OMR', 'TND']);
+
+/** Centavos → monto de Stripe. Falla si el precio no se puede cobrar en esa moneda. */
+export function toStripeAmount(priceCents: number, currency: string): number {
+  const code = currency.toUpperCase();
+  if (!isValidPriceForCurrency(priceCents, code)) {
+    throw new PaymentProviderError(`Stripe: ${wholeUnitsMessage(code)}`);
+  }
+  if (STRIPE_ZERO_DECIMAL.has(code)) return priceCents / 100;
+  if (STRIPE_THREE_DECIMAL.has(code)) return priceCents * 10;
+  return priceCents;
+}
+
+/** Monto de Stripe → centavos (para comparar con el precio guardado de la compra). */
+export function fromStripeAmount(amount: number, currency: string): number {
+  const code = currency.toUpperCase();
+  if (STRIPE_ZERO_DECIMAL.has(code)) return amount * 100;
+  if (STRIPE_THREE_DECIMAL.has(code)) return Math.round(amount / 10);
+  return amount;
+}
 
 export interface StripeProviderOptions {
   secretKey: string;
@@ -79,6 +104,7 @@ const sessionSchema = z.object({
 
 const chargeSchema = z.object({
   payment_intent: z.string().nullish(),
+  currency: z.string().nullish(),
   amount: z.number().int(),
   amount_refunded: z.number().int(),
   refunded: z.boolean(),
@@ -142,7 +168,7 @@ export function mapStripeEvent(type: string, object: Record<string, unknown>): P
         kind: 'approved',
         purchaseId: session.client_reference_id,
         providerPaymentId: session.payment_intent,
-        amountCents: session.amount_total,
+        amountCents: fromStripeAmount(session.amount_total, session.currency),
         currency: session.currency.toUpperCase(),
       };
     }
@@ -165,7 +191,7 @@ export function mapStripeEvent(type: string, object: Record<string, unknown>): P
         return {
           kind: 'partially_refunded',
           providerPaymentId: charge.payment_intent,
-          refundedCents: charge.amount_refunded,
+          refundedCents: fromStripeAmount(charge.amount_refunded, charge.currency ?? ''),
         };
       }
       return { kind: 'reversed', providerPaymentId: charge.payment_intent, reason: 'refund' };
@@ -216,9 +242,7 @@ export function createStripeProvider(options: StripeProviderOptions): PaymentPro
 
     async createCheckout(request: CheckoutRequest): Promise<CheckoutSession> {
       const currency = request.currency.toUpperCase();
-      if (ZERO_DECIMAL_CURRENCIES.has(currency)) {
-        throw new PaymentProviderError(`Stripe: moneda sin decimales no soportada (${currency})`);
-      }
+      const unitAmount = toStripeAmount(request.priceCents, currency);
       const form = new URLSearchParams({
         mode: 'payment',
         client_reference_id: request.purchaseId,
@@ -227,7 +251,7 @@ export function createStripeProvider(options: StripeProviderOptions): PaymentPro
         cancel_url: request.cancelUrl,
         'line_items[0][quantity]': '1',
         'line_items[0][price_data][currency]': currency.toLowerCase(),
-        'line_items[0][price_data][unit_amount]': String(request.priceCents),
+        'line_items[0][price_data][unit_amount]': String(unitAmount),
         'line_items[0][price_data][product_data][name]': request.description,
         'metadata[purchase_id]': request.purchaseId,
         'payment_intent_data[metadata][purchase_id]': request.purchaseId,

@@ -20,9 +20,14 @@ export async function registerAndVerify(page: Page, email: string): Promise<void
   await page.goto(await linkFromLatestEmail(email, '/verificar-email'));
   await expect(page.getByText(/email quedó confirmado/i)).toBeVisible();
 
+  await logIn(page, email);
+}
+
+/** Inicia sesión desde la web y espera a salir de la pantalla de ingreso. */
+export async function logIn(page: Page, email: string, password = PASSWORD): Promise<void> {
   await page.goto('/ingresar');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Contraseña').fill(PASSWORD);
+  await page.getByLabel('Contraseña').fill(password);
   await page.getByRole('button', { name: 'Ingresar' }).click();
   await expect(page).not.toHaveURL(/\/ingresar/);
 }

@@ -189,4 +189,39 @@ describe('loadEnv', () => {
     expect(env.APP_RELEASE).toBe('abc123');
     expect(() => loadEnv({ ...validEnv, SENTRY_DSN: 'no-es-una-url' })).toThrow(/SENTRY_DSN/);
   });
+
+  describe('CDN de vistas previas', () => {
+    const s3 = {
+      ...validEnv,
+      STORAGE_DRIVER: 's3',
+      S3_ENDPOINT: 'https://cuenta.r2.cloudflarestorage.com',
+      S3_BUCKET: 'imagenes',
+      S3_ACCESS_KEY_ID: 'clave',
+      S3_SECRET_ACCESS_KEY: 'secreto',
+    };
+
+    it('es opcional y quita la barra final de la URL pública', () => {
+      expect(loadEnv(s3).CDN_PREVIEWS_BUCKET).toBeUndefined();
+      const env = loadEnv({
+        ...s3,
+        CDN_PREVIEWS_BUCKET: 'vistas',
+        CDN_PREVIEWS_PUBLIC_URL: 'https://vistas.ejemplo.com/',
+      });
+      expect(env.CDN_PREVIEWS_PUBLIC_URL).toBe('https://vistas.ejemplo.com');
+      expect(env.CDN_PREVIEWS_MAX_AGE_SECONDS).toBe(3600);
+    });
+
+    it('nunca puede ser el bucket de los originales', () => {
+      expect(() => loadEnv({ ...s3, CDN_PREVIEWS_BUCKET: 'imagenes' })).toThrow(/OTRO/);
+    });
+
+    it('necesita S3 y, para publicar, el bucket', () => {
+      expect(() => loadEnv({ ...validEnv, CDN_PREVIEWS_BUCKET: 'vistas' })).toThrow(
+        /STORAGE_DRIVER=s3/,
+      );
+      expect(() =>
+        loadEnv({ ...s3, CDN_PREVIEWS_PUBLIC_URL: 'https://vistas.ejemplo.com' }),
+      ).toThrow(/CDN_PREVIEWS_BUCKET/);
+    });
+  });
 });

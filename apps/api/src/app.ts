@@ -13,6 +13,7 @@ import { noopStackTranslator, type StackTranslator } from './lib/source-maps.js'
 import { isDatabaseUp } from './lib/prisma.js';
 import { LOCAL_STORAGE_ROUTE, localStorageRouter } from './lib/storage/local-storage.js';
 import type { ObjectStorage } from './lib/storage/object-storage.js';
+import type { PreviewCdn } from './lib/storage/preview-cdn.js';
 import { csrfProtection } from './middlewares/csrf.js';
 import { createRateLimiters, type RateLimitStoreFactory } from './middlewares/rate-limit.js';
 import { PostgresRateLimitStore } from './middlewares/rate-limit-store.js';
@@ -33,6 +34,7 @@ import { createWalletService } from './modules/coins/wallet.service.js';
 import { creatorRouter } from './modules/creators/creator.routes.js';
 import { createCreatorService } from './modules/creators/creator.service.js';
 import { createImagesService } from './modules/images/images.service.js';
+import { createPreviewCdnService } from './modules/images/preview-cdn.service.js';
 import { createReportService } from './modules/images/report.service.js';
 import {
   myUnlocksRouter,
@@ -53,6 +55,8 @@ export interface AppDeps {
   storage: ObjectStorage;
   /** Solo con el driver de disco (desarrollo/tests): sirve los archivos firmados. */
   localStorage?: { directory: string; secret: string };
+  /** CDN opcional para las vistas previas protegidas. Sin él, todo va con URLs firmadas. */
+  previewCdn?: PreviewCdn;
   /** `fetch` para las APIs de las pasarelas de pago (en tests, una pasarela falsa). */
   fetch?: typeof fetch;
   /** Permite simular la base caída en tests. Por defecto hace `SELECT 1`. */
@@ -81,7 +85,14 @@ export function createApp(deps: AppDeps): Express {
     config: config.images,
     platformFeePercent: config.coins.platformFeePercent,
   });
-  const images = createImagesService({ prisma, storage, logger, config: config.images });
+  const previewCdn = createPreviewCdnService({ prisma, storage, cdn: deps.previewCdn, logger });
+  const images = createImagesService({
+    prisma,
+    storage,
+    logger,
+    config: config.images,
+    previewCdn,
+  });
   const wallet = createWalletService(prisma);
   const unlocks = createUnlockService({ prisma, config: config.coins });
   const provider = createPaymentProvider(config.payments, config.appUrl, deps.fetch);
@@ -91,7 +102,13 @@ export function createApp(deps: AppDeps): Express {
     prisma,
     platformFeePercent: config.coins.platformFeePercent,
   });
-  const moderation = createModerationService({ prisma, storage, logger, config: config.images });
+  const moderation = createModerationService({
+    prisma,
+    storage,
+    logger,
+    config: config.images,
+    previewCdn,
+  });
   const adjustments = createAdjustmentService({ prisma });
 
   const limits = createRateLimiters(

@@ -45,6 +45,19 @@ describe('MockPaymentProvider', () => {
     await expect(later.parseWebhook(request)).rejects.toThrow('vencido');
   });
 
+  it('traduce una devolución parcial firmada', async () => {
+    const request = provider.buildWebhook({
+      id: 'evt_parcial',
+      type: 'payment.partially_refunded',
+      data: { paymentId: 'mock_1', refundedCents: 300 },
+    });
+    await expect(provider.parseWebhook(request)).resolves.toEqual({
+      kind: 'partially_refunded',
+      providerPaymentId: 'mock_1',
+      refundedCents: 300,
+    });
+  });
+
   it('rechaza contenido que no respeta el formato aunque esté firmado', async () => {
     const request = provider.buildWebhook({
       ...mockPaymentPayload(purchase, 'approved'),

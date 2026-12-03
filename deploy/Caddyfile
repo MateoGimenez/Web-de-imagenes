@@ -3,6 +3,7 @@
 #   SITE_ADDRESS   fotos.ejemplo.com (HTTPS automático) o :80 detrás de otro proxy con HTTPS
 #   API_UPSTREAM   dónde escucha la API (por defecto api:4000, el servicio de docker compose)
 #   IMAGES_ORIGIN  origen de las URLs firmadas del bucket (para la Content-Security-Policy)
+#   PREVIEWS_CDN_ORIGIN  (opcional) origen del CDN de vistas previas, p. ej. https://vistas.ejemplo.com
 {
 	admin off
 }
@@ -17,8 +18,9 @@
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 		Cross-Origin-Opener-Policy "same-origin"
-		# Las fotos llegan con URLs firmadas del bucket (IMAGES_ORIGIN). Nada de scripts de terceros.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: {$IMAGES_ORIGIN}; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		# Las fotos llegan con URLs firmadas del bucket (IMAGES_ORIGIN) y, si está activo, las vistas
+		# previas protegidas del CDN (PREVIEWS_CDN_ORIGIN). Nada de scripts de terceros.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: {$IMAGES_ORIGIN} {$PREVIEWS_CDN_ORIGIN}; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		-Server
 	}
 

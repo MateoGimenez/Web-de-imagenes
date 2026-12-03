@@ -17,6 +17,7 @@ import type { StackTranslator } from '../src/lib/source-maps.js';
 import type { MailMessage, Mailer } from '../src/lib/mailer.js';
 import { createPrismaClient } from '../src/lib/prisma.js';
 import { createLocalStorage } from '../src/lib/storage/local-storage.js';
+import type { PreviewCdn, PublicBucket } from '../src/lib/storage/preview-cdn.js';
 import type { RateLimitStoreFactory } from '../src/middlewares/rate-limit.js';
 import { PostgresRateLimitStore } from '../src/middlewares/rate-limit-store.js';
 
@@ -113,6 +114,7 @@ export function createTestApp(
     rateLimitStore?: RateLimitStoreFactory;
     errorReporter?: ErrorReporter;
     stackTranslator?: StackTranslator;
+    previewCdn?: PreviewCdn;
   } = {},
 ) {
   const mailer = new MemoryMailer();
@@ -136,6 +138,7 @@ export function createTestApp(
     ...(options.fetch && { fetch: options.fetch }),
     ...(options.errorReporter && { errorReporter: options.errorReporter }),
     ...(options.stackTranslator && { stackTranslator: options.stackTranslator }),
+    ...(options.previewCdn && { previewCdn: options.previewCdn }),
   });
   return { app, mailer, storage };
 }
@@ -185,3 +188,30 @@ export async function verifiedCreator(app: TestApp, mailer: MemoryMailer) {
   if (res.status !== 201) throw new Error(`No se pudo activar el creador: ${String(res.status)}`);
   return { ...user, handle };
 }
+
+/** Bucket público falso, en memoria. `failNext` simula que el CDN no responde. */
+export class MemoryBucket implements PublicBucket {
+  readonly objects = new Map<string, Buffer>();
+  failNext = 0;
+
+  private maybeFail(): void {
+    if (this.failNext > 0) {
+      this.failNext -= 1;
+      throw new Error('CDN caído (simulado)');
+    }
+  }
+
+  put(key: string, body: Buffer): Promise<void> {
+    this.maybeFail();
+    this.objects.set(key, body);
+    return Promise.resolve();
+  }
+
+  delete(keys: readonly string[]): Promise<void> {
+    this.maybeFail();
+    for (const key of keys) this.objects.delete(key);
+    return Promise.resolve();
+  }
+}
+
+export const CDN_BASE_URL = 'https://vistas.ejemplo.com';

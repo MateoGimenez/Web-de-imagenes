@@ -7,6 +7,8 @@ import { createMailer } from './lib/mailer.js';
 import { createPrismaClient } from './lib/prisma.js';
 import { stackTranslatorFromDir } from './lib/source-maps.js';
 import { createStorageFromEnv } from './lib/storage/index.js';
+import { createPreviewCdnFromEnv } from './lib/storage/preview-cdn.js';
+import { createPreviewCdnService } from './modules/images/preview-cdn.service.js';
 import { createMaintenanceService } from './modules/maintenance/maintenance.service.js';
 
 const env = loadEnv();
@@ -14,6 +16,7 @@ const logger = createLogger(env);
 const prisma = createPrismaClient(env.DATABASE_URL);
 const mailer = createMailer(env, logger);
 const storage = createStorageFromEnv(env);
+const previewCdn = createPreviewCdnFromEnv(env);
 const errorReporter = await createErrorReporter(
   {
     dsn: env.SENTRY_DSN,
@@ -30,6 +33,7 @@ const app = createApp({
   prisma,
   mailer,
   storage,
+  ...(previewCdn && { previewCdn }),
   errorReporter,
   stackTranslator: stackTranslatorFromDir(env.WEB_SOURCEMAPS_DIR, logger),
   ...(env.STORAGE_DRIVER === 'local' && {
@@ -37,12 +41,13 @@ const app = createApp({
   }),
 });
 
-// Limpieza periódica (sesiones, tokens, rate limits y compras abandonadas).
+// Limpieza periódica (sesiones, tokens, rate limits, compras abandonadas y CDN).
 const stopMaintenance = createMaintenanceService({
   prisma,
   logger,
   config: config.maintenance,
   reporter: errorReporter,
+  previewCdn: createPreviewCdnService({ prisma, storage, cdn: previewCdn, logger }),
 }).schedule();
 
 const server = app.listen(env.API_PORT, () => {

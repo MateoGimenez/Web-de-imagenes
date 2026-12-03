@@ -74,6 +74,22 @@ const envSchema = z
     ORIGINAL_URL_TTL_SECONDS: z.coerce.number().int().min(120).max(300).default(120),
     PREVIEW_URL_TTL_SECONDS: z.coerce.number().int().min(120).max(300).default(300),
 
+    // --- CDN para vistas previas (opcional) ---
+    /**
+     * Bucket PÚBLICO aparte (mismo S3/R2 y mismas credenciales) donde se copian SOLO las
+     * vistas previas y miniaturas protegidas de las fotos de pago. Nunca originales ni
+     * miniaturas limpias. Vacío = no hay CDN: todo se sirve con URLs firmadas como siempre.
+     */
+    CDN_PREVIEWS_BUCKET: z.string().min(1).optional(),
+    /**
+     * Dirección pública de ese bucket (dominio del CDN), p. ej. https://vistas.ejemplo.com.
+     * Sin esta variable (pero con el bucket) el CDN queda "vaciándose": no se publica nada
+     * nuevo y el mantenimiento borra las copias que haya. Así se apaga sin dejar restos.
+     */
+    CDN_PREVIEWS_PUBLIC_URL: httpUrl.transform((url) => url.replace(/\/+$/, '')).optional(),
+    /** Cuánto puede guardar el CDN y el navegador cada vista previa (segundos). */
+    CDN_PREVIEWS_MAX_AGE_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
+
     // --- Imágenes (valores a confirmar con el cliente) ---
     MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(15),
     /** Límite de píxeles: protege contra "bombas de descompresión". */
@@ -130,6 +146,25 @@ const envSchema = z
     path: ['STORAGE_DRIVER'],
     error: 'En producción las imágenes tienen que ir a R2/S3',
   })
+  .refine((env) => !env.CDN_PREVIEWS_BUCKET || env.STORAGE_DRIVER === 's3', {
+    path: ['CDN_PREVIEWS_BUCKET'],
+    error: 'El CDN de vistas previas necesita STORAGE_DRIVER=s3',
+  })
+  .refine((env) => !env.CDN_PREVIEWS_BUCKET || env.CDN_PREVIEWS_BUCKET !== env.S3_BUCKET, {
+    path: ['CDN_PREVIEWS_BUCKET'],
+    error: 'El bucket del CDN tiene que ser OTRO: el de los originales nunca puede ser público',
+  })
+  .refine((env) => !env.CDN_PREVIEWS_PUBLIC_URL || env.CDN_PREVIEWS_BUCKET, {
+    path: ['CDN_PREVIEWS_PUBLIC_URL'],
+    error: 'CDN_PREVIEWS_PUBLIC_URL necesita CDN_PREVIEWS_BUCKET',
+  })
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      !env.CDN_PREVIEWS_PUBLIC_URL ||
+      env.CDN_PREVIEWS_PUBLIC_URL.startsWith('https://'),
+    { path: ['CDN_PREVIEWS_PUBLIC_URL'], error: 'En producción el CDN tiene que usar HTTPS' },
+  )
   .refine((env) => env.PAYMENT_PROVIDER !== 'mock' || env.MOCK_PAYMENT_WEBHOOK_SECRET, {
     path: ['MOCK_PAYMENT_WEBHOOK_SECRET'],
     error: 'Con PAYMENT_PROVIDER=mock hace falta MOCK_PAYMENT_WEBHOOK_SECRET',

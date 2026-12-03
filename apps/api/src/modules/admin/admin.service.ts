@@ -11,8 +11,9 @@ import type {
   UpdatePackageInput,
   PurchaseReview,
 } from '@app/shared';
+import { isValidPriceForCurrency, wholeUnitsMessage } from '@app/shared';
 import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
-import { HttpError } from '../../lib/http-error.js';
+import { badRequest, HttpError } from '../../lib/http-error.js';
 import { isRecordNotFound } from '../../lib/prisma.js';
 import type { AuthUser } from '../auth/auth-context.js';
 import { recordAction } from './admin-actions.js';
@@ -220,6 +221,11 @@ export function createAdminService({
                    is_active AS "isActive", sort_order AS "sortOrder"
             FROM coin_packages WHERE id = ${packageId}::uuid FOR UPDATE`;
           if (!before) throw new HttpError(404, 'NOT_FOUND', 'Paquete no encontrado');
+          // Si cambia solo el precio o solo la moneda, se revisa cómo queda la combinación.
+          const currency = input.currency ?? before.currency;
+          if (!isValidPriceForCurrency(input.priceCents ?? before.priceCents, currency)) {
+            throw badRequest('INVALID_PRICE_FOR_CURRENCY', wholeUnitsMessage(currency));
+          }
           const row = await tx.coinPackage.update({
             where: { id: packageId },
             // Solo los campos que vinieron (sin `undefined`).

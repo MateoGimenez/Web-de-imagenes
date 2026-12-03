@@ -4,9 +4,11 @@ import { fakeGateway } from '../../../test/fake-gateway.js';
 import { InvalidWebhookError, PaymentProviderError } from './payment-provider.js';
 import {
   createStripeProvider,
+  fromStripeAmount,
   mapStripeEvent,
   STRIPE_SIGNATURE_HEADER,
   stripeSignature,
+  toStripeAmount,
 } from './stripe-provider.js';
 
 const NOW = 1_800_000_000;
@@ -188,8 +190,65 @@ describe('Stripe: checkout', () => {
     await expect(provider(failing.fetch).createCheckout(request)).rejects.toThrow(
       PaymentProviderError,
     );
-    await expect(provider().createCheckout({ ...request, currency: 'JPY' })).rejects.toThrow(
-      PaymentProviderError,
-    );
+    // ¥1.500,50 no existe: se rechaza sin llamar a Stripe.
+    await expect(
+      provider().createCheckout({ ...request, priceCents: 150_050, currency: 'JPY' }),
+    ).rejects.toThrow(PaymentProviderError);
+  });
+
+  it('en monedas sin decimales manda el monto en unidades enteras', async () => {
+    const gateway = fakeGateway(() => ({
+      status: 200,
+      body: { id: 'cs_test_2', url: 'https://checkout.stripe.com/c/pay/cs_test_2' },
+    }));
+    await provider(gateway.fetch).createCheckout({
+      ...request,
+      priceCents: 150_000,
+      currency: 'jpy',
+    });
+    const form = new URLSearchParams(gateway.calls[0]?.body);
+    expect(form.get('line_items[0][price_data][unit_amount]')).toBe('1500');
+    expect(form.get('line_items[0][price_data][currency]')).toBe('jpy');
+  });
+});
+
+describe('Stripe: montos según la moneda', () => {
+  it('convierte centavos al formato de Stripe y de vuelta', () => {
+    const cases: [string, number, number][] = [
+      ['ARS', 150_050, 150_050], // dos decimales: igual
+      ['JPY', 150_000, 1500], // sin decimales
+      ['CLP', 990_000, 9900],
+      ['ISK', 50_000, 50_000], // sin centavos, pero Stripe lo pide con 00
+      ['UGX', 50_000, 50_000],
+      ['KWD', 1_550, 15_500], // tres decimales
+    ];
+    for (const [currency, cents, stripe] of cases) {
+      expect(toStripeAmount(cents, currency)).toBe(stripe);
+      expect(fromStripeAmount(stripe, currency.toLowerCase())).toBe(cents);
+    }
+  });
+
+  it('rechaza precios con centavos en monedas que no los tienen', () => {
+    expect(() => toStripeAmount(150_050, 'JPY')).toThrow(PaymentProviderError);
+    expect(() => toStripeAmount(50_001, 'ISK')).toThrow(PaymentProviderError);
+  });
+
+  it('el aviso de pago y las devoluciones vuelven a centavos', () => {
+    expect(
+      mapStripeEvent('checkout.session.completed', {
+        ...paidSession,
+        amount_total: 1500,
+        currency: 'jpy',
+      }),
+    ).toMatchObject({ kind: 'approved', amountCents: 150_000, currency: 'JPY' });
+    expect(
+      mapStripeEvent('charge.refunded', {
+        payment_intent: 'pi_123',
+        currency: 'jpy',
+        amount: 1500,
+        amount_refunded: 500,
+        refunded: false,
+      }),
+    ).toEqual({ kind: 'partially_refunded', providerPaymentId: 'pi_123', refundedCents: 50_000 });
   });
 });

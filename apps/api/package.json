@@ -18,7 +18,9 @@
     "admin:promote": "tsx --env-file-if-exists=../../.env src/scripts/promote-admin.ts",
     "maintenance": "tsx --env-file-if-exists=../../.env src/scripts/maintenance.ts",
     "images:regenerate": "tsx --env-file-if-exists=../../.env src/scripts/regenerate-images.ts",
+    "images:cdn-sync": "tsx --env-file-if-exists=../../.env src/scripts/sync-cdn.ts",
     "packages:seed": "tsx --env-file-if-exists=../../.env src/scripts/seed-coin-packages.ts",
+    "e2e:fixtures": "tsx --env-file-if-exists=../../.env src/scripts/e2e-fixtures.ts",
     "watermark:generate": "tsx src/scripts/generate-watermark.ts"
   },
   "dependencies": {

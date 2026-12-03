@@ -8,6 +8,9 @@ import { buildAppConfig } from '../config/app-config.js';
 import { loadEnv } from '../config/env.js';
 import { createLogger } from '../lib/logger.js';
 import { createPrismaClient } from '../lib/prisma.js';
+import { createStorageFromEnv } from '../lib/storage/index.js';
+import { createPreviewCdnFromEnv } from '../lib/storage/preview-cdn.js';
+import { createPreviewCdnService } from '../modules/images/preview-cdn.service.js';
 import { createMaintenanceService } from '../modules/maintenance/maintenance.service.js';
 
 const env = loadEnv();
@@ -18,6 +21,12 @@ try {
     prisma,
     logger,
     config: buildAppConfig(env).maintenance,
+    previewCdn: createPreviewCdnService({
+      prisma,
+      storage: createStorageFromEnv(env),
+      cdn: createPreviewCdnFromEnv(env),
+      logger,
+    }),
   });
   await maintenance.runOnce();
 } finally {

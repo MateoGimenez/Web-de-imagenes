@@ -142,6 +142,9 @@ model Image {
   // Miniatura SIN marca de agua de una imagen de pago. Solo se firma para el creador y para
   // quien la desbloqueó (en las grillas). En las gratis es null: thumb_key ya está limpia.
   cleanThumbKey String?     @map("clean_thumb_key")
+  // true = thumb_key y preview_key (las PROTEGIDAS) también están en el bucket público del CDN.
+  // Solo fotos de pago (CHECK en SQL). El original y la miniatura limpia nunca van ahí.
+  cdnPreviews   Boolean     @default(false) @map("cdn_previews")
   mimeType      String      @map("mime_type")
   width         Int?
   height        Int?

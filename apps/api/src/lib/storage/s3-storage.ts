@@ -14,7 +14,15 @@ export interface S3StorageOptions {
   accessKeyId: string;
   secretAccessKey: string;
   forcePathStyle: boolean;
+  /** Cabecera Cache-Control de los objetos. Por defecto privada (ningún cache compartido). */
+  cacheControl?: string;
 }
+
+/**
+ * Cada clave es única y nunca se sobrescribe: el navegador puede guardarla.
+ * `private`: ningún cache compartido (CDN, proxy) se queda con una copia.
+ */
+const PRIVATE_CACHE = 'private, max-age=31536000, immutable';
 
 /**
  * Driver para Cloudflare R2 (y cualquier servicio compatible con S3, como MinIO).
@@ -40,9 +48,7 @@ export function createS3Storage(options: S3StorageOptions): ObjectStorage {
           Key: key,
           Body: body,
           ContentType: contentType,
-          // Cada clave es única y nunca se sobrescribe: el navegador puede guardarla.
-          // `private`: ningún cache compartido (CDN, proxy) se queda con una copia.
-          CacheControl: 'private, max-age=31536000, immutable',
+          CacheControl: options.cacheControl ?? PRIVATE_CACHE,
         }),
       );
     },

@@ -17,6 +17,7 @@ import { conflict, HttpError } from '../../lib/http-error.js';
 import type { Logger } from '../../lib/logger.js';
 import type { ObjectStorage } from '../../lib/storage/object-storage.js';
 import type { AuthUser } from '../auth/auth-context.js';
+import type { PreviewCdnService } from '../images/preview-cdn.service.js';
 import type { Tx } from '../coins/ledger.js';
 import { recordAction } from './admin-actions.js';
 
@@ -27,6 +28,8 @@ export interface ModerationServiceDeps {
   storage: ObjectStorage;
   logger: Logger;
   config: Pick<ImagesConfig, 'originalUrlTtlSeconds' | 'previewUrlTtlSeconds'>;
+  /** Al retirar fotos o suspender creadores, sus vistas previas salen del CDN. */
+  previewCdn: Pick<PreviewCdnService, 'syncQuietly' | 'syncCreator'>;
 }
 
 /** Moderación: retirar y restaurar fotos, denuncias y suspensión de fotógrafos. */
@@ -35,6 +38,7 @@ export function createModerationService({
   storage,
   logger,
   config,
+  previewCdn,
 }: ModerationServiceDeps) {
   const thumb = (key: string | null) =>
     key
@@ -138,6 +142,7 @@ export function createModerationService({
           note: input.note,
         });
       });
+      await previewCdn.syncQuietly(imageId);
       logger.info({ adminId: admin.id, imageId, action: input.action }, 'Moderación de imagen');
     },
 
@@ -214,7 +219,7 @@ export function createModerationService({
     },
 
     async resolveReport(admin: AuthUser, reportId: string, input: ResolveReportInput) {
-      await prisma.$transaction(async (tx) => {
+      const removedImageId = await prisma.$transaction(async (tx): Promise<string | null> => {
         const rows = await tx.$queryRaw<{ imageId: string; status: string }[]>`
           SELECT image_id AS "imageId", status::text AS status
           FROM reports WHERE id = ${reportId}::uuid FOR UPDATE`;
@@ -233,7 +238,7 @@ export function createModerationService({
             targetId: reportId,
             note: input.note,
           });
-          return;
+          return report.imageId;
         }
         await tx.report.update({
           where: { id: reportId },
@@ -246,7 +251,9 @@ export function createModerationService({
           targetId: reportId,
           note: input.note,
         });
+        return null;
       });
+      if (removedImageId) await previewCdn.syncQuietly(removedImageId);
     },
 
     /**
@@ -279,6 +286,7 @@ export function createModerationService({
         });
       });
       logger.info({ adminId: admin.id, creatorId, isActive: input.isActive }, 'Estado de creador');
+      await previewCdn.syncCreator(creatorId);
     },
   };
 }

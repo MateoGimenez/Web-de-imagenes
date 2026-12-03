@@ -24,12 +24,15 @@ import {
   toPublicImage,
 } from './image-mapper.js';
 import { processUpload, type PublicVersions, renderPublicVersions } from './image-processing.js';
+import type { PreviewCdnService } from './preview-cdn.service.js';
 
 export interface ImagesServiceDeps {
   prisma: PrismaClient;
   storage: ObjectStorage;
   logger: Logger;
   config: ImagesConfig;
+  /** CDN opcional de vistas previas protegidas. */
+  previewCdn: PreviewCdnService;
 }
 
 const notFound = () => new HttpError(404, 'NOT_FOUND', 'Imagen no encontrada');
@@ -40,8 +43,18 @@ const CREATOR_IMAGE_SELECT = {
   _count: { select: { unlocks: true } },
 } as const;
 
-export function createImagesService({ prisma, storage, logger, config }: ImagesServiceDeps) {
-  const ttl = config.previewUrlTtlSeconds;
+export function createImagesService({
+  prisma,
+  storage,
+  logger,
+  config,
+  previewCdn,
+}: ImagesServiceDeps) {
+  const urls = {
+    storage,
+    ttlSeconds: config.previewUrlTtlSeconds,
+    cdnBaseUrl: previewCdn.publicBaseUrl,
+  };
 
   /** Ids de las imágenes (de la lista) que el usuario ya desbloqueó. */
   async function unlockedIds(viewer: AuthUser | undefined, imageIds: string[]) {
@@ -122,11 +135,25 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
     return keys;
   }
 
+  /** Columnas de versiones nuevas: todavía no están en el CDN (se copian al sincronizar). */
   const versionColumns = (keys: VersionKeys) => ({
     previewKey: keys.preview,
     thumbKey: keys.thumb,
     cleanThumbKey: keys.cleanThumb,
+    cdnPreviews: false,
   });
+
+  /** Borra versiones reemplazadas: la copia privada y, si había, la del CDN. */
+  async function discardVersions(image: {
+    previewKey: string | null;
+    thumbKey: string | null;
+    cleanThumbKey: string | null;
+  }) {
+    await deleteQuietly(
+      keyList({ p: image.previewKey, t: image.thumbKey, c: image.cleanThumbKey }),
+    );
+    await previewCdn.discard(keyList({ p: image.previewKey, t: image.thumbKey }));
+  }
 
   async function findOwnImage(creatorId: string, imageId: string) {
     const image = await prisma.image.findFirst({
@@ -163,7 +190,7 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
       );
       const items = await Promise.all(
         page.map((row) =>
-          toPublicImage(row, resolveAccess(row, viewer, unlocked.has(row.id)), storage, ttl),
+          toPublicImage(row, resolveAccess(row, viewer, unlocked.has(row.id)), urls),
         ),
       );
       return { items, nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null };
@@ -177,7 +204,7 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
       if (!row) throw notFound();
       const access = resolveAccess(row, viewer, (await unlockedIds(viewer, [row.id])).has(row.id));
       if (!canSeeImage(row, access)) throw notFound();
-      return toPublicImage(row, access, storage, ttl);
+      return toPublicImage(row, access, urls);
     },
 
     /**
@@ -241,12 +268,7 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
           unlockId: row.id,
           unlockedAt: row.createdAt.toISOString(),
           paidCoins: row.priceCoins,
-          image: await toPublicImage(
-            row.image,
-            resolveAccess(row.image, viewer, true),
-            storage,
-            ttl,
-          ),
+          image: await toPublicImage(row.image, resolveAccess(row.image, viewer, true), urls),
         })),
       );
       return { items, nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null };
@@ -260,7 +282,7 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         select: CREATOR_IMAGE_SELECT,
       });
-      return Promise.all(rows.map((row) => toCreatorImage(row, storage, ttl)));
+      return Promise.all(rows.map((row) => toCreatorImage(row, urls)));
     },
 
     /** Procesa, sube las 3 versiones y recién entonces crea el registro (ya publicado). */
@@ -307,7 +329,8 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
           },
           select: CREATOR_IMAGE_SELECT,
         });
-        return await toCreatorImage(row, storage, ttl);
+        await previewCdn.syncQuietly(row.id);
+        return await toCreatorImage(row, urls);
       } catch (error) {
         await deleteQuietly([originalKey, ...keyList(keys)]);
         throw error;
@@ -352,12 +375,10 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
           },
           select: CREATOR_IMAGE_SELECT,
         });
-        if (newKeys) {
-          await deleteQuietly(
-            keyList({ p: image.previewKey, t: image.thumbKey, c: image.cleanThumbKey }),
-          );
-        }
-        return await toCreatorImage(row, storage, ttl);
+        if (newKeys) await discardVersions(image);
+        // Publicar, ocultar o pasar a pago/gratis cambia lo que puede estar en el CDN.
+        await previewCdn.syncQuietly(image.id);
+        return await toCreatorImage(row, urls);
       } catch (error) {
         if (newKeys) await deleteQuietly(keyList(newKeys));
         if (isRecordNotFound(error)) {
@@ -386,14 +407,8 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
         if (isForeignKeyViolation(error)) throw hasBuyers();
         throw error;
       }
-      await deleteQuietly(
-        keyList({
-          o: image.originalKey,
-          p: image.previewKey,
-          t: image.thumbKey,
-          c: image.cleanThumbKey,
-        }),
-      );
+      await deleteQuietly([image.originalKey]);
+      await discardVersions(image);
     },
 
     /**
@@ -427,9 +442,8 @@ export function createImagesService({ prisma, storage, logger, config }: ImagesS
         await deleteQuietly(keyList(keys));
         return false;
       }
-      await deleteQuietly(
-        keyList({ p: image.previewKey, t: image.thumbKey, c: image.cleanThumbKey }),
-      );
+      await discardVersions(image);
+      await previewCdn.syncQuietly(image.id);
       return true;
     },
   };
