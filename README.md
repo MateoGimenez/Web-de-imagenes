@@ -11,7 +11,7 @@ apps/
 packages/
   shared/   Constantes y esquemas Zod compartidos entre web y API
 e2e/        Pruebas de punta a punta en el navegador (Playwright)
-deploy/     Configuración de Caddy (web + proxy + HTTPS) para producción
+deploy/     Caddy (web + proxy + HTTPS) y scripts de copias de seguridad para producción
 Dockerfile, docker-compose.prod.yml   Imágenes y stack de producción
 ```
 
@@ -19,7 +19,7 @@ Dockerfile, docker-compose.prod.yml   Imágenes y stack de producción
 
 - Node 22.12 o superior (`nvm use`)
 - pnpm 10 (`corepack enable`)
-- Docker (para Postgres, Mailpit y, opcional, MinIO)
+- Docker (para Postgres, Mailpit y, opcional, un S3 local con RustFS)
 
 ## Puesta en marcha
 
@@ -40,13 +40,13 @@ los emails aparecen en la consola de la API.
 
 **Imágenes en desarrollo:** con `STORAGE_DRIVER=local` (el valor del `.env.example`) se guardan
 en `apps/api/.storage/` y se sirven con URLs firmadas que vencen, igual que en R2. Para probar el
-driver S3 real con MinIO:
+driver S3 real con un S3 local (RustFS, compatible con R2):
 
 ```bash
-docker compose --profile s3 up -d   # MinIO en :9000 (consola :9001) + bucket privado "imagenes"
+docker compose --profile s3 up -d   # RustFS en :9000 (consola :9001) + buckets privados "imagenes" y "copias"
 ```
 
-y en el `.env` poné `STORAGE_DRIVER=s3` con los valores de MinIO que están comentados en `.env.example`.
+y en el `.env` poné `STORAGE_DRIVER=s3` con los valores de RustFS que están comentados en `.env.example`.
 
 **Paquetes de coins de ejemplo** (para probar compras en desarrollo):
 
@@ -306,13 +306,14 @@ Reglas:
 
 ## Deploy
 
-Todo sale de un único `Dockerfile` con tres imágenes:
+Todo sale de un único `Dockerfile` con cuatro imágenes:
 
-| Imagen  | Qué es                                                                                                                                                  |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `api`   | La API compilada (`node dist/server.js`), sin dependencias de desarrollo, usuario no root, con healthcheck y cierre ordenado (`SIGTERM`).               |
-| `web`   | Caddy con la web compilada: sirve los archivos, manda `/api/*` a la API, saca el certificado HTTPS y pone las cabeceras de seguridad (CSP, HSTS, etc.). |
-| `tools` | Para tareas de una sola vez: migraciones (comando por defecto), `admin:promote`, `packages:seed`.                                                       |
+| Imagen   | Qué es                                                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api`    | La API compilada (`node dist/server.js`), sin dependencias de desarrollo, usuario no root, con healthcheck y cierre ordenado (`SIGTERM`).               |
+| `web`    | Caddy con la web compilada: sirve los archivos, manda `/api/*` a la API, saca el certificado HTTPS y pone las cabeceras de seguridad (CSP, HSTS, etc.). |
+| `tools`  | Para tareas de una sola vez: migraciones (comando por defecto), `admin:promote`, `packages:seed`.                                                       |
+| `backup` | Copia diaria de la base con `pg_dump`, subida a un bucket aparte con `rclone` (ver "Copias de seguridad").                                              |
 
 Web y API quedan en el **mismo dominio** (la cookie de sesión `__Host-` lo necesita) y los
 avisos de pago llegan a `https://<dominio>/api/webhooks/payments/<pasarela>`.
@@ -333,6 +334,18 @@ avisos de pago llegan a `https://<dominio>/api/webhooks/payments/<pasarela>`.
    sana) → `web`. Para actualizar, `git pull` y el mismo comando: las migraciones nuevas se
    aplican antes de que arranque la API nueva.
 
+   **Sin compilar en el servidor:** el CI publica las imágenes en GHCR (ver "Integración
+   continua"). En `.env.production` poné `IMAGES_PREFIX=ghcr.io/<usuario>/<repositorio>` (en
+   minúsculas) e `IMAGE_TAG=latest` (o un tag fijo como `1.2.0` para poder volver atrás), y:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env.production pull
+   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --no-build
+   ```
+
+   Si los paquetes de GHCR son privados, antes hace falta `docker login ghcr.io` en el
+   servidor con un token de GitHub con permiso `read:packages`.
+
 4. Primer admin y paquetes (una sola vez):
 
    ```bash
@@ -343,19 +356,69 @@ avisos de pago llegan a `https://<dominio>/api/webhooks/payments/<pasarela>`.
    Los paquetes de coins se crean desde el panel de admin (Paquetes).
 
 5. En la pasarela, registrar la URL de avisos (ver "Pagos reales").
+6. Configurar las copias de seguridad y el monitoreo (secciones siguientes).
 
 ### Opción B: una plataforma (Render, Railway, Fly.io, etc.)
 
 Usar las mismas imágenes: `api` como servicio, `tools` como paso previo a cada deploy (o
 "release command") y `web` con `SITE_ADDRESS=:80` si la plataforma ya pone el HTTPS. En ese
 caso `TRUST_PROXY=2` (el proxy de la plataforma + Caddy). La base puede ser un Postgres
-administrado: solo cambia `DATABASE_URL`.
+administrado: solo cambia `DATABASE_URL`, y las copias suelen venir incluidas (si no, `backup`
+corre igual como un servicio más, con `PGHOST`, `PGUSER`, `PGPASSWORD` y `PGDATABASE`).
 
 ### Probar el stack de producción en local
 
 Se puede levantar con `SITE_ADDRESS=:80`, `HTTP_PORT=8080`, un S3 local y Mailpit, y correr
-las pruebas e2e contra `http://localhost:8080`. Así se probó en esta etapa: migraciones, API
-sana, cabeceras, CSP con las fotos del bucket, emails por SMTP y cierre ordenado.
+las pruebas e2e contra `http://localhost:8080`. Así se probó: migraciones, API sana, cabeceras,
+CSP con las fotos del bucket, emails por SMTP, cierre ordenado, errores enviados a un Sentry
+falso y una copia de seguridad subida al bucket.
+
+## Copias de seguridad
+
+El servicio `backup` hace una copia de la base por día a la hora `BACKUP_HOUR` (UTC; 3 =
+medianoche en Argentina):
+
+1. `pg_dump` en formato comprimido, y comprueba que la copia se pueda leer.
+2. La sube al bucket de copias (`BACKUP_S3_*`). Tiene que ser un **bucket aparte** del de las
+   fotos, con claves propias limitadas a ese bucket.
+3. Borra las copias viejas: en el disco del servidor guarda `BACKUP_KEEP_DAYS` (7) y en el
+   bucket `BACKUP_REMOTE_KEEP_DAYS` (30).
+4. Avisa a `BACKUP_PING_URL` si está configurada (por ejemplo, healthchecks.io): si un día la
+   copia falla o no llega el aviso, el monitor manda un email.
+
+Si falla, lo registra y vuelve a intentar al día siguiente. **Sin `BACKUP_S3_BUCKET` las copias
+quedan solo en el disco del servidor**, y si se pierde el servidor se pierden con él.
+
+Comandos (con `C="docker compose -f docker-compose.prod.yml --env-file .env.production"`):
+
+```bash
+$C exec backup backup-now                 # copia en este momento (por ejemplo, antes de un cambio grande)
+$C exec backup restore --list             # copias en el disco y en el bucket
+$C stop api                               # antes de restaurar, frenar la API
+$C exec backup restore ultima --confirmar # restaura la más nueva (o el nombre de un archivo)
+$C start api
+```
+
+`restore` **reemplaza** los datos actuales, en una sola transacción: si algo falla, la base queda
+como estaba. Si la copia no está en el disco, la baja del bucket. Las fotos no entran en la copia
+(están en R2). Conviene probar una restauración cada tanto: la copia probada en esta etapa
+se restauró desde el bucket después de borrar los datos, y volvieron completos.
+
+## Monitoreo
+
+- **La web está arriba:** un monitor externo (UptimeRobot, Better Stack, etc.) que consulte
+  `https://<dominio>/api/health` cada pocos minutos. Responde 200 si la API y la base andan, y 503
+  si la base está caída. Docker además reinicia la API si su healthcheck falla.
+- **Errores:** con `SENTRY_DSN` (Sentry, o GlitchTip, que es compatible y se puede alojar uno
+  mismo) se reportan los errores inesperados de la API (los 500), los de la limpieza periódica,
+  los del proceso y los del navegador. La web los manda a `POST /api/client-errors` (con CSRF,
+  rate limit por IP y como mucho 5 por página) y la API los reenvía. **No se mandan** emails,
+  cookies, cabeceras, cuerpos ni la query de las URLs (ahí viajan tokens): del usuario solo va
+  el id. Sin DSN los errores quedan igual en los logs. Cada error lleva el commit desplegado
+  (`APP_RELEASE`, lo completa el CI).
+- **Copias:** el aviso de `BACKUP_PING_URL` (ver arriba).
+- Si una página de la web se rompe, se muestra una pantalla propia con "Recargar la página" e
+  "Ir al inicio", y el error se reporta.
 
 ## Seguridad
 
@@ -386,9 +449,15 @@ Resumen de las protecciones (el detalle está en cada sección):
 
 - **check:** `pnpm check` (lint, formato, tipos y tests con Postgres), `pnpm build` y `pnpm audit`.
 - **e2e:** las pruebas de Playwright con Postgres y Mailpit; si fallan, sube el reporte.
-- **docker:** compila las tres imágenes (no las publica).
+- **docker:** compila las cuatro imágenes (no las publica).
+- **publish:** solo en `main` y en tags `v*` (por ejemplo `v1.2.0`), y solo si todo lo anterior
+  pasó: publica las imágenes en GHCR como `ghcr.io/<repositorio>-api`, `-web`, `-tools` y
+  `-backup`, con los tags `latest` (main), `sha-<commit>` y la versión del tag. La marca y el
+  límite de subida quedan dentro de la imagen web: se toman de las variables del repositorio
+  `VITE_BRAND_NAME` y `MAX_UPLOAD_MB` (Settings → Secrets and variables → Actions → Variables).
 
-No usa secretos: todo corre con la pasarela de prueba.
+No usa secretos propios: las pruebas corren con la pasarela de prueba y la publicación usa el
+token que GitHub le da a cada ejecución.
 
 ## Reglas de integridad en la base de datos
 
@@ -433,6 +502,9 @@ Además de la validación en la API, Postgres rechaza estados inválidos
   registros por hora por IP; si el público compra en el lugar, conviene revisarlos.
 - La comisión se cambia por variable de entorno (`PLATFORM_FEE_PERCENT`), no desde el panel:
   ¿hace falta editarla desde ahí?
+- Servicio de seguimiento de errores: Sentry (hay plan gratis) o GlitchTip alojado por uno mismo;
+  y quién recibe las alertas (de errores, de la web caída y de las copias que fallan).
+- Cuántos días se guardan las copias de la base (hoy 7 en el servidor y 30 en el bucket).
 
 ## Pendientes técnicos
 
@@ -440,11 +512,6 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - CDN real para vistas previas: necesita un bucket **aparte** solo con vistas previas y
   miniaturas (el de originales nunca puede ser público). Hoy se cachean en el navegador.
 - Cambiar `PREVIEW_STYLE` no regenera las imágenes ya subidas (haría falta un script).
-- MinIO dejó de publicar imágenes en Docker Hub: el perfil `s3` de `docker-compose.yml` ya no
-  descarga. Alternativa probada como S3 local: RustFS (`rustfs/rustfs`).
-- Copias de seguridad de Postgres (por ejemplo `pg_dump` diario a otro bucket) y probar restaurarlas.
-- Monitoreo: alertas si `/api/health` falla y seguimiento de errores (Sentry o similar).
-- Publicar las imágenes en un registro (GHCR) desde el CI para no compilar en el servidor.
 - Ganancias del creador y coins compradas están en la **misma** wallet (las ganancias se pueden
   gastar). Si se habilitan retiros, hace falta separar el saldo "retirable".
 - Si un contracargo se gana después (Stripe `charge.dispute.closed` con `won`), las coins no se
@@ -455,3 +522,9 @@ Además de la validación en la API, Postgres rechaza estados inválidos
   previa con marca de agua; el visor sí carga el original. Mostrar miniaturas limpias requiere
   una miniatura firmada aparte para quien la desbloqueó.
 - El registro de acciones muestra las últimas acciones; si crece mucho va a hacer falta paginarlo.
+- Los errores del navegador llegan a Sentry con el código minificado: para ver el código
+  original hay que subir los source maps de la web en el CI (necesita un token de Sentry).
+- Las copias de la base no van cifradas aparte (R2 cifra todo lo que guarda). Si se quiere un
+  cifrado propio, rclone tiene `crypt`; habría que sumarlo también a `restore`.
+- El job `publish` del CI todavía no corrió: la rama `main` no existe (hoy se trabaja en otra
+  rama). Va a correr con el primer push a `main` o el primer tag `v*`.

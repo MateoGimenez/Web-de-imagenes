@@ -31,6 +31,14 @@ const envSchema = z
     /** Multiplica los rate limits. Solo para CI y pruebas e2e: en producción tiene que ser 1. */
     RATE_LIMIT_SCALE: z.coerce.number().int().min(1).max(1000).default(1),
 
+    // --- Monitoreo (opcional) ---
+    /** DSN de Sentry (o de GlitchTip, que es compatible). Vacío = no se reportan errores. */
+    SENTRY_DSN: httpUrl.optional(),
+    /** Nombre del entorno en Sentry (p. ej. "produccion" o "staging"). Por defecto NODE_ENV. */
+    SENTRY_ENVIRONMENT: z.string().trim().min(1).max(64).optional(),
+    /** Versión desplegada (el commit). La imagen de Docker la completa sola. */
+    APP_RELEASE: z.string().trim().min(1).max(100).optional(),
+
     // --- Sesión ---
     /** Secreto para firmar los tokens CSRF. Mínimo 32 caracteres aleatorios. */
     SESSION_SECRET: z.string().min(32, 'Debe tener al menos 32 caracteres'),

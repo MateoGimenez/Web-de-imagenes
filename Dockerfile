@@ -1,12 +1,15 @@
 # syntax=docker/dockerfile:1
 #
-# Imágenes de producción. Una sola receta con tres destinos:
+# Imágenes de producción. Una sola receta con cuatro destinos:
 #   docker build --target api   -t imagenes-api .    → la API (node dist/server.js)
 #   docker build --target web   -t imagenes-web .    → la web estática + proxy /api (Caddy, HTTPS)
 #   docker build --target tools -t imagenes-tools .  → migraciones y scripts (admin:promote, etc.)
+#   docker build --target backup -t imagenes-backup . → copias diarias de Postgres a un bucket
 # Ver la sección "Deploy" del README.
 
 ARG NODE_IMAGE=node:22-bookworm-slim
+# Misma versión mayor que la base de producción: pg_dump no puede copiar un Postgres más nuevo.
+ARG POSTGRES_IMAGE=postgres:16-alpine
 
 # ---------- Dependencias y build (no se publica) ----------
 FROM ${NODE_IMAGE} AS build
@@ -43,7 +46,9 @@ CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
 
 # ---------- API ----------
 FROM ${NODE_IMAGE} AS api
-ENV NODE_ENV=production API_PORT=4000
+# El commit desplegado: Sentry lo muestra en cada error (lo completa el CI).
+ARG APP_RELEASE
+ENV NODE_ENV=production API_PORT=4000 APP_RELEASE=${APP_RELEASE}
 WORKDIR /app
 COPY --from=build --chown=node:node /out/api ./
 USER node
@@ -56,3 +61,17 @@ CMD ["node", "--enable-source-maps", "dist/server.js"]
 FROM caddy:2-alpine AS web
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /repo/apps/web/dist /srv
+
+# ---------- Copias de seguridad de Postgres (pg_dump diario + rclone al bucket) ----------
+FROM ${POSTGRES_IMAGE} AS backup
+# rclone sube las copias a cualquier bucket S3 (R2, S3, B2…). Binario de su imagen oficial.
+COPY --from=rclone/rclone:1.76 /usr/local/bin/rclone /usr/local/bin/rclone
+COPY deploy/backup/common.sh /usr/local/lib/backup/common.sh
+COPY deploy/backup/backup-now.sh /usr/local/bin/backup-now
+COPY deploy/backup/restore.sh /usr/local/bin/restore
+COPY deploy/backup/backup-scheduler.sh /usr/local/bin/backup-scheduler
+RUN mkdir -p /backups && chown postgres:postgres /backups
+USER postgres
+ENV BACKUP_DIR=/backups
+VOLUME /backups
+CMD ["backup-scheduler"]

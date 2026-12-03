@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError, z } from 'zod';
+import { type ErrorReporter, noopErrorReporter, stripQuery } from '../lib/error-reporter.js';
 import { HttpError } from '../lib/http-error.js';
 import type { Logger } from '../lib/logger.js';
 
@@ -8,8 +9,11 @@ export const notFoundHandler: RequestHandler = (_req, res) => {
 };
 
 /** Respuesta de error uniforme. Nunca expone stack traces ni detalles internos. */
-export function createErrorHandler(logger: Logger): ErrorRequestHandler {
-  return (err: unknown, _req, res, _next) => {
+export function createErrorHandler(
+  logger: Logger,
+  reporter: ErrorReporter = noopErrorReporter,
+): ErrorRequestHandler {
+  return (err: unknown, req, res, _next) => {
     if (err instanceof HttpError) {
       res.status(err.status).json({ error: { code: err.code, message: err.message } });
       return;
@@ -33,6 +37,12 @@ export function createErrorHandler(logger: Logger): ErrorRequestHandler {
     }
 
     logger.error({ err }, 'Error no controlado');
+    reporter.capture(err, {
+      tags: { origen: 'api', metodo: req.method },
+      // Sin la query: ahí pueden viajar tokens.
+      extra: { ruta: stripQuery(req.originalUrl) },
+      ...(req.auth && { userId: req.auth.user.id }),
+    });
     res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Error interno' } });
   };
 }

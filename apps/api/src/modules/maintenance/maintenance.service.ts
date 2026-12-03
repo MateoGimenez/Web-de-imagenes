@@ -1,4 +1,5 @@
 import type { PrismaClient } from '../../generated/prisma/client.js';
+import type { ErrorReporter } from '../../lib/error-reporter.js';
 import type { Logger } from '../../lib/logger.js';
 
 export interface MaintenanceConfig {
@@ -23,10 +24,12 @@ export function createMaintenanceService({
   prisma,
   logger,
   config,
+  reporter,
 }: {
   prisma: PrismaClient;
   logger: Logger;
   config: MaintenanceConfig;
+  reporter?: ErrorReporter;
 }) {
   async function runOnce(now = new Date()): Promise<MaintenanceResult> {
     const sessions = await prisma.session.deleteMany({ where: { expiresAt: { lt: now } } });
@@ -58,6 +61,7 @@ export function createMaintenanceService({
     const run = () => {
       runOnce().catch((error: unknown) => {
         logger.error({ err: error }, 'Falló la limpieza periódica');
+        reporter?.capture(error, { tags: { origen: 'limpieza' } });
       });
     };
     const timer = setInterval(run, config.intervalMinutes * 60_000);

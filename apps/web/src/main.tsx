@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import { ToastProvider } from './components/ui/Toaster';
+import { installGlobalErrorReporting } from './lib/error-reporting';
 import { router } from './router';
 import './index.css';
 
@@ -11,6 +12,8 @@ const queryClient = new QueryClient({
     queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false },
   },
 });
+
+installGlobalErrorReporting();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No se encontró el elemento #root');

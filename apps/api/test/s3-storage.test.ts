@@ -1,7 +1,7 @@
 /**
- * Test del driver S3 contra un servidor real compatible (MinIO de docker-compose, o moto).
- * Solo corre si está definido S3_TEST_ENDPOINT. Ejemplo con MinIO:
- *   S3_TEST_ENDPOINT=http://localhost:9000 S3_TEST_ACCESS_KEY=minio S3_TEST_SECRET_KEY=minio12345 pnpm test
+ * Test del driver S3 contra un servidor real compatible (RustFS de docker-compose, o moto).
+ * Solo corre si está definido S3_TEST_ENDPOINT. Ejemplo con RustFS:
+ *   S3_TEST_ENDPOINT=http://localhost:9000 S3_TEST_ACCESS_KEY=rustfs S3_TEST_SECRET_KEY=rustfs12345 pnpm test
  */
 import { randomUUID } from 'node:crypto';
 import { CreateBucketCommand, S3Client } from '@aws-sdk/client-s3';

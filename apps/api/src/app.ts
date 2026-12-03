@@ -5,8 +5,10 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import type { AppConfig } from './config/app-config.js';
 import type { PrismaClient } from './generated/prisma/client.js';
+import type { ErrorReporter } from './lib/error-reporter.js';
 import type { Logger } from './lib/logger.js';
 import type { Mailer } from './lib/mailer.js';
+import { noopErrorReporter } from './lib/error-reporter.js';
 import { isDatabaseUp } from './lib/prisma.js';
 import { LOCAL_STORAGE_ROUTE, localStorageRouter } from './lib/storage/local-storage.js';
 import type { ObjectStorage } from './lib/storage/object-storage.js';
@@ -39,6 +41,7 @@ import {
 import { createPaymentProvider } from './modules/payments/index.js';
 import { createPaymentsService } from './modules/payments/payments.service.js';
 import { webhooksRouter } from './modules/payments/webhooks.routes.js';
+import { clientErrorsRouter } from './routes/client-errors.js';
 import { healthRouter } from './routes/health.js';
 
 export interface AppDeps {
@@ -55,12 +58,15 @@ export interface AppDeps {
   checkDatabase?: () => Promise<boolean>;
   /** Store de los rate limits. Por defecto, Postgres (compartido entre instancias). */
   rateLimitStore?: RateLimitStoreFactory;
+  /** Seguimiento de errores (Sentry). Por defecto no reporta nada. */
+  errorReporter?: ErrorReporter;
 }
 
 /** Arma la app de Express. Recibe sus dependencias para poder testearla. */
 export function createApp(deps: AppDeps): Express {
   const { config, logger, prisma, mailer, storage } = deps;
   const checkDatabase = deps.checkDatabase ?? (() => isDatabaseUp(prisma));
+  const reporter = deps.errorReporter ?? noopErrorReporter;
 
   const sessions = createSessionService({ prisma, sessionTtlMs: config.sessionTtlMs });
   const tokens = createAuthTokenService(prisma);
@@ -107,6 +113,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(csrfProtection(config));
 
   app.use('/api/health', healthRouter({ checkDatabase }));
+  app.use('/api/client-errors', clientErrorsRouter({ logger, reporter, limits }));
   app.use('/api/auth', authRouter({ auth, sessions, config, limits }));
   app.use('/api/creator', creatorRouter({ creators, images, config, limits }));
   app.use('/api/creators', publicCreatorsRouter({ creators, images, limits, reports }));
@@ -119,7 +126,7 @@ export function createApp(deps: AppDeps): Express {
   if (deps.localStorage) app.use(LOCAL_STORAGE_ROUTE, localStorageRouter(deps.localStorage));
 
   app.use(notFoundHandler);
-  app.use(createErrorHandler(logger));
+  app.use(createErrorHandler(logger, reporter));
 
   return app;
 }

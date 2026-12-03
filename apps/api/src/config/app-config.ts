@@ -31,6 +31,8 @@ export interface RateLimitConfig {
   reportPerUser: RateLimitRule;
   /** Webhooks de pago con firma inválida (los válidos nunca se frenan). */
   webhookFailuresPerIp: RateLimitRule;
+  /** Errores del navegador reportados por IP (frena que alguien llene el panel de basura). */
+  clientErrorsPerIp: RateLimitRule;
 }
 
 export interface ImagesConfig {
@@ -94,6 +96,7 @@ export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
   purchasePerUser: { windowMs: HOUR, limit: 20 },
   reportPerUser: { windowMs: HOUR, limit: 10 },
   webhookFailuresPerIp: { windowMs: 15 * MINUTE, limit: 30 },
+  clientErrorsPerIp: { windowMs: 15 * MINUTE, limit: 20 },
 };
 
 /** Multiplica todos los límites (para pruebas automáticas que crean muchas cuentas). */

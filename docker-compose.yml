@@ -24,42 +24,45 @@ services:
       - '1025:1025'
       - '8025:8025'
 
-  # OPCIONAL: almacenamiento compatible con S3 (imita a Cloudflare R2) para probar el driver s3.
+  # OPCIONAL: almacenamiento compatible con S3 (imita a Cloudflare R2) para probar el driver s3
+  # y las copias de seguridad. Es RustFS (MinIO dejó de publicar imágenes en Docker Hub).
   # Se levanta con: docker compose --profile s3 up -d
-  # Consola web: http://localhost:9001 (usuario minio / clave minio12345)
-  minio:
+  # Consola web: http://localhost:9001 (usuario rustfs / clave rustfs12345)
+  s3:
     profiles: ['s3']
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    image: rustfs/rustfs:1.0.7
     restart: unless-stopped
-    command: server /data --console-address ':9001'
     environment:
-      MINIO_ROOT_USER: minio
-      MINIO_ROOT_PASSWORD: minio12345
+      RUSTFS_ACCESS_KEY: rustfs
+      RUSTFS_SECRET_KEY: rustfs12345
+      RUSTFS_CONSOLE_ENABLE: 'true'
     ports:
       - '9000:9000'
       - '9001:9001'
     volumes:
-      - miniodata:/data
+      - s3data:/data
     healthcheck:
-      test: ['CMD', 'mc', 'ready', 'local']
+      test: ['CMD', 'curl', '-fs', 'http://localhost:9000/health']
       interval: 5s
       timeout: 3s
       retries: 10
 
-  # Crea el bucket PRIVADO "imagenes" una sola vez (sin acceso anónimo).
-  minio-init:
+  # Crea los buckets PRIVADOS una sola vez: "imagenes" (fotos) y "copias" (copias de la base).
+  s3-init:
     profiles: ['s3']
-    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+    image: rclone/rclone:1.76
     depends_on:
-      minio:
+      s3:
         condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 minio minio12345 &&
-      mc mb --ignore-existing local/imagenes &&
-      mc anonymous set none local/imagenes
-      "
+    environment:
+      RCLONE_CONFIG_LOCAL_TYPE: s3
+      RCLONE_CONFIG_LOCAL_PROVIDER: Other
+      RCLONE_CONFIG_LOCAL_ENDPOINT: http://s3:9000
+      RCLONE_CONFIG_LOCAL_REGION: us-east-1
+      RCLONE_CONFIG_LOCAL_ACCESS_KEY_ID: rustfs
+      RCLONE_CONFIG_LOCAL_SECRET_ACCESS_KEY: rustfs12345
+    entrypoint: ['sh', '-c', 'rclone mkdir local:imagenes && rclone mkdir local:copias']
 
 volumes:
   pgdata:
-  miniodata:
+  s3data:

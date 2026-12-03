@@ -12,6 +12,7 @@ import {
   DEFAULT_RATE_LIMITS,
   type RateLimitConfig,
 } from '../src/config/app-config.js';
+import type { ErrorReporter } from '../src/lib/error-reporter.js';
 import type { MailMessage, Mailer } from '../src/lib/mailer.js';
 import { createPrismaClient } from '../src/lib/prisma.js';
 import { createLocalStorage } from '../src/lib/storage/local-storage.js';
@@ -109,6 +110,7 @@ export function createTestApp(
     fetch?: typeof fetch;
     /** Para simular varias instancias de la API que comparten los contadores. */
     rateLimitStore?: RateLimitStoreFactory;
+    errorReporter?: ErrorReporter;
   } = {},
 ) {
   const mailer = new MemoryMailer();
@@ -130,6 +132,7 @@ export function createTestApp(
       ((prefix) => new PostgresRateLimitStore(prisma, `${namespace}:${prefix}`)),
     ...(options.checkDatabase && { checkDatabase: options.checkDatabase }),
     ...(options.fetch && { fetch: options.fetch }),
+    ...(options.errorReporter && { errorReporter: options.errorReporter }),
   });
   return { app, mailer, storage };
 }

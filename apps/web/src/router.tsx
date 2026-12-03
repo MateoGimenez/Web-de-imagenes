@@ -15,12 +15,14 @@ import { MockCheckoutPage } from './pages/MockCheckoutPage';
 import { MyPhotosPage } from './pages/MyPhotosPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PaymentResultPage } from './pages/PaymentResultPage';
+import { RouteErrorPage } from './pages/RouteErrorPage';
 import { WalletPage } from './pages/WalletPage';
 
 export const router = createBrowserRouter([
   {
     path: '/',
     element: <RootLayout />,
+    errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <HomePage /> },
       { path: 'ingresar', element: <LoginPage /> },

@@ -1,12 +1,16 @@
 # Producción en un servidor propio (VPS) con Docker. Ver "Deploy" en el README.
 #   cp .env.production.example .env.production   (y completarlo)
 #   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+# O, con las imágenes que publica el CI en GHCR (sin compilar en el servidor):
+#   docker compose -f docker-compose.prod.yml --env-file .env.production pull
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --no-build
 #
 # Servicios:
 #   db       Postgres (sin puertos hacia afuera)
 #   migrate  aplica las migraciones y termina; la API recién arranca cuando terminó bien
 #   api      la API (también corre la limpieza periódica cada MAINTENANCE_INTERVAL_MINUTES)
 #   web      Caddy: la web, el proxy a /api y el certificado HTTPS del dominio
+#   backup   copia diaria de la base (pg_dump) al bucket de copias; ver "Copias de seguridad"
 name: imagenes
 
 x-api-env: &api-env
@@ -35,15 +39,18 @@ services:
 
   migrate:
     build: { context: ., target: tools }
-    image: imagenes-tools
+    image: ${IMAGES_PREFIX:-imagenes}-tools:${IMAGE_TAG:-local}
     <<: *api-env
     restart: 'no'
     depends_on:
       db: { condition: service_healthy }
 
   api:
-    build: { context: ., target: api, args: { MAX_UPLOAD_MB: '${MAX_UPLOAD_MB:-15}' } }
-    image: imagenes-api
+    build:
+      context: .
+      target: api
+      args: { MAX_UPLOAD_MB: '${MAX_UPLOAD_MB:-15}', APP_RELEASE: '${APP_RELEASE:-}' }
+    image: ${IMAGES_PREFIX:-imagenes}-api:${IMAGE_TAG:-local}
     <<: *api-env
     restart: unless-stopped
     stop_grace_period: 15s
@@ -57,7 +64,7 @@ services:
       args:
         MAX_UPLOAD_MB: '${MAX_UPLOAD_MB:-15}'
         VITE_BRAND_NAME: '${VITE_BRAND_NAME:-}'
-    image: imagenes-web
+    image: ${IMAGES_PREFIX:-imagenes}-web:${IMAGE_TAG:-local}
     restart: unless-stopped
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?Falta SITE_ADDRESS (el dominio, p. ej. fotos.ejemplo.com)}
@@ -73,7 +80,33 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
+  backup:
+    build: { context: ., target: backup }
+    image: ${IMAGES_PREFIX:-imagenes}-backup:${IMAGE_TAG:-local}
+    restart: unless-stopped
+    # Solo lo que necesita (no recibe las claves de pagos ni de la sesión).
+    environment:
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
+      BACKUP_REMOTE_KEEP_DAYS: ${BACKUP_REMOTE_KEEP_DAYS:-30}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-auto}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      BACKUP_S3_PROVIDER: ${BACKUP_S3_PROVIDER:-Cloudflare}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-}
+      PGHOST: db
+      PGUSER: app
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD}
+      PGDATABASE: imagenes
+    volumes:
+      - backups:/backups
+    depends_on:
+      db: { condition: service_healthy }
+
 volumes:
   pgdata:
+  backups:
   caddy_data:
   caddy_config:

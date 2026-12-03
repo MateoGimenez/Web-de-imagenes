@@ -177,4 +177,16 @@ describe('loadEnv', () => {
       }),
     ).toThrow(/RATE_LIMIT_SCALE/);
   });
+  it('monitoreo: Sentry es opcional y su DSN tiene que ser una URL', () => {
+    expect(loadEnv(validEnv).SENTRY_DSN).toBeUndefined();
+    expect(loadEnv({ ...validEnv, SENTRY_DSN: '' }).SENTRY_DSN).toBeUndefined();
+    const env = loadEnv({
+      ...validEnv,
+      SENTRY_DSN: 'https://clave@o1.ingest.sentry.io/123',
+      APP_RELEASE: 'abc123',
+    });
+    expect(env.SENTRY_DSN).toBe('https://clave@o1.ingest.sentry.io/123');
+    expect(env.APP_RELEASE).toBe('abc123');
+    expect(() => loadEnv({ ...validEnv, SENTRY_DSN: 'no-es-una-url' })).toThrow(/SENTRY_DSN/);
+  });
 });
