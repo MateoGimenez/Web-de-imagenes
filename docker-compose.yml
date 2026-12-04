@@ -65,12 +65,16 @@ services:
 
   # Bucket PÚBLICO "vistas" para probar el CDN de vistas previas (solo lectura de objetos:
   # no se puede listar). Nunca se usa para originales ni miniaturas limpias.
+  # También le pone CORS (solo GET, desde la web local) al bucket "imagenes": la galería 3D del
+  # inicio usa las fotos de la web como textura y el navegador las pide con CORS anónimo.
   s3-cdn-init:
     profiles: ['s3']
     image: amazon/aws-cli:2.27.50
     depends_on:
       s3:
         condition: service_healthy
+      s3-init:
+        condition: service_completed_successfully
     environment:
       AWS_ACCESS_KEY_ID: rustfs
       AWS_SECRET_ACCESS_KEY: rustfs12345
@@ -82,7 +86,9 @@ services:
         (aws --endpoint-url http://s3:9000 s3api head-bucket --bucket vistas ||
         aws --endpoint-url http://s3:9000 s3api create-bucket --bucket vistas) &&
         aws --endpoint-url http://s3:9000 s3api put-bucket-policy --bucket vistas
-        --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":["s3:GetObject"],"Resource":["arn:aws:s3:::vistas/*"]}]}'
+        --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":["s3:GetObject"],"Resource":["arn:aws:s3:::vistas/*"]}]}' &&
+        aws --endpoint-url http://s3:9000 s3api put-bucket-cors --bucket imagenes
+        --cors-configuration '{"CORSRules":[{"AllowedOrigins":["http://localhost:5173","http://localhost:8080"],"AllowedMethods":["GET"],"AllowedHeaders":["*"],"MaxAgeSeconds":3600}]}'
 
 volumes:
   pgdata:

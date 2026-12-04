@@ -50,6 +50,13 @@ const ORDER_SELECT = {
 type OrderRow = Prisma.OrderGetPayload<{ select: typeof ORDER_SELECT }>;
 
 /** Lo que hace falta de cada foto para mostrarla en un pedido. */
+/** Slug del evento solo si se puede abrir (visible y de un fotógrafo activo): si no, sería un 404. */
+function publicAlbumSlug(
+  album: { slug: string; isVisible: boolean; creator: { isActive: boolean } } | null | undefined,
+): string | null {
+  return album?.isVisible && album.creator.isActive ? album.slug : null;
+}
+
 const ITEM_IMAGE_SELECT = {
   id: true,
   creatorId: true,
@@ -59,7 +66,7 @@ const ITEM_IMAGE_SELECT = {
   previewKey: true,
   cleanThumbKey: true,
   cdnPreviews: true,
-  album: { select: { slug: true } },
+  album: { select: { slug: true, isVisible: true, creator: { select: { isActive: true } } } },
 } as const satisfies Prisma.ImageSelect;
 
 const orderNotFound = () => new HttpError(404, 'NOT_FOUND', 'Pedido no encontrado');
@@ -110,7 +117,7 @@ export function createOrdersService({
             title: item.title,
             thumbUrl: await thumb(item.imageId),
             priceCents: item.priceCents,
-            albumSlug: byId.get(item.imageId)?.album?.slug ?? null,
+            albumSlug: publicAlbumSlug(byId.get(item.imageId)?.album),
           })),
         ),
         subtotalCents: row.subtotalCents,

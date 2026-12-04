@@ -121,7 +121,7 @@ function EventPhotos({ group, onOpen }: { group: PhotoGroup; onOpen: (index: num
       <header className="flex flex-col gap-5 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h3 id={headingId} className="text-[1.75rem] display sm:text-4xl">
-            {album ? (
+            {album?.isPublic ? (
               <Link
                 to={`/eventos/${album.slug}`}
                 className="group inline-flex items-baseline gap-2 decoration-1 underline-offset-[6px] hover:underline"

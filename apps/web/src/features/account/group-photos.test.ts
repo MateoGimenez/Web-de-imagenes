@@ -7,8 +7,13 @@ import { recentPendingOrder } from './use-my-orders';
 const ORDER_A = '00000000-0000-4000-8000-00000000000a';
 const ORDER_B = '00000000-0000-4000-8000-00000000000b';
 
-const FIESTA: PhotoEvent = { slug: 'fiesta', title: 'Fiesta', eventDate: '2026-05-01' };
-const TORNEO: PhotoEvent = { slug: 'torneo', title: 'Torneo', eventDate: null };
+const FIESTA: PhotoEvent = {
+  slug: 'fiesta',
+  title: 'Fiesta',
+  eventDate: '2026-05-01',
+  isPublic: true,
+};
+const TORNEO: PhotoEvent = { slug: 'torneo', title: 'Torneo', eventDate: null, isPublic: false };
 
 let seq = 0;
 function photo(album: PhotoEvent | null, createdAt: string, unlockedAt: string): UnlockedImage {

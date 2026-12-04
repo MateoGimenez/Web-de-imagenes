@@ -11,13 +11,20 @@ import { ordersApi } from './orders-api';
 
 export const ORDERS_KEY = ['orders'] as const;
 
+/** La consulta de espera de un pedido (`useOrderUntilSettled`): ['orders', id, 'settle']. */
+const isSettleQuery = (key: readonly unknown[]) => key[2] === 'settle';
+
 /**
- * Lo que cambia cuando un pedido se paga: las galerías (access), "Mis fotos" y el historial.
- * No invalida la consulta de espera del pedido (se llama desde adentro de ella: sería un bucle).
+ * Lo que cambia cuando un pedido se paga: las galerías (access), "Mis fotos" y todo lo que
+ * cuelga de ['orders'] (el historial de Mi cuenta es ['orders', 'mine']). No invalida la
+ * consulta de espera del pedido (se llama desde adentro de ella: sería un bucle).
  */
-function refreshAfterPayment(queryClient: QueryClient) {
+export function refreshAfterPayment(queryClient: QueryClient) {
   return Promise.all([
-    queryClient.invalidateQueries({ queryKey: [...ORDERS_KEY, 'list'] }),
+    queryClient.invalidateQueries({
+      queryKey: ORDERS_KEY,
+      predicate: (query) => !isSettleQuery(query.queryKey),
+    }),
     queryClient.invalidateQueries({ queryKey: ['unlocks'] }),
     queryClient.invalidateQueries({ queryKey: ['images'] }),
     queryClient.invalidateQueries({ queryKey: ['creators'] }),

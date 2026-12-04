@@ -129,7 +129,13 @@ export const unlockedImageSchema = z.object({
   orderId: z.uuid().nullable(),
   /** Evento de la foto (aunque hoy esté oculto), para agrupar "Mis fotos". null si no tiene. */
   album: z
-    .object({ slug: z.string(), title: z.string(), eventDate: z.string().nullable() })
+    .object({
+      slug: z.string(),
+      title: z.string(),
+      eventDate: z.string().nullable(),
+      /** false si el evento está oculto (o su fotógrafo suspendido): no se puede abrir. */
+      isPublic: z.boolean(),
+    })
     .nullable(),
   image: publicImageSchema,
 });

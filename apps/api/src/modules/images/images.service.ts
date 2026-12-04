@@ -302,7 +302,16 @@ export function createImagesService({
           image: {
             select: {
               ...PUBLIC_IMAGE_SELECT,
-              album: { select: { priceCents: true, slug: true, title: true, eventDate: true } },
+              album: {
+                select: {
+                  priceCents: true,
+                  slug: true,
+                  title: true,
+                  eventDate: true,
+                  isVisible: true,
+                  creator: { select: { isActive: true } },
+                },
+              },
             },
           },
         },
@@ -320,6 +329,7 @@ export function createImagesService({
                 slug: row.image.album.slug,
                 title: row.image.album.title,
                 eventDate: row.image.album.eventDate?.toISOString().slice(0, 10) ?? null,
+                isPublic: row.image.album.isVisible && row.image.album.creator.isActive,
               }
             : null,
           image: await toPublicImage(row.image, resolveAccess(row.image, viewer, true), urls),

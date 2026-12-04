@@ -323,6 +323,25 @@ Lugares (`slot`) y cuántas fotos entran: `wall` (galería 3D del inicio, 12), `
 Las fotos se guardan en WebP sin marca de agua y sin metadatos. Si un lugar está vacío, la web
 usa sus fotos de muestra.
 
+**CORS del bucket (producción):** la galería 3D del inicio usa las fotos de la web como textura
+(WebGL), y el navegador las pide con CORS anónimo. Con R2/S3 (otro dominio) el bucket privado
+de las fotos necesita una regla CORS de solo lectura para el dominio de la web; sin ella la
+galería muestra las copias en blanco. En Cloudflare: R2 → el bucket → Settings → CORS Policy:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://<dominio>"],
+    "AllowedMethods": ["GET"],
+    "AllowedHeaders": ["*"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+En el S3 local (`docker compose --profile s3 up -d`) ya viene puesta para `localhost:5173` y `:8080`.
+Con `STORAGE_DRIVER=local` no hace falta: las fotos salen del mismo dominio que la web.
+
 ## Administración y moderación
 
 El panel está en `/admin` (en el menú de usuario aparece "Administración" solo para admins).

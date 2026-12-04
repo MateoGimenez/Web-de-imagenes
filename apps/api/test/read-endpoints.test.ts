@@ -185,3 +185,42 @@ describe('GET /api/creator/stats (resumen de ventas)', () => {
     });
   });
 });
+
+describe('evento oculto en "Mis fotos" y en el historial de compras', () => {
+  it('sigue mostrando el evento, pero sin enlace (abrirlo daría 404)', async () => {
+    const { app, mailer } = createTestApp();
+    const creator = await verifiedCreator(app, mailer);
+    const album = await creator.agent
+      .post('/api/creator/albums')
+      .set('X-CSRF-Token', creator.csrfToken)
+      .send({ title: `Final ${String(Date.now())}`, priceCents: 50000 });
+    const albumId = album.body.album.id as string;
+    const slug = album.body.album.slug as string;
+    const imageId = await uploadImage(creator, undefined, { albumId, paid: true });
+    const buyer = await verifiedUser(app, mailer);
+    await buyPhotos(buyer, [imageId]);
+
+    const eventOf = async () => {
+      const unlocks = await buyer.agent.get('/api/unlocks');
+      const orders = await buyer.agent.get('/api/orders');
+      return {
+        album: unlocks.body.items[0].album as { slug: string; isPublic: boolean },
+        albumSlug: orders.body.items[0].items[0].albumSlug as string | null,
+      };
+    };
+    expect(await eventOf()).toEqual({
+      album: expect.objectContaining({ slug, isPublic: true }),
+      albumSlug: slug,
+    });
+
+    await creator.agent
+      .patch(`/api/creator/albums/${albumId}`)
+      .set('X-CSRF-Token', creator.csrfToken)
+      .send({ isVisible: false });
+    expect((await request(app).get(`/api/albums/${slug}`)).status).toBe(404);
+    expect(await eventOf()).toEqual({
+      album: expect.objectContaining({ slug, isPublic: false }),
+      albumSlug: null,
+    });
+  });
+});
