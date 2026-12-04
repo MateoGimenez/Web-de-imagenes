@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { priceCentsSchema } from './pricing.js';
 import { safeUrlSchema } from './urls.js';
 
 /** Slug de la URL pública del álbum (/eventos/:slug). */
@@ -35,6 +36,9 @@ export const publicAlbumSchema = z.object({
   coverUrl: safeUrlSchema.nullable(),
   imageCount: z.number().int().nonnegative(),
   creatorHandle: z.string(),
+  /** Precio de cada foto del evento en centavos (algunas pueden tener precio propio). null = sin precio. */
+  priceCents: z.number().int().positive().nullable(),
+  currency: z.string().length(3),
 });
 export type PublicAlbum = z.infer<typeof publicAlbumSchema>;
 
@@ -59,6 +63,8 @@ export const createAlbumInputSchema = z
     slug: albumSlugSchema.optional(),
     description: albumDescriptionSchema.optional(),
     eventDate: eventDateSchema.optional(),
+    /** Precio por foto en centavos. */
+    priceCents: priceCentsSchema.optional(),
   })
   .strict();
 export type CreateAlbumInput = z.infer<typeof createAlbumInputSchema>;
@@ -71,6 +77,8 @@ export const updateAlbumInputSchema = z
     eventDate: eventDateSchema.nullable().optional(),
     coverImageId: z.uuid().nullable().optional(),
     isVisible: z.boolean().optional(),
+    /** Precio por foto en centavos (null = sin precio: sus fotos de pago necesitan precio propio). */
+    priceCents: priceCentsSchema.nullable().optional(),
   })
   .strict();
 export type UpdateAlbumInput = z.infer<typeof updateAlbumInputSchema>;

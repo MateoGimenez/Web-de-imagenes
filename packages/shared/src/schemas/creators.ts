@@ -47,16 +47,19 @@ export const creatorPageSchema = z.object({
 export type CreatorPage = z.infer<typeof creatorPageSchema>;
 
 /**
- * Resumen de ventas del creador. Sale de los desbloqueos (precio y comisión "congelados"
- * al momento de cada venta), así que no cambia si después se modifica el precio o la comisión.
+ * Resumen de ventas del fotógrafo, en la moneda del sitio. Sale de los pedidos pagados (precios
+ * congelados al momento de cada venta).
  */
 export const creatorStatsSchema = z.object({
+  /** Fotos vendidas. */
   salesCount: z.number().int().nonnegative(),
-  grossCoins: z.number().int().nonnegative(),
-  feeCoins: z.number().int().nonnegative(),
-  netCoins: z.number().int().nonnegative(),
-  /** Comisión vigente hoy (para ventas futuras), en porcentaje entero. */
-  feePercent: z.number().int().min(0).max(100),
+  /** Pedidos pagados. */
+  ordersCount: z.number().int().nonnegative(),
+  /** Total cobrado (ya con descuentos), en centavos. */
+  revenueCents: z.number().int().nonnegative(),
+  /** Lo mismo, solo de los últimos 30 días. */
+  last30DaysCents: z.number().int().nonnegative(),
+  currency: z.string().length(3),
 });
 export type CreatorStats = z.infer<typeof creatorStatsSchema>;
 export const creatorStatsResponseSchema = z.object({ stats: creatorStatsSchema });

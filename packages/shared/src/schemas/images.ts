@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { priceCentsSchema } from './pricing.js';
 import { safeUrlSchema } from './urls.js';
 import { IMAGE_STATUSES } from '../constants.js';
 
@@ -15,8 +16,8 @@ export const imageDescriptionSchema = z
 
 /**
  * Campos que acompañan a la subida (multipart: todo llega como texto).
- * Si la imagen es gratis, el precio se ignora. El rango de precio lo valida la API
- * contra su configuración (PRICE_MIN_COINS / PRICE_MAX_COINS).
+ * Si la imagen es gratis, el precio se ignora. Una foto de pago sin `priceCents` usa el precio
+ * de su evento (si el evento no tiene precio, la API responde 400 PRICE_REQUIRED).
  */
 export const createImageFieldsSchema = z
   .object({
@@ -28,22 +29,19 @@ export const createImageFieldsSchema = z
       .optional()
       .transform((value) => (value === '' ? undefined : value)),
     isPaid: z.stringbool().default(false),
-    priceCoins: z.coerce
-      .number({ error: 'El precio tiene que ser un número' })
-      .int('El precio tiene que ser un número entero de coins')
-      .positive('El precio tiene que ser mayor que 0')
-      .optional(),
+    /** Precio propio de esta foto en centavos. Vacío = el precio del evento. */
+    priceCents: z
+      .union([z.literal(''), z.coerce.number()])
+      .optional()
+      .transform((value) => (value === '' ? undefined : value))
+      .pipe(priceCentsSchema.optional()),
   })
-  .transform(({ isPaid, priceCoins, description, ...rest }) => ({
+  .transform(({ isPaid, priceCents, description, ...rest }) => ({
     ...rest,
     description: description === '' ? undefined : description,
     isPaid,
-    priceCoins: isPaid ? priceCoins : undefined,
-  }))
-  .refine((value) => !value.isPaid || value.priceCoins !== undefined, {
-    path: ['priceCoins'],
-    error: 'Una imagen de pago necesita un precio',
-  });
+    priceCents: isPaid ? priceCents : undefined,
+  }));
 export type CreateImageFields = z.output<typeof createImageFieldsSchema>;
 
 /** Edición de una imagen (JSON). Todo es opcional; solo se cambia lo que viene. */
@@ -52,7 +50,8 @@ export const updateImageInputSchema = z
     title: imageTitleSchema.optional(),
     description: imageDescriptionSchema.nullable().optional(),
     isPaid: z.boolean().optional(),
-    priceCoins: z.number().int().positive().optional(),
+    /** Precio propio en centavos; null = volver al precio del evento. */
+    priceCents: priceCentsSchema.nullable().optional(),
     status: z.enum(['PUBLISHED', 'HIDDEN']).optional(),
     /** Mover a otro álbum (null = sacarla del álbum). */
     albumId: z.uuid().nullable().optional(),
@@ -73,7 +72,8 @@ export const publicImageSchema = z.object({
   title: z.string(),
   description: z.string().nullable(),
   isPaid: z.boolean(),
-  priceCoins: z.number().int().nullable(),
+  /** Precio que se cobra hoy (el propio de la foto o el de su evento). null si es gratis. */
+  priceCents: z.number().int().positive().nullable(),
   width: z.number().int().nullable(),
   height: z.number().int().nullable(),
   thumbUrl: safeUrlSchema,
@@ -90,6 +90,8 @@ export const creatorImageSchema = publicImageSchema.extend({
   status: z.enum(IMAGE_STATUSES),
   sizeBytes: z.number().int(),
   unlockCount: z.number().int(),
+  /** Precio propio de la foto (null = usa el del evento). */
+  customPriceCents: z.number().int().positive().nullable(),
 });
 export type CreatorImage = z.infer<typeof creatorImageSchema>;
 
@@ -121,8 +123,14 @@ export type ImageListQuery = z.infer<typeof imageListQuerySchema>;
 export const unlockedImageSchema = z.object({
   unlockId: z.uuid(),
   unlockedAt: z.iso.datetime(),
-  /** Lo que pagó (puede ser distinto del precio actual). */
-  paidCoins: z.number().int().nonnegative(),
+  /** Lo que pagó por esta foto, en centavos (puede ser distinto del precio actual). */
+  paidCents: z.number().int().nonnegative(),
+  currency: z.string().length(3),
+  orderId: z.uuid().nullable(),
+  /** Evento de la foto (aunque hoy esté oculto), para agrupar "Mis fotos". null si no tiene. */
+  album: z
+    .object({ slug: z.string(), title: z.string(), eventDate: z.string().nullable() })
+    .nullable(),
   image: publicImageSchema,
 });
 export type UnlockedImage = z.infer<typeof unlockedImageSchema>;

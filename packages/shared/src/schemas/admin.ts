@@ -1,14 +1,12 @@
 import { z } from 'zod';
-import { isValidPriceForCurrency, wholeUnitsMessage } from '../currency.js';
 import { safeUrlSchema } from './urls.js';
 import {
-  COIN_PURCHASE_STATUSES,
   IMAGE_STATUSES,
+  ORDER_STATUSES,
   REPORT_REASONS,
   REPORT_STATUSES,
   USER_ROLES,
 } from '../constants.js';
-import { coinAmountSchema } from './coins.js';
 
 // ---------------- Denuncias (cualquier usuario) ----------------
 
@@ -54,22 +52,14 @@ export const adminOverviewSchema = z.object({
   creators: z.number().int(),
   publishedImages: z.number().int(),
   openReports: z.number().int(),
+  /** Fotos vendidas. */
   unlocks: z.number().int(),
-  /** Comisiones cobradas por la plataforma (coins). */
-  feeCoins: coinAmountSchema,
-  /** Coins que hoy están en todas las billeteras. */
-  coinsInWallets: coinAmountSchema,
-  /** Ventas de coins acreditadas, por moneda (en centavos). */
-  revenue: z.array(
-    z.object({
-      currency: z.string().length(3),
-      purchases: z.number().int(),
-      priceCents: z.number().int(),
-    }),
-  ),
-  /** Devoluciones y contracargos con coins que no se pudieron recuperar. */
-  unrecovered: z.object({ purchases: z.number().int(), coins: coinAmountSchema }),
-  feePercent: z.number().int().min(0).max(100),
+  paidOrders: z.number().int(),
+  /** Total cobrado en pedidos pagados (centavos, moneda del sitio). */
+  revenueCents: z.number().int().nonnegative(),
+  currency: z.string().length(3),
+  /** Pedidos devueltos o con contracargo (las fotos se quitaron al comprador). */
+  refundedOrders: z.number().int(),
 });
 export type AdminOverview = z.infer<typeof adminOverviewSchema>;
 export const adminOverviewResponseSchema = z.object({ overview: adminOverviewSchema });
@@ -91,7 +81,7 @@ export const adminImageSchema = z.object({
   title: z.string(),
   status: z.enum(IMAGE_STATUSES),
   isPaid: z.boolean(),
-  priceCoins: z.number().int().nullable(),
+  priceCents: z.number().int().nullable(),
   /** Miniatura pública (con marca de agua si es paga). */
   thumbUrl: safeUrlSchema.nullable(),
   createdAt: z.iso.datetime(),
@@ -153,7 +143,7 @@ export const resolveReportInputSchema = z
   .strict();
 export type ResolveReportInput = z.infer<typeof resolveReportInputSchema>;
 
-// ---------------- Usuarios y ajustes de coins ----------------
+// ---------------- Usuarios ----------------
 
 export const adminUserQuerySchema = z.object({
   /** Email o usuario de fotógrafo (o parte). */
@@ -168,9 +158,9 @@ export const adminUserSchema = z.object({
   role: z.enum(USER_ROLES),
   emailVerified: z.boolean(),
   createdAt: z.iso.datetime(),
-  balanceCoins: coinAmountSchema,
   unlockCount: z.number().int(),
-  purchaseCount: z.number().int(),
+  /** Pedidos pagados. */
+  orderCount: z.number().int(),
   creator: z
     .object({ id: z.uuid(), handle: z.string(), displayName: z.string(), isActive: z.boolean() })
     .nullable(),
@@ -179,150 +169,42 @@ export type AdminUser = z.infer<typeof adminUserSchema>;
 export const adminUserListSchema = z.object({ items: z.array(adminUserSchema) });
 export const adminUserResponseSchema = z.object({ user: adminUserSchema });
 
-/** Tope de un ajuste manual, para frenar errores de tipeo (un cero de más). */
-export const MAX_ADJUSTMENT_COINS = 100_000;
-
-export const adjustmentInputSchema = z
-  .object({
-    /** Positivo = se suman coins; negativo = se quitan. Entero y nunca 0. */
-    amount: z
-      .number()
-      .int('Tiene que ser un número entero')
-      .min(-MAX_ADJUSTMENT_COINS, `Máximo ${String(MAX_ADJUSTMENT_COINS)} coins por ajuste`)
-      .max(MAX_ADJUSTMENT_COINS, `Máximo ${String(MAX_ADJUSTMENT_COINS)} coins por ajuste`)
-      .refine((value) => value !== 0, 'El ajuste no puede ser 0'),
-    note: adminNoteSchema,
-    /** La genera el panel una vez por formulario: un doble envío no ajusta dos veces. */
-    idempotencyKey: z.uuid(),
-  })
-  .strict();
-export type AdjustmentInput = z.infer<typeof adjustmentInputSchema>;
-
-export const adjustmentResponseSchema = z.object({
-  transactionId: z.uuid(),
-  balanceCoins: coinAmountSchema,
-  /** true si ese mismo ajuste ya se había aplicado (no se volvió a aplicar). */
-  alreadyApplied: z.boolean(),
-});
-export type AdjustmentResponse = z.infer<typeof adjustmentResponseSchema>;
-
 export const setCreatorActiveInputSchema = z
   .object({ isActive: z.boolean(), note: adminNoteSchema })
   .strict();
 export type SetCreatorActiveInput = z.infer<typeof setCreatorActiveInputSchema>;
 
-// ---------------- Compras ----------------
+// ---------------- Pedidos ----------------
 
-/**
- * Casos para revisar a mano:
- * - unrecovered: devolución o contracargo con coins que el usuario ya había gastado.
- * - partial_refund: devolución parcial (las coins no se tocaron).
- * - dispute_won: contracargo ganado (las coins se quitaron y no volvieron solas).
- */
-export const PURCHASE_REVIEWS = ['unrecovered', 'partial_refund', 'dispute_won'] as const;
-export type PurchaseReview = (typeof PURCHASE_REVIEWS)[number];
-
-export const adminPurchaseQuerySchema = z.object({
-  status: z.enum(COIN_PURCHASE_STATUSES).optional(),
-  /** Compras que el equipo tiene que mirar (ver PURCHASE_REVIEWS). */
-  review: z.enum(PURCHASE_REVIEWS).optional(),
+export const adminOrderQuerySchema = z.object({
+  status: z.enum(ORDER_STATUSES).optional(),
   /** Email del comprador (o parte). */
   q: searchText,
   ...cursorQuery,
 });
-export type AdminPurchaseQuery = z.infer<typeof adminPurchaseQuerySchema>;
+export type AdminOrderQuery = z.infer<typeof adminOrderQuerySchema>;
 
-export const adminPurchaseSchema = z.object({
+export const adminOrderSchema = z.object({
   id: z.uuid(),
-  status: z.enum(COIN_PURCHASE_STATUSES),
+  status: z.enum(ORDER_STATUSES),
   provider: z.string(),
   providerPaymentId: z.string().nullable(),
-  coins: z.number().int(),
-  priceCents: z.number().int(),
+  itemCount: z.number().int(),
+  subtotalCents: z.number().int(),
+  discountCents: z.number().int(),
+  totalCents: z.number().int(),
   currency: z.string().length(3),
   createdAt: z.iso.datetime(),
   paidAt: z.iso.datetime().nullable(),
   refundedAt: z.iso.datetime().nullable(),
-  unrecoveredCoins: z.number().int(),
-  /** Total devuelto en una devolución parcial (centavos). 0 si no hubo. */
-  refundedCents: z.number().int(),
-  disputeWonAt: z.iso.datetime().nullable(),
   user: z.object({ id: z.uuid(), email: z.string() }),
 });
-export type AdminPurchase = z.infer<typeof adminPurchaseSchema>;
-export const adminPurchasePageSchema = z.object({
-  items: z.array(adminPurchaseSchema),
+export type AdminOrder = z.infer<typeof adminOrderSchema>;
+export const adminOrderPageSchema = z.object({
+  items: z.array(adminOrderSchema),
   nextCursor: z.string().nullable(),
 });
-export type AdminPurchasePage = z.infer<typeof adminPurchasePageSchema>;
-
-// ---------------- Paquetes de coins ----------------
-
-export const adminPackageSchema = z.object({
-  id: z.uuid(),
-  name: z.string(),
-  coins: z.number().int().positive(),
-  priceCents: z.number().int().positive(),
-  currency: z.string().length(3),
-  isActive: z.boolean(),
-  sortOrder: z.number().int(),
-  purchaseCount: z.number().int(),
-});
-export type AdminPackage = z.infer<typeof adminPackageSchema>;
-export const adminPackageListSchema = z.object({ items: z.array(adminPackageSchema) });
-export const adminPackageResponseSchema = z.object({ package: adminPackageSchema });
-
-/** Datos editables de un paquete. Precio en centavos enteros. */
-const packageFieldsSchema = z
-  .object({
-    name: z.string().trim().min(1, 'Poné un nombre').max(60, 'Máximo 60 caracteres'),
-    coins: z
-      .number()
-      .int('Tiene que ser entero')
-      .positive('Tiene que ser mayor que 0')
-      .max(10_000_000),
-    priceCents: z
-      .number()
-      .int('Tiene que ser entero (en centavos)')
-      .positive('Tiene que ser mayor que 0')
-      .max(100_000_000_00),
-    currency: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^[A-Z]{3}$/, 'Código de 3 letras, p. ej. ARS'),
-    isActive: z.boolean(),
-    sortOrder: z.number().int().min(0).max(1000),
-  })
-  .strict();
-
-/** En monedas sin centavos (JPY, CLP…) el precio tiene que ser entero. */
-function checkPriceForCurrency(
-  value: { priceCents?: number | undefined; currency?: string | undefined },
-  ctx: z.RefinementCtx,
-): void {
-  if (value.priceCents === undefined || value.currency === undefined) return;
-  if (!isValidPriceForCurrency(value.priceCents, value.currency)) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['priceCents'],
-      message: wholeUnitsMessage(value.currency),
-    });
-  }
-}
-
-export const packageInputSchema = packageFieldsSchema.superRefine(checkPriceForCurrency);
-export type PackageInput = z.infer<typeof packageInputSchema>;
-
-/**
- * Si cambia solo el precio o solo la moneda, la combinación final se revisa en la API
- * (acá no se conoce el otro valor).
- */
-export const updatePackageInputSchema = packageFieldsSchema
-  .partial()
-  .refine((value) => Object.keys(value).length > 0, 'No hay cambios')
-  .superRefine(checkPriceForCurrency);
-export type UpdatePackageInput = z.infer<typeof updatePackageInputSchema>;
+export type AdminOrderPage = z.infer<typeof adminOrderPageSchema>;
 
 // ---------------- Registro de acciones ----------------
 

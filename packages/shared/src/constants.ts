@@ -6,20 +6,23 @@ export type UserRole = (typeof USER_ROLES)[number];
 export const IMAGE_STATUSES = ['PROCESSING', 'PUBLISHED', 'HIDDEN', 'REMOVED'] as const;
 export type ImageStatus = (typeof IMAGE_STATUSES)[number];
 
-export const COIN_TRANSACTION_TYPES = [
-  'PURCHASE',
-  'UNLOCK_SPEND',
-  'UNLOCK_EARN',
-  'FEE',
-  'REFUND',
-  'ADJUSTMENT',
-  'PAYOUT',
-  'PURCHASE_REVERSAL',
-] as const;
-export type CoinTransactionType = (typeof COIN_TRANSACTION_TYPES)[number];
+export const ORDER_STATUSES = ['PENDING', 'PAID', 'FAILED', 'REFUNDED'] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-export const COIN_PURCHASE_STATUSES = ['PENDING', 'PAID', 'FAILED', 'REFUNDED'] as const;
-export type CoinPurchaseStatus = (typeof COIN_PURCHASE_STATUSES)[number];
+/**
+ * Lugares de la web donde el dueño pone sus fotos (panel > Tu web):
+ * wall = copias de la galería 3D del inicio, coverage = foto de "Cobertura de eventos",
+ * sport = fotos de "Deportes que cubro" (con su deporte en `label`), auth = foto de ingreso/registro.
+ */
+export const SITE_IMAGE_SLOTS = ['wall', 'coverage', 'sport', 'auth'] as const;
+export type SiteImageSlot = (typeof SITE_IMAGE_SLOTS)[number];
+/** Cuántas fotos entran en cada lugar. */
+export const SITE_IMAGE_LIMITS: Record<SiteImageSlot, number> = {
+  wall: 12,
+  coverage: 1,
+  sport: 8,
+  auth: 1,
+};
 
 export const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export type AllowedImageMimeType = (typeof ALLOWED_IMAGE_MIME_TYPES)[number];
