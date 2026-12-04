@@ -1,73 +1,76 @@
 import type { PublicAlbum } from '@app/shared';
-import { ArrowUpRight, Images } from 'lucide-react';
-import { m, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
-import type { PointerEvent } from 'react';
+import { ArrowRight, Images } from 'lucide-react';
 import { Link } from 'react-router';
+import { Uncover } from '../../components/motion/Reveal';
 import { formatEventDate } from './format';
 
-const MotionLink = m.create(Link);
-const TILT_DEG = 7;
-const SPRING = { stiffness: 220, damping: 22, mass: 0.6 };
+const count = new Intl.NumberFormat('es-AR');
 
 /**
- * Tarjeta de un evento que se inclina en 3D hacia el puntero (solo transform). Con reduced
- * motion o en pantallas táctiles no se inclina: el puntero no "flota" sobre la tarjeta.
+ * Un evento colgado en la pared: la portada como copia enmarcada (paspartú blanco, sombra suave
+ * del riel) y debajo su cartela. Al entrar en pantalla la copia se descubre de abajo hacia
+ * arriba; al pasar el mouse se separa apenas de la pared. `feature` la cuelga más grande.
  */
-export function AlbumCard({ album, priority = false }: { album: PublicAlbum; priority?: boolean }) {
-  const reduced = useReducedMotion();
-  const px = useMotionValue(0.5);
-  const py = useMotionValue(0.5);
-  const rotateY = useSpring(useTransform(px, [0, 1], [-TILT_DEG, TILT_DEG]), SPRING);
-  const rotateX = useSpring(useTransform(py, [0, 1], [TILT_DEG, -TILT_DEG]), SPRING);
-
-  function track(event: PointerEvent<HTMLAnchorElement>) {
-    if (reduced || event.pointerType !== 'mouse') return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    px.set((event.clientX - rect.left) / rect.width);
-    py.set((event.clientY - rect.top) / rect.height);
-  }
-  function reset() {
-    px.set(0.5);
-    py.set(0.5);
-  }
-
-  const count = `${String(album.imageCount)} ${album.imageCount === 1 ? 'foto' : 'fotos'}`;
+export function AlbumCard({
+  album,
+  priority = false,
+  feature = false,
+  delay = 0,
+}: {
+  album: PublicAlbum;
+  priority?: boolean;
+  feature?: boolean;
+  delay?: number;
+}) {
+  const photos =
+    album.imageCount > 0
+      ? `${count.format(album.imageCount)} ${album.imageCount === 1 ? 'foto' : 'fotos'}`
+      : 'Próximamente';
 
   return (
-    <MotionLink
-      to={`/eventos/${album.slug}`}
-      onPointerMove={track}
-      onPointerLeave={reset}
-      style={reduced ? {} : { rotateX, rotateY, transformPerspective: 900 }}
-      className="group block rounded-card outline-offset-4"
-    >
-      <span className="relative block aspect-[4/3] overflow-hidden rounded-card border border-line bg-paper-sunken transition-[border-color,box-shadow] duration-300 group-hover:border-neon group-hover:shadow-[0_18px_40px_-18px_var(--color-club)]">
-        {album.coverUrl ? (
-          <img
-            src={album.coverUrl}
-            alt=""
-            loading={priority ? 'eager' : 'lazy'}
-            decoding="async"
-            className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.05]"
-          />
-        ) : (
-          <span className="grid size-full place-items-center text-ink-muted">
-            <Images aria-hidden className="size-10" />
+    <Link to={`/eventos/${album.slug}`} className="group block outline-offset-8">
+      <Uncover
+        from="bottom"
+        delay={delay}
+        innerClassName="block bg-paper-raised p-[clamp(0.6rem,1.6vw,1.1rem)] shadow-[0_14px_30px_-22px_oklch(0_0_0/0.55)] ring-1 ring-line transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-expo)] group-hover:-translate-y-1 group-hover:shadow-[0_26px_44px_-24px_oklch(0_0_0/0.55)]"
+      >
+        <span
+          className={`relative block overflow-hidden bg-paper-sunken ${feature ? 'aspect-[3/2]' : 'aspect-[4/3]'}`}
+        >
+          {album.coverUrl ? (
+            <img
+              src={album.coverUrl}
+              alt=""
+              loading={priority ? 'eager' : 'lazy'}
+              decoding="async"
+              className="size-full object-cover transition-transform duration-[900ms] ease-[var(--ease-out-expo)] group-hover:scale-[1.03]"
+            />
+          ) : (
+            <span className="flex size-full flex-col items-center justify-center gap-3 text-ink-muted">
+              <Images aria-hidden className="size-8" />
+              <span className="text-sm">Las fotos se publican después del evento</span>
+            </span>
+          )}
+        </span>
+      </Uncover>
+      {/* Cartela: título, fecha y cantidad de fotos, como en la pared de una muestra. */}
+      <span className="mt-4 flex items-start justify-between gap-4">
+        <span className="min-w-0">
+          <span
+            className={`block display ${feature ? 'text-[clamp(1.6rem,2.6vw,2.4rem)]' : 'text-xl'} decoration-1 underline-offset-[5px] group-hover:underline`}
+          >
+            {album.title}
           </span>
-        )}
-        <span className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-night/70 text-ink opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-          <ArrowUpRight aria-hidden className="size-5" />
+          <span className="mt-1.5 flex flex-wrap gap-x-3 text-sm text-ink-soft">
+            {album.eventDate && <span>{formatEventDate(album.eventDate)}</span>}
+            <span className="tabular-nums">{photos}</span>
+          </span>
         </span>
+        <ArrowRight
+          aria-hidden
+          className="mt-1 size-5 shrink-0 text-ink-muted transition-transform duration-300 group-hover:translate-x-1 group-hover:text-ink"
+        />
       </span>
-      <span className="mt-4 block min-w-0">
-        <span className="block truncate text-2xl display leading-tight group-hover:text-neon">
-          {album.title}
-        </span>
-        <span className="mt-1.5 flex flex-wrap gap-x-3 text-sm text-ink-soft">
-          {album.eventDate && <span>{formatEventDate(album.eventDate)}</span>}
-          <span className="tabular-nums">{album.imageCount > 0 ? count : 'Próximamente'}</span>
-        </span>
-      </span>
-    </MotionLink>
+    </Link>
   );
 }

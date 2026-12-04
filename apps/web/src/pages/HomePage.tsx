@@ -1,182 +1,512 @@
-import { ArrowRight, MessageCircle } from 'lucide-react';
-import { m, useReducedMotion } from 'motion/react';
-import { Component, lazy, type ReactNode, Suspense, useEffect } from 'react';
-import { useLocation } from 'react-router';
-import { Reveal, StaggerItem } from '../components/motion/Reveal';
+import type { PublicAlbum } from '@app/shared';
+import { ArrowDown, ArrowRight, MessageCircle, Search } from 'lucide-react';
+import {
+  m,
+  type MotionValue,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'motion/react';
+import {
+  Component,
+  lazy,
+  type ReactNode,
+  type SubmitEvent,
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { Reveal, Uncover } from '../components/motion/Reveal';
 import { ButtonLink } from '../components/ui/Button';
 import { buttonClasses } from '../components/ui/button-styles';
 import { Container, SectionHeading } from '../components/ui/Layout';
 import { EmptyState, ErrorState } from '../components/ui/States';
 import { BRAND_NAME } from '../config/brand';
+import { SPORTS, STOCK, type StockPhoto, WALL_FILL } from '../config/stock-photos';
 import { AlbumCard } from '../features/albums/AlbumCard';
+import { formatEventDate } from '../features/albums/format';
 import { useAlbums } from '../features/albums/use-albums';
+import type { WallPrint } from '../features/home/GalleryWalk';
 import { useSite, whatsappLink } from '../features/site/use-site';
 import { errorMessage } from '../lib/api-client';
-import { revealItem, stagger, useEntrance } from '../lib/motion';
-import { useGridColumns } from '../lib/use-grid-columns';
+import { DURATION, EASE_OUT, IN_VIEW_ONCE, revealItem, stagger, useEntrance } from '../lib/motion';
 
-// La escena 3D (three.js) se baja aparte y después del texto: no frena la primera pintura.
-const PhotoRing = lazy(() => import('../features/home/PhotoRing'));
+// La sala 3D (three.js) se baja aparte y después del texto: no frena la primera pintura.
+const GalleryWalk = lazy(() => import('../features/home/GalleryWalk'));
+
+/** Copias mínimas en la pared: si hay menos eventos, se completa con fotos ilustrativas. */
+const MIN_PRINTS = 6;
+const count = new Intl.NumberFormat('es-AR');
 
 export function HomePage() {
   const location = useLocation();
   const albumsLoaded = useAlbums().isSuccess;
 
-  // Los enlaces "/#eventos" llevan a la lista cuando ya cargó (si no, el scroll queda corto).
+  // Los enlaces "/#sala" llevan a su sección cuando la lista ya cargó (si no, el scroll queda corto).
   useEffect(() => {
-    if (location.hash === '#eventos' && albumsLoaded) {
-      document.getElementById('eventos')?.scrollIntoView({ behavior: 'smooth' });
-    }
+    const id = location.hash.slice(1);
+    if (id && albumsLoaded) document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
   }, [location.hash, albumsLoaded]);
 
   return (
     <>
-      <title>{`${BRAND_NAME}: fotos de tus eventos`}</title>
-      <Hero />
-      <Container className="mt-20 space-y-10">
-        <Reveal>
-          <SectionHeading id="eventos">Eventos</SectionHeading>
-        </Reveal>
-        <AlbumList />
-      </Container>
+      <title>{`${BRAND_NAME}: fotos de tus partidos y eventos`}</title>
+      <GalleryHero />
+      <Events />
+      <Coverage />
       <HowToBuy />
-      <WhatsAppBand />
     </>
   );
 }
 
-function Hero() {
-  const site = useSite().data;
+/* ───────────────────────── La muestra (hero 3D) ───────────────────────── */
+
+function usePrints(albums: PublicAlbum[]): WallPrint[] {
+  return useMemo(() => {
+    const own: WallPrint[] = albums
+      .filter((album) => album.coverUrl)
+      .map((album) => ({
+        key: album.id,
+        url: album.coverUrl,
+        title: album.title,
+        meta: [
+          album.eventDate && formatEventDate(album.eventDate),
+          album.imageCount > 0 ? `${count.format(album.imageCount)} fotos` : 'Próximamente',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        href: `/eventos/${album.slug}`,
+      }));
+    const fill = WALL_FILL.slice(0, Math.max(0, MIN_PRINTS - own.length)).map(
+      (photo, i): WallPrint => ({
+        key: `stock-${String(i)}`,
+        url: photo.src,
+        title: photo.sport,
+        meta: 'Foto ilustrativa',
+        href: '/#servicios',
+      }),
+    );
+    return [...own, ...fill];
+  }, [albums]);
+}
+
+/**
+ * Primera pantalla: la sala queda fija mientras la cámara camina por la galería con el scroll.
+ * El texto y el buscador de eventos están siempre a mano a la izquierda; abajo a la derecha, la
+ * cartela de la copia en foco (el mismo contenido de la escena, accesible).
+ */
+function GalleryHero() {
   const albums = useAlbums().data?.items ?? [];
+  const prints = usePrints(albums);
   const reduced = useReducedMotion() ?? false;
-  const initial = useEntrance();
-  const covers = albums.flatMap((album) => (album.coverUrl ? [album.coverUrl] : [])).slice(0, 8);
+  const navigate = useNavigate();
+  const track = useRef<HTMLElement>(null);
+  const [focus, setFocus] = useState(0);
+  const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
+  const current = prints[focus];
+
+  // Un tramo de scroll por copia: la caminata dura lo que la pared.
+  const height = reduced
+    ? undefined
+    : `calc(100svh + ${String(Math.max(prints.length - 1, 1) * 38)}svh)`;
 
   return (
-    <section className="relative isolate overflow-hidden bg-aurora">
-      {/* La escena va detrás; un velo del color del fondo mantiene legible el texto. */}
-      <div className="absolute inset-0 -z-10 lg:left-[30%]">
-        <Scene3DBoundary>
-          <Suspense fallback={null}>
-            <PhotoRing urls={covers} reduced={reduced} />
-          </Suspense>
-        </Scene3DBoundary>
+    <section ref={track} aria-labelledby="muestra-titulo" style={{ height }} className="relative">
+      <div className="sticky top-16 h-[calc(100svh-4rem)] min-h-[34rem] overflow-hidden bg-paper">
+        <div className="absolute inset-0">
+          <SceneBoundary>
+            <Suspense fallback={<WallFallback />}>
+              <GalleryWalk
+                prints={prints}
+                progress={scrollYProgress}
+                reduced={reduced}
+                onFocus={setFocus}
+                onSelect={(href) => void navigate(href)}
+              />
+            </Suspense>
+          </SceneBoundary>
+        </div>
+        {/* Velo de pared detrás del texto: legible sobre cualquier copia. */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,var(--color-paper)_40%,transparent_72%)] lg:bg-[linear-gradient(90deg,var(--color-paper)_30%,oklch(0.966_0.002_95/0.6)_44%,transparent_60%)]"
+        />
+        <Container className="pointer-events-none relative flex h-full flex-col justify-between py-8 sm:py-12">
+          <HeroCopy />
+          <div className="flex items-end justify-between gap-6">
+            {!reduced && <WalkHint progress={scrollYProgress} total={prints.length} />}
+            {current && <FocusCartela print={current} index={focus} total={prints.length} />}
+          </div>
+        </Container>
       </div>
-      <div
-        aria-hidden
-        className="absolute inset-0 -z-10 bg-paper/70 lg:bg-transparent lg:bg-[linear-gradient(90deg,var(--color-paper)_28%,transparent_62%)]"
-      />
-      <Container className="grid min-h-[min(86svh,50rem)] content-center py-20">
-        {/* El titular se pinta de entrada (LCP); entran después el texto y los botones. */}
-        <m.div
-          variants={stagger(0.08, 0.05)}
-          initial={initial}
-          animate="visible"
-          className="max-w-2xl"
-        >
-          <h1 className="text-[clamp(2.75rem,7.4vw,5.75rem)] display">
-            Tus fotos del evento, en <span className="text-neon">alta</span>.
-          </h1>
-          <m.p variants={revealItem} className="mt-6 max-w-xl text-lg text-ink-soft">
-            Buscá tu partido, mirá todas las fotos gratis con marca de agua y llevate las tuyas en
-            calidad original.
-          </m.p>
-          <m.div variants={revealItem} className="mt-9 flex flex-wrap gap-3">
-            <ButtonLink
-              to="/#eventos"
-              size="lg"
-              icon={<ArrowRight aria-hidden className="size-5" />}
-            >
-              Ver eventos
-            </ButtonLink>
-            {site?.whatsappNumber && (
-              <a
-                href={whatsappLink(
-                  site.whatsappNumber,
-                  'Hola! Tengo una consulta sobre las fotos.',
-                )}
-                target="_blank"
-                rel="noreferrer"
-                className={buttonClasses('outline', 'lg')}
-              >
-                <MessageCircle aria-hidden className="size-5" />
-                Consultar por WhatsApp
-              </a>
-            )}
-          </m.div>
-        </m.div>
-      </Container>
     </section>
   );
 }
 
-/** Si el navegador no tiene WebGL (o una foto no carga), el hero queda sin escena, sin error. */
-class Scene3DBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+function HeroCopy() {
+  const initial = useEntrance();
+  return (
+    <m.div
+      variants={stagger(0.08, 0.1)}
+      initial={initial}
+      animate="visible"
+      className="pointer-events-auto max-w-[34rem]"
+    >
+      {/* El titular se pinta de entrada (LCP); entran después la bajada y el buscador. */}
+      <h1 id="muestra-titulo" className="text-[clamp(2.6rem,6vw,5.25rem)] display">
+        Cada evento, una muestra.
+      </h1>
+      <m.p
+        variants={revealItem}
+        className="mt-5 max-w-[30rem] text-lg leading-relaxed text-ink-soft"
+      >
+        Recorré la galería de tu partido, mirá todas las fotos gratis y llevate las tuyas en calidad
+        original.
+      </m.p>
+      <m.div variants={revealItem} className="mt-8">
+        <EventSearch />
+      </m.div>
+      <m.p variants={revealItem} className="mt-5 text-sm text-ink-soft">
+        ¿Organizás un partido o un torneo?{' '}
+        <Link to="/#servicios" className="font-semibold text-ink underline underline-offset-4">
+          Contratá la cobertura
+        </Link>
+      </m.p>
+    </m.div>
+  );
+}
+
+const normalize = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+/**
+ * Buscador de eventos: filtra mientras escribís y muestra hasta cinco coincidencias como
+ * enlaces. Enter abre la primera; sin coincidencias, lleva a la lista completa.
+ */
+function EventSearch() {
+  const albums = useAlbums().data?.items ?? [];
+  const navigate = useNavigate();
+  const [q, setQ] = useState('');
+  const inputId = useId();
+  const resultsId = useId();
+  const term = normalize(q.trim());
+  const matches = term
+    ? albums
+        .filter((a) => normalize(`${a.title} ${a.description ?? ''}`).includes(term))
+        .slice(0, 5)
+    : [];
+
+  function onSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const first = matches[0];
+    void navigate(first ? `/eventos/${first.slug}` : '/#eventos');
+  }
+
+  return (
+    <form role="search" onSubmit={onSubmit} className="relative">
+      <label htmlFor={inputId} className="sr-only">
+        Buscá tu evento
+      </label>
+      <div className="flex h-14 border border-ink bg-paper-raised shadow-[0_10px_24px_-18px_oklch(0_0_0/0.5)]">
+        <Search aria-hidden className="ml-4 size-5 self-center text-ink-muted" />
+        <input
+          id={inputId}
+          type="search"
+          value={q}
+          onChange={(event) => {
+            setQ(event.target.value);
+          }}
+          placeholder="Club, torneo o fecha"
+          autoComplete="off"
+          aria-describedby={term ? resultsId : undefined}
+          className="min-w-0 flex-1 bg-transparent px-3 text-base text-ink placeholder:text-ink-muted focus:outline-none"
+        />
+        <button
+          type="submit"
+          className="bg-club px-5 font-semibold text-paper-raised hover:bg-club-deep sm:px-7"
+        >
+          Buscar
+        </button>
+      </div>
+      {term && (
+        <div
+          id={resultsId}
+          className="absolute inset-x-0 top-full z-10 border border-t-0 border-ink bg-paper-raised shadow-[0_18px_34px_-20px_oklch(0_0_0/0.5)]"
+        >
+          {matches.length > 0 ? (
+            <ul>
+              {matches.map((album) => (
+                <li key={album.id}>
+                  <Link
+                    to={`/eventos/${album.slug}`}
+                    className="flex items-baseline justify-between gap-4 px-4 py-3 hover:bg-paper-sunken"
+                  >
+                    <span className="truncate font-semibold">{album.title}</span>
+                    {album.eventDate && (
+                      <span className="shrink-0 text-sm text-ink-soft">
+                        {formatEventDate(album.eventDate)}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-4 py-3 text-sm text-ink-soft">
+              No encontramos “{q.trim()}”. Probá con el club o la fecha.
+            </p>
+          )}
+        </div>
+      )}
+    </form>
+  );
+}
+
+/** La cartela de la copia en foco: título, datos y el enlace a su sala. */
+function FocusCartela({ print, index, total }: { print: WallPrint; index: number; total: number }) {
+  return (
+    <m.div
+      key={print.key}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: DURATION.base, ease: EASE_OUT }}
+      className="pointer-events-auto ml-auto w-[min(100%,20rem)] border border-line bg-paper-raised p-4 shadow-[0_14px_30px_-22px_oklch(0_0_0/0.6)]"
+    >
+      <p className="text-xs text-ink-muted tabular-nums">
+        {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
+      </p>
+      <p className="mt-1 text-lg leading-snug font-semibold">{print.title}</p>
+      <p className="mt-1 text-sm text-ink-soft">{print.meta}</p>
+      {print.href && (
+        <Link
+          to={print.href}
+          className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
+        >
+          {print.href.startsWith('/eventos/') ? 'Entrar al evento' : 'Ver la cobertura'}
+          <ArrowRight aria-hidden className="size-4" />
+        </Link>
+      )}
+    </m.div>
+  );
+}
+
+/** Indicación de recorrido: una línea que se llena a medida que caminás la sala. */
+function WalkHint({ progress, total }: { progress: MotionValue<number>; total: number }) {
+  const scaleX = useSpring(progress, { stiffness: 140, damping: 30 });
+  return (
+    <div className="hidden w-56 sm:block">
+      <p className="flex items-center gap-2 text-sm font-semibold text-ink-soft">
+        <ArrowDown aria-hidden className="size-4" />
+        Bajá para recorrer la muestra
+      </p>
+      <div className="mt-3 h-px bg-line">
+        <m.div style={{ scaleX }} className="h-px origin-left bg-ink" />
+      </div>
+      <p className="mt-2 text-xs text-ink-muted tabular-nums">{total} copias en la pared</p>
+    </div>
+  );
+}
+
+/** Mientras baja three.js: la pared vacía, sin saltos de layout. */
+function WallFallback() {
+  return <div className="size-full bg-[linear-gradient(90deg,var(--color-paper),#e6e5e1)]" />;
+}
+
+/** Sin WebGL (o si falla), la sala queda como pared lisa: el texto y la cartela siguen. */
+class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
   override render() {
-    return this.state.failed ? null : this.props.children;
+    return this.state.failed ? <WallFallback /> : this.props.children;
   }
 }
 
-function AlbumList() {
-  const albums = useAlbums();
-  const columns = useGridColumns(
-    [
-      [1280, 3],
-      [640, 2],
-    ],
-    1,
-  );
+/* ───────────────────────── Eventos ───────────────────────── */
 
-  if (albums.isPending) {
-    return (
-      <ul
-        aria-label="Cargando eventos"
-        className="grid gap-x-6 gap-y-12 sm:grid-cols-2 xl:grid-cols-3"
-      >
-        {Array.from({ length: 3 }, (_, i) => (
-          <li key={i}>
-            <div className="aspect-[4/3] animate-pulse rounded-card bg-paper-sunken" />
-            <div className="mt-4 h-7 w-2/3 rounded bg-paper-sunken" />
+function Events() {
+  const albums = useAlbums();
+  const items = albums.data?.items ?? [];
+  // Cuelga grande el evento más nuevo que ya tiene portada; uno sin fotos no puede ser la obra principal.
+  const first = items.find((album) => album.coverUrl) ?? items[0];
+  const rest = items.filter((album) => album !== first);
+
+  return (
+    <section id="eventos" aria-labelledby="eventos-titulo" className="mt-24 scroll-mt-20 sm:mt-32">
+      <Container className="space-y-12">
+        <Reveal>
+          <SectionHeading
+            id="eventos-titulo"
+            aside={
+              albums.isSuccess && items.length > 0
+                ? `${String(items.length)} ${items.length === 1 ? 'evento' : 'eventos'}`
+                : undefined
+            }
+          >
+            Eventos
+          </SectionHeading>
+        </Reveal>
+        {albums.isPending ? (
+          <div aria-label="Cargando eventos" className="grid gap-x-10 gap-y-14 md:grid-cols-2">
+            {Array.from({ length: 2 }, (_, i) => (
+              <div key={i} className="bg-paper-raised p-4 ring-1 ring-line">
+                <div className="aspect-[4/3] animate-pulse bg-paper-sunken" />
+              </div>
+            ))}
+          </div>
+        ) : albums.isError ? (
+          <ErrorState message={errorMessage(albums.error)} onRetry={() => void albums.refetch()} />
+        ) : !first ? (
+          <EmptyState title="Todavía no hay eventos">
+            Cuando se publiquen las fotos de un evento, van a aparecer acá.
+          </EmptyState>
+        ) : (
+          <>
+            {/* El más nuevo cuelga solo y más grande: el calendario es la profundidad. */}
+            <div className="grid items-end gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+              <AlbumCard album={first} feature priority />
+              <p className="max-w-sm text-ink-soft lg:pb-28">
+                El último evento con fotos. Entrá, buscá tus fotos y desbloqueá las que quieras en
+                calidad original.
+              </p>
+            </div>
+            {rest.length > 0 && (
+              <ul className="grid gap-x-10 gap-y-16 sm:grid-cols-2 xl:grid-cols-3">
+                {rest.map((album, i) => (
+                  <li key={album.id} className="min-w-0">
+                    <AlbumCard album={album} delay={(i % 3) * 0.08} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </Container>
+    </section>
+  );
+}
+
+/* ───────────────────────── Cobertura (servicios) ───────────────────────── */
+
+function Coverage() {
+  const site = useSite().data;
+  return (
+    <section
+      id="servicios"
+      aria-labelledby="servicios-titulo"
+      className="mt-32 scroll-mt-20 sm:mt-40"
+    >
+      <Container className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-20">
+        <FramedStock photo={STOCK.fotografoCancha} className="aspect-[4/5]" />
+        <Reveal>
+          <h2 id="servicios-titulo" className="text-[clamp(2rem,4.2vw,3.5rem)] display">
+            Cobertura de partidos, torneos y eventos.
+          </h2>
+          <p className="mt-6 max-w-[36rem] text-lg leading-relaxed text-ink-soft">
+            Voy a la cancha, cubro el evento completo y publico todas las fotos en su propia sala de
+            esta web. Cada jugador y cada familia busca las suyas y se las lleva en calidad
+            original, sin que el club tenga que organizar nada.
+          </p>
+          <dl className="mt-10 grid gap-x-10 gap-y-6 border-t border-line pt-8 sm:grid-cols-2">
+            <div>
+              <dt className="font-semibold">Para clubes y organizadores</dt>
+              <dd className="mt-1 text-ink-soft">
+                Partidos de liga, finales, torneos, encuentros y carreras.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold">Para jugadores y familias</dt>
+              <dd className="mt-1 text-ink-soft">
+                Todas las fotos se ven gratis con marca de agua; pagás solo las que te llevás.
+              </dd>
+            </div>
+          </dl>
+          <div className="mt-10 flex flex-wrap gap-3">
+            {site?.whatsappNumber && (
+              <a
+                href={whatsappLink(
+                  site.whatsappNumber,
+                  'Hola! Quiero consultar por la cobertura de un evento.',
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className={buttonClasses('primary', 'lg')}
+              >
+                <MessageCircle aria-hidden className="size-5" />
+                Pedir una cobertura
+              </a>
+            )}
+            <ButtonLink to="/#eventos" variant="outline" size="lg">
+              Ver eventos publicados
+            </ButtonLink>
+          </div>
+        </Reveal>
+      </Container>
+      <SportsCorridor />
+    </section>
+  );
+}
+
+/**
+ * El pasillo de deportes: una fila de copias que se desliza en horizontal mientras bajás
+ * (el mismo gesto de caminar la sala, ahora de costado). Fotos ilustrativas.
+ */
+function SportsCorridor() {
+  const ref = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
+  const x = useTransform(scrollYProgress, [0, 1], ['4%', '-30%']);
+  return (
+    <div ref={ref} className="mt-24 overflow-hidden py-4 sm:mt-32">
+      <Container>
+        <h3 className="text-2xl display">Deportes que cubro</h3>
+      </Container>
+      <m.ul style={reduced ? {} : { x }} className="mt-8 flex w-max gap-8 px-4 sm:px-6 lg:px-10">
+        {SPORTS.map((photo) => (
+          <li key={photo.src} className="w-[min(72vw,24rem)] shrink-0">
+            <FramedStock photo={photo} className="aspect-[4/3]" />
+            <p className="mt-3 flex items-baseline justify-between gap-3">
+              <span className="font-semibold">{photo.sport}</span>
+              <span className="text-xs text-ink-muted">Foto ilustrativa</span>
+            </p>
           </li>
         ))}
-      </ul>
-    );
-  }
-  if (albums.isError) {
-    return (
-      <ErrorState message={errorMessage(albums.error)} onRetry={() => void albums.refetch()} />
-    );
-  }
-  if (albums.data.items.length === 0) {
-    return (
-      <EmptyState title="Todavía no hay eventos">
-        Cuando se publiquen las fotos de un evento, van a aparecer acá.
-      </EmptyState>
-    );
-  }
-  return (
-    <ul className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">
-      {albums.data.items.map((album, index) => (
-        <StaggerItem key={album.id} index={index} columns={columns} className="min-w-0">
-          <AlbumCard album={album} priority={index < columns} />
-        </StaggerItem>
-      ))}
-    </ul>
+      </m.ul>
+    </div>
   );
 }
+
+/** Copia enmarcada de una foto de stock (provisoria), que se descubre al entrar en pantalla. */
+function FramedStock({ photo, className = '' }: { photo: StockPhoto; className?: string }) {
+  return (
+    <Uncover innerClassName="bg-paper-raised p-3 shadow-[0_14px_30px_-22px_oklch(0_0_0/0.55)] ring-1 ring-line sm:p-4">
+      <img
+        src={photo.src}
+        alt={photo.alt}
+        title={`Foto ilustrativa: ${photo.author}`}
+        loading="lazy"
+        decoding="async"
+        className={`w-full bg-paper-sunken object-cover ${className}`}
+      />
+    </Uncover>
+  );
+}
+
+/* ───────────────────────── Cómo comprar ───────────────────────── */
 
 const STEPS = [
   {
-    title: 'Buscá tu evento',
-    text: 'Entrá al evento y mirá todas las fotos gratis, con marca de agua.',
+    title: 'Encontrá tu evento',
+    text: 'Entrá a la sala de tu partido y mirá todas las fotos gratis, con marca de agua.',
   },
   {
     title: 'Cargá coins por transferencia',
-    text: 'Elegís un paquete, transferís al alias y apenas el fotógrafo ve la transferencia, las coins aparecen en tu billetera.',
+    text: 'Elegís un paquete, transferís al alias y, cuando el fotógrafo ve la transferencia, las coins aparecen en tu billetera.',
   },
   {
     title: 'Desbloqueá tus fotos',
@@ -184,58 +514,38 @@ const STEPS = [
   },
 ] as const;
 
+/** Texto de sala: los tres pasos en orden (el número importa), como vinilo sobre la pared. */
 function HowToBuy() {
-  const columns = useGridColumns([[768, 3]], 1);
+  const initial = useEntrance();
   return (
-    <Container className="mt-28 space-y-10">
-      <Reveal>
-        <SectionHeading>Cómo comprar</SectionHeading>
-      </Reveal>
-      {/* Los pasos van en orden (el número importa): una línea de neón los une en pantallas
-          anchas, como una pista. */}
-      <ol className="relative grid gap-10 md:grid-cols-3 md:gap-8">
-        <span
-          aria-hidden
-          className="absolute top-6 right-[16%] left-[16%] hidden h-px bg-[linear-gradient(90deg,var(--color-club),var(--color-neon))] md:block"
-        />
-        {STEPS.map((step, i) => (
-          <StaggerItem key={step.title} index={i} columns={columns} step={0.1} className="relative">
-            <span className="relative grid size-12 place-items-center rounded-full border border-neon bg-paper text-xl numeral text-neon">
-              {i + 1}
-            </span>
-            <h3 className="mt-5 text-xl font-bold">{step.title}</h3>
-            <p className="mt-2 max-w-sm text-ink-soft">{step.text}</p>
-          </StaggerItem>
-        ))}
-      </ol>
-    </Container>
-  );
-}
-
-function WhatsAppBand() {
-  const site = useSite().data;
-  if (!site?.whatsappNumber) return null;
-  return (
-    <Container className="mt-28">
-      <Reveal className="relative isolate overflow-hidden rounded-card border border-line px-6 py-12 bg-aurora sm:px-12">
-        <div className="flex flex-wrap items-center justify-between gap-6">
-          <div className="max-w-xl">
-            <h2 className="text-3xl display sm:text-4xl">¿Dudas con una foto o con tu pago?</h2>
-            <p className="mt-3 text-ink-soft">
-              Escribinos por WhatsApp y te respondemos personalmente.
-            </p>
-          </div>
-          <a
-            href={whatsappLink(site.whatsappNumber, 'Hola! Tengo una consulta sobre las fotos.')}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonClasses('primary', 'lg')}
-          >
-            <MessageCircle aria-hidden className="size-5" />
-            Escribir por WhatsApp
-          </a>
-        </div>
-      </Reveal>
-    </Container>
+    <section
+      id="como-comprar"
+      aria-labelledby="como-comprar-titulo"
+      className="mt-32 scroll-mt-20 sm:mt-40"
+    >
+      <Container>
+        <Reveal>
+          <SectionHeading id="como-comprar-titulo">Cómo comprar</SectionHeading>
+        </Reveal>
+        <ol className="mt-12 grid gap-12 md:grid-cols-3 md:gap-10">
+          {STEPS.map((step, i) => (
+            <m.li
+              key={step.title}
+              initial={initial}
+              whileInView="visible"
+              viewport={IN_VIEW_ONCE}
+              variants={revealItem}
+              transition={{ delay: i * 0.08 }}
+            >
+              <span className="block text-[4.5rem] leading-none font-[250] text-ink-muted tabular-nums">
+                {i + 1}
+              </span>
+              <h3 className="mt-4 text-xl font-semibold">{step.title}</h3>
+              <p className="mt-2 max-w-sm leading-relaxed text-ink-soft">{step.text}</p>
+            </m.li>
+          ))}
+        </ol>
+      </Container>
+    </section>
   );
 }

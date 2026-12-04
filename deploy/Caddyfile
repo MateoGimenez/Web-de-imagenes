@@ -20,7 +20,7 @@
 		Cross-Origin-Opener-Policy "same-origin"
 		# Las fotos llegan con URLs firmadas del bucket (IMAGES_ORIGIN) y, si está activo, las vistas
 		# previas protegidas del CDN (PREVIEWS_CDN_ORIGIN). Nada de scripts de terceros.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: {$IMAGES_ORIGIN} {$PREVIEWS_CDN_ORIGIN}; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: {$IMAGES_ORIGIN} {$PREVIEWS_CDN_ORIGIN} https://images.unsplash.com https://images.pexels.com; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		-Server
 	}
 
