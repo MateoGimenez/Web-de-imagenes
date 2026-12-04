@@ -57,7 +57,7 @@ export function MyPhotosPage() {
         ) : items.length === 0 ? (
           <EmptyState
             title="Todavía no desbloqueaste fotos"
-            action={<ButtonLink to="/#fotografos">Buscar fotógrafos</ButtonLink>}
+            action={<ButtonLink to="/#eventos">Ver eventos</ButtonLink>}
           >
             Cuando desbloquees una foto, va a quedar guardada acá.
           </EmptyState>
