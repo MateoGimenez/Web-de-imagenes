@@ -16,9 +16,9 @@ export function Chip({ label, className }: { label: string; className: string })
 /** Filas "esqueleto" mientras carga una planilla (mismo alto que las reales). */
 export function SheetSkeleton({ rows = 4 }: { rows?: number }) {
   return (
-    <ul aria-busy className="border-t-[3px] border-ink" aria-label="Cargando">
+    <ul aria-busy className="border-t border-line" aria-label="Cargando">
       {Array.from({ length: rows }, (_, i) => (
-        <li key={i} className="flex items-center gap-4 border-b-2 border-rule py-4">
+        <li key={i} className="flex items-center gap-4 border-b border-rule py-4">
           <span className="aspect-[3/2] w-20 shrink-0 bg-paper-sunken motion-safe:animate-pulse" />
           <span className="h-4 w-1/3 bg-paper-sunken motion-safe:animate-pulse" />
           <span className="ml-auto h-4 w-16 bg-paper-sunken motion-safe:animate-pulse" />

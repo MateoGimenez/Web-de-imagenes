@@ -21,7 +21,7 @@ export function SalesSummary() {
       </h2>
       <dl
         aria-busy={stats.isPending}
-        className="grid grid-cols-2 border-y-[3px] border-ink lg:grid-cols-4"
+        className="grid grid-cols-2 border-y border-line lg:grid-cols-4"
       >
         <Figure label="Ventas" value={s?.salesCount} />
         <Figure label="Ingresos" value={s?.grossCoins} unit="coins" />
@@ -58,7 +58,7 @@ function Figure({
 }) {
   return (
     <div
-      className={`border-rule px-4 py-4 not-first:border-l-2 max-lg:nth-3:border-l-0 max-lg:nth-[n+3]:border-t-2 ${highlight ? 'bg-club text-white' : ''}`}
+      className={`border-rule px-4 py-4 not-first:border-l max-lg:nth-3:border-l-0 max-lg:nth-[n+3]:border-t ${highlight ? 'bg-club text-white' : ''}`}
     >
       <dt className={`text-sm font-semibold ${highlight ? 'text-club-ink' : 'text-ink-soft'}`}>
         {label}

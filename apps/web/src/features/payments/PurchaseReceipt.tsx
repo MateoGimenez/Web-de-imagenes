@@ -19,12 +19,12 @@ export function PurchaseReceipt({
     <Container className="py-12 sm:py-16">
       <div className="mx-auto max-w-lg">
         <h1 className="text-5xl display sm:text-6xl">{title}</h1>
-        <div className="mt-6 bg-ticket px-8 pt-6 pb-7 ticket-notch [--notch:16px]">
+        <div className="mt-6 bg-ticket px-8 pt-6 pb-7 text-night ticket-notch [--notch:16px]">
           <p className="text-7xl numeral">
             {new Intl.NumberFormat('es-AR').format(purchase.coins)}
           </p>
           <p className="text-2xl numeral uppercase">{purchase.coins === 1 ? 'coin' : 'coins'}</p>
-          <p className="mt-5 border-t-2 border-dashed border-ink/40 pt-4 text-xl font-bold tabular-nums">
+          <p className="mt-5 border-t border-dashed border-night/30 pt-4 text-xl font-bold tabular-nums">
             {formatMoney(purchase.priceCents, purchase.currency)}
           </p>
         </div>

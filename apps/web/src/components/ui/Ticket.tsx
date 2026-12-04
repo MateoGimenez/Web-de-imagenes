@@ -21,7 +21,7 @@ export function PriceTicket({
   } as const;
   return (
     <span
-      className={`inline-flex items-center bg-ticket numeral text-ink uppercase ticket-notch ${sizes[size]} ${tearing ? 'animate-stub-tear' : ''}`}
+      className={`inline-flex shrink-0 items-center bg-ticket numeral whitespace-nowrap text-night uppercase ticket-notch ${sizes[size]} ${tearing ? 'animate-stub-tear' : ''}`}
     >
       {formatCoins(coins)}
     </span>
@@ -41,8 +41,8 @@ export function Stamp({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const tones = {
-    club: 'border-club text-club',
-    ink: 'border-ink text-ink',
+    club: 'border-club text-neon',
+    ink: 'border-line text-ink',
     light: 'border-paper text-paper',
   } as const;
   const sizes = {
@@ -52,7 +52,7 @@ export function Stamp({
   } as const;
   return (
     <span
-      className={`inline-flex -rotate-[4deg] items-center border-2 numeral uppercase ${tones[tone]} ${sizes[size]} ${animate ? 'animate-stamp-in' : ''}`}
+      className={`inline-flex shrink-0 -rotate-[4deg] items-center border numeral whitespace-nowrap uppercase ${tones[tone]} ${sizes[size]} ${animate ? 'animate-stamp-in' : ''}`}
     >
       {children}
     </span>
@@ -89,7 +89,7 @@ export function AccessMark({
     case 'free':
       return (
         <span
-          className={`inline-flex items-center border-2 numeral uppercase ${onDark ? 'border-paper/70 text-paper' : 'border-ink text-ink'} ${size === 'sm' ? 'h-6 px-2 text-[0.95rem]' : size === 'lg' ? 'h-12 px-4 text-3xl' : 'h-8 px-3 text-lg'}`}
+          className={`inline-flex shrink-0 items-center border numeral whitespace-nowrap uppercase ${onDark ? 'border-paper/70 text-paper' : 'border-line text-ink'} ${size === 'sm' ? 'h-6 px-2 text-[0.95rem]' : size === 'lg' ? 'h-12 px-4 text-3xl' : 'h-8 px-3 text-lg'}`}
         >
           Gratis
         </span>

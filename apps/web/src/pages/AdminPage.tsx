@@ -69,7 +69,7 @@ export function AdminPage() {
         <div
           role="tablist"
           aria-label="Secciones de administración"
-          className="-mx-4 flex scroll-px-4 [scrollbar-width:none] gap-6 overflow-x-auto border-b-[3px] border-ink px-4 sm:mx-0 sm:px-0"
+          className="-mx-4 flex scroll-px-4 [scrollbar-width:none] gap-6 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"
         >
           {TABS.map((t) => (
             <button
@@ -88,7 +88,7 @@ export function AdminPage() {
             >
               {t.label}
               {t.id === 'denuncias' && openReports > 0 && (
-                <span className="bg-danger px-1.5 text-sm text-white tabular-nums">
+                <span className="rounded-full bg-danger px-2 text-sm text-night tabular-nums">
                   {openReports}
                   <span className="sr-only"> sin revisar</span>
                 </span>

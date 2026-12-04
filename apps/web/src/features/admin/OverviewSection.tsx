@@ -41,7 +41,7 @@ export function OverviewSection() {
         <h2 id="actividad" className="text-xl font-bold">
           Actividad
         </h2>
-        <dl className="grid grid-cols-2 border-y-[3px] border-ink lg:grid-cols-4">
+        <dl className="grid grid-cols-2 border-y border-line lg:grid-cols-4">
           <Figure label="Usuarios" value={n(o?.users)} />
           <Figure label="Fotógrafos" value={n(o?.creators)} />
           <Figure label="Fotos publicadas" value={n(o?.publishedImages)} />
@@ -53,7 +53,7 @@ export function OverviewSection() {
         <h2 id="plata" className="text-xl font-bold">
           Coins y ventas
         </h2>
-        <dl className="grid grid-cols-2 border-y-[3px] border-ink lg:grid-cols-4">
+        <dl className="grid grid-cols-2 border-y border-line lg:grid-cols-4">
           <Figure
             label={o ? `Comisiones (${String(o.feePercent)} % hoy)` : 'Comisiones'}
             value={n(o?.feeCoins)}
@@ -94,7 +94,7 @@ export function OverviewSection() {
 
 function Attention({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-y-2 border-danger bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-y border-danger bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">
       <span>{children}</span>
       <Link to={to} className="font-semibold underline">
         Revisar
@@ -115,7 +115,7 @@ function Figure({
   danger?: boolean;
 }) {
   return (
-    <div className="min-w-0 border-rule px-4 py-4 not-first:border-l-2 max-lg:nth-3:border-l-0 max-lg:nth-[n+3]:border-t-2">
+    <div className="min-w-0 border-rule px-4 py-4 not-first:border-l max-lg:nth-3:border-l-0 max-lg:nth-[n+3]:border-t">
       <dt className="text-sm font-semibold text-ink-soft">{label}</dt>
       <dd className={`mt-1 flex items-baseline gap-1.5 ${danger ? 'text-danger' : ''}`}>
         <span className="text-4xl numeral sm:text-5xl">{value}</span>

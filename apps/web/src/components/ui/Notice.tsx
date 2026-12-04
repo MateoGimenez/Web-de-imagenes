@@ -24,7 +24,7 @@ export function Notice({ tone, children }: { tone: Tone; children: ReactNode }) 
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`flex gap-2 border-y-2 px-3 py-2.5 text-sm font-medium ${box}`}
+      className={`flex gap-2 border-y px-3 py-2.5 text-sm font-medium ${box}`}
     >
       {icon}
       <div className="min-w-0 [&_a]:font-semibold [&_a]:underline">{children}</div>

@@ -101,7 +101,7 @@ function ImagePicker({
       <p className="text-sm text-ink-soft">{hint}</p>
       <label
         htmlFor={inputId}
-        className="inline-flex h-9 cursor-pointer items-center gap-2 border-2 border-ink px-3 text-sm font-semibold hover:bg-ink hover:text-paper has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-club"
+        className="inline-flex h-9 cursor-pointer items-center gap-2 border border-line px-3 text-sm font-semibold hover:bg-ink hover:text-paper has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-club"
       >
         <ImageUp aria-hidden className="size-4" />
         {currentUrl ? `Cambiar ${label.toLowerCase()}` : `Subir ${label.toLowerCase()}`}

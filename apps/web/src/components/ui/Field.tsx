@@ -7,9 +7,10 @@ import {
 } from 'react';
 
 const CONTROL =
-  'w-full border-2 border-ink bg-white px-3 text-ink placeholder:text-ink-muted ' +
-  'focus:border-club focus:outline-none focus-visible:outline-none ' +
-  'focus:shadow-[0_0_0_3px_var(--color-club-soft)] ' +
+  'w-full rounded-xl border border-line bg-paper-raised px-3.5 text-ink placeholder:text-ink-muted ' +
+  'transition-[border-color,box-shadow] duration-200 ' +
+  'focus:border-neon focus:outline-none focus-visible:outline-none ' +
+  'focus:shadow-[0_0_0_3px_oklch(0.87_0.15_195/0.18)] ' +
   'aria-invalid:border-danger disabled:bg-paper-sunken disabled:text-ink-muted';
 
 interface FieldShellProps {
@@ -173,11 +174,11 @@ export function Segmented<T extends string>({
   return (
     <fieldset className="space-y-1.5">
       <legend className="text-sm font-semibold">{legend}</legend>
-      <div className="inline-flex border-2 border-ink">
+      <div className="inline-flex border border-line">
         {options.map((option) => (
           <label
             key={option.value}
-            className="relative cursor-pointer px-4 py-2 text-sm font-semibold not-last:border-r-2 not-last:border-ink has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-3 has-focus-visible:outline-club"
+            className="relative cursor-pointer px-4 py-2 text-sm font-semibold not-last:border-r not-last:border-line has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-3 has-focus-visible:outline-club"
           >
             <input
               type="radio"

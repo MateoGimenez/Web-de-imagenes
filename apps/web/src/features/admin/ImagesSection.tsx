@@ -80,7 +80,7 @@ export function ImagesSection() {
         <EmptyState title="No hay fotos">Probá con otro filtro o búsqueda.</EmptyState>
       ) : (
         <>
-          <ul className="border-t-[3px] border-ink" aria-busy={images.isPlaceholderData}>
+          <ul className="border-t border-line" aria-busy={images.isPlaceholderData}>
             {items.map((image) => (
               <ImageRow
                 key={image.id}
@@ -114,7 +114,7 @@ function ImageRow({ image, onModerate }: { image: AdminImage; onModerate: () => 
   const removed = image.status === 'REMOVED';
 
   return (
-    <li className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-4 gap-y-3 border-b-2 border-rule py-4 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-center">
+    <li className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-4 gap-y-3 border-b border-rule py-4 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-center">
       {image.thumbUrl ? (
         <img
           src={image.thumbUrl}

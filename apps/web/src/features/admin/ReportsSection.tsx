@@ -61,7 +61,7 @@ export function ReportsSection() {
         </EmptyState>
       ) : (
         <>
-          <ul className="border-t-[3px] border-ink">
+          <ul className="border-t border-line">
             {items.map((report) => (
               <ReportRow
                 key={report.id}
@@ -102,7 +102,7 @@ function ReportRow({
   const imageStatus = IMAGE_STATUS[report.image.status];
 
   return (
-    <li className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-4 gap-y-3 border-b-2 border-rule py-4 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-start">
+    <li className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-4 gap-y-3 border-b border-rule py-4 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-start">
       {report.image.thumbUrl ? (
         <img
           src={report.image.thumbUrl}

@@ -147,7 +147,7 @@ function Checkout({
 
   return (
     <div className="space-y-5">
-      <dl className="divide-y-2 divide-ink border-y-[3px] border-ink">
+      <dl className="divide-y divide-line border-y border-line">
         <Row label="Precio">
           <PriceTicket coins={price} size="sm" />
         </Row>
@@ -243,7 +243,7 @@ function BuyCoins({ missing, returnPath }: { missing: number; returnPath: string
                 saveReturnTo(returnPath);
                 purchase.mutate(pack.id);
               }}
-              className={`flex w-full items-center justify-between gap-4 border-2 px-4 py-3 text-left hover:bg-ticket disabled:opacity-60 ${recommended ? 'border-ink bg-ticket/40' : 'border-rule'}`}
+              className={`flex w-full items-center justify-between gap-4 border px-4 py-3 text-left hover:bg-ticket hover:text-night disabled:opacity-60 ${recommended ? 'border-line bg-ticket/40' : 'border-rule'}`}
             >
               <span>
                 <span className="block text-2xl numeral">{formatCoins(pack.coins)}</span>

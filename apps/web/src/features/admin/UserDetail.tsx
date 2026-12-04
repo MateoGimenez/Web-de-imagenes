@@ -52,7 +52,7 @@ export function UserDetail({ userId, onBack }: { userId: string; onBack: () => v
     <div className="space-y-10">
       <div className="space-y-3">
         {back}
-        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b-[3px] border-ink pb-4">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-line pb-4">
           <div className="min-w-0 space-y-1">
             <h2 className="text-xl font-bold break-all">{user.email}</h2>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
@@ -184,7 +184,7 @@ function CreatorStatus({ creator }: { creator: NonNullable<AdminUser['creator']>
       <h3 id="fotografo" className="text-xl font-bold">
         Perfil de fotógrafo
       </h3>
-      <div className="space-y-3 border-y-2 border-ink py-4">
+      <div className="space-y-3 border-y border-line py-4">
         <p className="flex flex-wrap items-center gap-3">
           <Link to={`/c/${creator.handle}`} className="font-bold underline">
             @{creator.handle}
@@ -266,11 +266,11 @@ function Transactions({ userId }: { userId: string }) {
         <p className="text-ink-soft">Todavía no tiene movimientos.</p>
       ) : (
         <>
-          <ul className="border-t-[3px] border-ink">
+          <ul className="border-t border-line">
             {items.map((tx) => (
               <li
                 key={tx.id}
-                className="flex items-baseline justify-between gap-4 border-b-2 border-rule py-3"
+                className="flex items-baseline justify-between gap-4 border-b border-rule py-3"
               >
                 <span className="min-w-0">
                   <span className="block font-semibold break-words">{transactionLabel(tx)}</span>

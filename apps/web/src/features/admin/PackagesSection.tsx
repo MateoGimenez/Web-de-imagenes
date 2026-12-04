@@ -52,11 +52,11 @@ export function PackagesSection() {
           Sin paquetes activos nadie puede comprar coins. Creá el primero.
         </EmptyState>
       ) : (
-        <ul className="border-t-[3px] border-ink">
+        <ul className="border-t border-line">
           {items.map((pack) => (
             <li
               key={pack.id}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b-2 border-rule py-3 sm:grid-cols-[minmax(0,1fr)_10rem_10rem_auto]"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-rule py-3 sm:grid-cols-[minmax(0,1fr)_10rem_10rem_auto]"
             >
               <span className="min-w-0">
                 <span className="block truncate font-bold">{pack.name}</span>

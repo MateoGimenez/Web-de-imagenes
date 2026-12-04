@@ -50,11 +50,11 @@ export function ActionList({ items, empty }: { items: AdminAction[] | undefined;
   if (!items) return <SheetSkeleton rows={3} />;
   if (items.length === 0) return <p className="text-ink-soft">{empty}</p>;
   return (
-    <ul className="border-t-[3px] border-ink">
+    <ul className="border-t border-line">
       {items.map((action) => (
         <li
           key={action.id}
-          className="grid gap-x-6 gap-y-1 border-b-2 border-rule py-3 sm:grid-cols-[10rem_minmax(0,1fr)]"
+          className="grid gap-x-6 gap-y-1 border-b border-rule py-3 sm:grid-cols-[10rem_minmax(0,1fr)]"
         >
           <span className="text-sm text-ink-soft tabular-nums">
             {formatDateTime(action.createdAt)}

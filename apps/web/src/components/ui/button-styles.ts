@@ -2,18 +2,20 @@ export type ButtonVariant = 'primary' | 'ink' | 'outline' | 'ghost' | 'danger' |
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const BASE =
-  'inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap select-none [&_svg]:shrink-0 ' +
-  'transition-[background-color,color,border-color,transform] duration-150 ease-out ' +
-  'active:translate-y-px disabled:pointer-events-none disabled:opacity-50 ' +
+  'inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap select-none [&_svg]:shrink-0 ' +
+  'transition-[background-color,color,border-color,transform,box-shadow] duration-200 ease-[var(--ease-out-expo)] ' +
+  'active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 ' +
   'aria-disabled:pointer-events-none aria-disabled:opacity-50';
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-club text-white hover:bg-club-deep',
-  ink: 'bg-ink text-paper hover:bg-club-deep',
-  outline: 'border-2 border-ink text-ink hover:bg-ink hover:text-paper',
+  // La acción principal lleva una sombra violeta con caída (no un halo plano).
+  primary:
+    'bg-club text-white shadow-[0_8px_24px_-8px_var(--color-club)] hover:bg-club-deep hover:shadow-[0_12px_32px_-8px_var(--color-club)]',
+  ink: 'bg-ink text-night hover:bg-neon',
+  outline: 'border border-line text-ink hover:border-neon hover:text-neon',
   ghost: 'text-ink hover:bg-paper-sunken',
-  danger: 'border-2 border-danger text-danger hover:bg-danger hover:text-white',
-  light: 'bg-paper text-ink hover:bg-ticket',
+  danger: 'border border-danger text-danger hover:bg-danger hover:text-night',
+  light: 'bg-ink text-night hover:bg-neon',
 };
 
 const SIZES: Record<ButtonSize, string> = {

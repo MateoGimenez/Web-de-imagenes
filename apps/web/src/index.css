@@ -2,36 +2,46 @@
 @import '@fontsource-variable/archivo/standard.css';
 
 /*
- * Sistema de diseño "programa de partido":
- * papel blanco frío, tinta azulada, un azul de club que ocupa bandas enteras
- * y el amarillo de las entradas reservado para los precios.
+ * Sistema de diseño "estudio nocturno": la web de un fotógrafo de eventos, pensada para mirar
+ * fotos (fondo casi negro que no compite con ellas), con un violeta eléctrico para las acciones
+ * y un cian de neón reservado para los precios y lo que hay que ver primero.
+ * Los nombres de tokens se conservan del sistema anterior (paper = fondo, ink = texto) para que
+ * todos los componentes cambien de tema sin reescribirlos.
  */
 @theme {
   --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
 
-  --color-paper: oklch(0.972 0.004 250);
-  --color-paper-sunken: oklch(0.935 0.007 250);
-  --color-ink: oklch(0.2 0.03 262);
-  --color-ink-soft: oklch(0.4 0.025 262);
-  --color-ink-muted: oklch(0.5 0.02 262);
-  --color-rule: oklch(0.86 0.01 262);
+  --color-paper: oklch(0.145 0.012 265);
+  --color-paper-raised: oklch(0.185 0.016 265);
+  --color-paper-sunken: oklch(0.205 0.018 265);
+  --color-ink: oklch(0.96 0.008 260);
+  --color-ink-soft: oklch(0.8 0.018 260);
+  --color-ink-muted: oklch(0.68 0.02 260);
+  --color-rule: oklch(0.28 0.02 265);
+  /* Líneas de estructura (antes eran de tinta negra): visibles pero sin gritar. */
+  --color-line: oklch(0.36 0.025 265);
 
-  --color-club: oklch(0.45 0.21 266);
-  --color-club-deep: oklch(0.36 0.18 266);
-  --color-club-soft: oklch(0.9 0.05 266);
-  /* Texto secundario sobre el azul (contraste AA). */
-  --color-club-ink: oklch(0.88 0.06 266);
+  --color-club: oklch(0.52 0.25 278);
+  --color-club-deep: oklch(0.44 0.23 278);
+  --color-club-soft: oklch(0.27 0.08 278);
+  /* Texto secundario sobre el violeta (contraste AA). */
+  --color-club-ink: oklch(0.92 0.045 278);
 
-  --color-ticket: oklch(0.89 0.16 96);
-  --color-ticket-deep: oklch(0.8 0.16 90);
+  --color-neon: oklch(0.87 0.15 195);
+  --color-neon-deep: oklch(0.78 0.14 198);
+  /* El cian de los precios: lleva texto oscuro encima. */
+  --color-ticket: var(--color-neon);
+  --color-ticket-deep: var(--color-neon-deep);
 
-  --color-night: oklch(0.17 0.02 262);
-  --color-night-soft: oklch(0.26 0.02 262);
+  --color-night: oklch(0.1 0.01 265);
+  --color-night-soft: oklch(0.22 0.02 265);
 
-  --color-danger: oklch(0.5 0.19 27);
-  --color-danger-soft: oklch(0.95 0.03 27);
-  --color-ok: oklch(0.47 0.12 155);
-  --color-ok-soft: oklch(0.95 0.04 155);
+  --color-danger: oklch(0.72 0.17 25);
+  --color-danger-soft: oklch(0.25 0.06 25);
+  --color-ok: oklch(0.8 0.15 160);
+  --color-ok-soft: oklch(0.24 0.05 160);
+
+  --radius-card: 1rem;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -71,18 +81,18 @@
   }
 }
 
-/* Títulos de programa: Archivo extra condensada y negra. */
+/* Títulos: Archivo ensanchada y negra, en mayúsculas (aire de tablero electrónico). */
 @utility display {
-  font-stretch: 62%;
-  font-weight: 860;
-  line-height: 0.88;
-  letter-spacing: -0.01em;
+  font-stretch: 118%;
+  font-weight: 820;
+  line-height: 0.95;
+  letter-spacing: -0.025em;
   text-transform: uppercase;
 }
 
-/* Números de "formación" y cifras: condensados y con dígitos de ancho fijo. */
+/* Cifras: anchas y con dígitos de ancho fijo. */
 @utility numeral {
-  font-stretch: 68%;
+  font-stretch: 112%;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -104,7 +114,8 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     scrollbar-color: var(--color-ink-muted) var(--color-paper-sunken);
-    accent-color: var(--color-club);
+    accent-color: var(--color-neon);
+    color-scheme: dark;
     /* El encabezado fijo (64 px + filete) no tapa lo que recibe el foco ni los anclas. */
     scroll-padding-top: 5rem;
   }
@@ -114,12 +125,12 @@
   }
 
   ::selection {
-    background: var(--color-ticket);
-    color: var(--color-ink);
+    background: var(--color-neon);
+    color: var(--color-night);
   }
 
   :focus-visible {
-    outline: 3px solid var(--color-club);
+    outline: 2px solid var(--color-neon);
     outline-offset: 2px;
   }
 
@@ -130,7 +141,7 @@
 
   input,
   textarea {
-    caret-color: var(--color-club);
+    caret-color: var(--color-neon);
   }
 
   h1,
@@ -150,6 +161,26 @@
       transition: none !important;
     }
   }
+}
+
+/*
+ * Fondo de las tapas (hero, bandas de título): la luz violeta de un estudio arriba a la derecha
+ * y un reflejo cian abajo, sobre el fondo de la página. Es un fondo, nunca va sobre texto.
+ */
+@utility bg-aurora {
+  background:
+    radial-gradient(56rem 30rem at 88% -12%, oklch(0.52 0.25 278 / 0.38), transparent 70%),
+    radial-gradient(40rem 22rem at 6% 112%, oklch(0.87 0.15 195 / 0.13), transparent 70%),
+    var(--color-paper);
+}
+
+/* Grilla tenue de "plano técnico" que se desvanece hacia los bordes (fondos decorativos). */
+@utility bg-tech-grid {
+  background-image:
+    linear-gradient(var(--color-rule) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-rule) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 70% 30%, #000 0%, transparent 70%);
 }
 
 /* Troquel: medias lunas a los costados de la entrada. */

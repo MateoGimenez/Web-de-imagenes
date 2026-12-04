@@ -92,7 +92,7 @@ function PhotoTile({
             className="size-full object-cover transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]"
           />
         </span>
-        <span className="flex items-center justify-between gap-2 border-b-2 border-ink py-2">
+        <span className="flex items-center justify-between gap-2 border-b border-line py-2">
           {number !== null ? (
             <span className="text-3xl numeral sm:text-4xl">
               <span className="mr-0.5 align-top text-base">Nº</span>

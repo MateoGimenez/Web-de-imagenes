@@ -96,7 +96,7 @@ function UserSearch({ onSelect }: { onSelect: (userId: string) => void }) {
       ) : items.length === 0 ? (
         <EmptyState title="Sin resultados">No hay usuarios que coincidan con “{q}”.</EmptyState>
       ) : (
-        <ul className="border-t-[3px] border-ink" aria-busy={results.isPlaceholderData}>
+        <ul className="border-t border-line" aria-busy={results.isPlaceholderData}>
           {items.map((user) => (
             <UserRow
               key={user.id}
@@ -114,7 +114,7 @@ function UserSearch({ onSelect }: { onSelect: (userId: string) => void }) {
 
 function UserRow({ user, onSelect }: { user: AdminUser; onSelect: () => void }) {
   return (
-    <li className="border-b-2 border-rule">
+    <li className="border-b border-rule">
       <button
         type="button"
         onClick={onSelect}

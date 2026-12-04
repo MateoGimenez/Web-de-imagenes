@@ -32,22 +32,23 @@ export function WalletPage() {
   return (
     <>
       <title>Billetera</title>
-      <section className="bg-club text-white">
-        <Container className="flex flex-wrap items-end justify-between gap-6 pt-10 pb-8 sm:pt-14">
-          <h1 className="text-[clamp(3rem,9vw,6rem)] display">Billetera</h1>
+      <section className="relative isolate overflow-hidden border-b border-rule bg-aurora">
+        <div aria-hidden className="absolute inset-0 -z-10 bg-tech-grid" />
+        <Container className="flex flex-wrap items-end justify-between gap-6 pt-14 pb-10 sm:pt-20">
+          <h1 className="text-[clamp(2.4rem,7vw,4.75rem)] display">Billetera</h1>
           <p className="flex items-baseline gap-3">
-            <span className="font-semibold text-club-ink">Tu saldo</span>
+            <span className="font-semibold text-ink-soft">Tu saldo</span>
             {wallet.data ? (
               <CountUp
                 id="saldo"
                 value={wallet.data.wallet.balanceCoins}
                 format={(n) => amount.format(n)}
-                className="text-[clamp(4rem,12vw,7.5rem)] numeral"
+                className="text-[clamp(3.5rem,10vw,6.5rem)] numeral text-neon"
               />
             ) : (
-              <span className="text-[clamp(4rem,12vw,7.5rem)] numeral">—</span>
+              <span className="text-[clamp(3.5rem,10vw,6.5rem)] numeral text-neon">—</span>
             )}
-            <span className="text-2xl numeral text-club-ink uppercase">
+            <span className="text-xl numeral text-ink-soft uppercase">
               {wallet.data?.wallet.balanceCoins === 1 ? 'coin' : 'coins'}
             </span>
           </p>
@@ -115,15 +116,16 @@ function Packages() {
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((pack) => (
           <li key={pack.id}>
-            <div className="flex h-full flex-col bg-ticket px-7 pt-5 pb-6 ticket-notch [--notch:14px]">
+            <div className="flex h-full flex-col bg-ticket px-7 pt-5 pb-6 text-night ticket-notch [--notch:14px]">
               <p className="text-6xl numeral">{amountOf(pack.coins)}</p>
               <p className="text-xl numeral uppercase">{pack.coins === 1 ? 'coin' : 'coins'}</p>
-              <div className="mt-6 flex items-center justify-between gap-3 border-t-2 border-dashed border-ink/40 pt-4">
+              <div className="mt-6 flex items-center justify-between gap-3 border-t border-dashed border-night/30 pt-4">
                 <span className="text-lg font-bold tabular-nums">
                   {formatMoney(pack.priceCents, pack.currency)}
                 </span>
                 <Button
                   variant="ink"
+                  className="bg-night! text-ink! hover:bg-club!"
                   pending={purchase.isPending && purchase.variables === pack.id}
                   disabled={purchase.isPending}
                   onClick={() => {
@@ -172,7 +174,7 @@ function History() {
           Movimientos de tu billetera, del más nuevo al más viejo
         </caption>
         <thead className="hidden sm:table-header-group">
-          <tr className="border-b-2 border-ink label-caps text-ink-soft">
+          <tr className="border-b border-line label-caps text-ink-soft">
             <th scope="col" className="py-2 pr-4 font-semibold">
               Fecha
             </th>

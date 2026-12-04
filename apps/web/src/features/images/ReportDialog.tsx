@@ -72,7 +72,7 @@ function ReportForm({
         {REPORT_REASONS.map((value) => (
           <label
             key={value}
-            className="flex cursor-pointer items-center gap-3 border-2 border-transparent px-2 py-2 hover:bg-paper-sunken has-checked:border-ink has-focus-visible:outline-3 has-focus-visible:outline-club"
+            className="flex cursor-pointer items-center gap-3 border border-transparent px-2 py-2 hover:bg-paper-sunken has-checked:border-line has-focus-visible:outline-3 has-focus-visible:outline-club"
           >
             <input
               type="radio"

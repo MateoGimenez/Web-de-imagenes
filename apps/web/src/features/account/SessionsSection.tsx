@@ -33,7 +33,7 @@ export function SessionsSection() {
           }}
         />
       ) : (
-        <ul className="divide-y divide-rule border-y-2 border-ink">
+        <ul className="divide-y divide-rule border-y border-line">
           {items.map((session) => (
             <SessionRow key={session.id} session={session} />
           ))}
@@ -73,7 +73,7 @@ function SessionRow({ session }: { session: SessionInfo }) {
         <p className="font-semibold">
           {device}
           {session.current && (
-            <span className="ml-2 bg-club px-1.5 py-0.5 align-middle text-xs font-semibold text-white">
+            <span className="ml-2 rounded-full bg-club px-2 py-0.5 align-middle text-xs font-semibold text-white">
               Este dispositivo
             </span>
           )}

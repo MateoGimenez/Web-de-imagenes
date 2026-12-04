@@ -20,7 +20,7 @@ export function RouteErrorPage() {
 
   return (
     <div className="min-h-dvh bg-paper text-ink">
-      <header className="border-b-[3px] border-ink">
+      <header className="border-b border-line">
         <Container className="flex h-16 items-center">
           <Link to="/" className="text-[2rem] display leading-none tracking-tight">
             {BRAND_NAME}
@@ -36,7 +36,7 @@ function BrokenPage() {
   return (
     <Container className="py-16 sm:py-24">
       <title>Algo salió mal</title>
-      <p aria-hidden className="text-[clamp(4.5rem,18vw,10rem)] numeral leading-none text-club">
+      <p aria-hidden className="text-[clamp(4.5rem,18vw,10rem)] numeral leading-none text-neon">
         Suspendido
       </p>
       <h1 className="mt-4 text-5xl display sm:text-6xl">Esta página se cortó a mitad de camino</h1>

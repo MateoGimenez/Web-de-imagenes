@@ -24,7 +24,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="border-y-2 border-ink py-12 text-center">
+    <div className="border-y border-line py-12 text-center">
       <p className="text-4xl display sm:text-5xl">{title}</p>
       {children && <div className="mx-auto mt-3 max-w-prose text-ink-soft">{children}</div>}
       {action && <div className="mt-6 flex justify-center">{action}</div>}
@@ -35,7 +35,7 @@ export function EmptyState({
 /** Error al cargar algo, con opción de reintentar. */
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="border-y-2 border-danger bg-danger-soft px-4 py-8 text-center">
+    <div role="alert" className="border-y border-danger bg-danger-soft px-4 py-8 text-center">
       <p className="font-semibold text-danger">{message}</p>
       {onRetry && (
         <Button variant="outline" size="sm" className="mt-4" onClick={onRetry}>
