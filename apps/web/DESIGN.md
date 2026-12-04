@@ -1,265 +1,132 @@
 ---
 name: Tribuna (nombre provisorio, configurable con VITE_BRAND_NAME)
-description: Fotos de eventos deportivos que se miran gratis y se desbloquean con coins, presentadas como el programa impreso de un partido.
+description: La web de un fotógrafo de eventos deportivos. Los clientes buscan su evento, miran las fotos gratis con marca de agua y desbloquean las suyas con coins cargadas por transferencia. Mundo visual "estudio nocturno": fondo negro azulado, neón cian, violeta y una escena 3D en el inicio.
 colors:
-  paper: 'oklch(0.972 0.004 250)'
-  paper-sunken: 'oklch(0.935 0.007 250)'
-  ink: 'oklch(0.2 0.03 262)'
-  ink-soft: 'oklch(0.4 0.025 262)'
-  ink-muted: 'oklch(0.5 0.02 262)'
-  rule: 'oklch(0.86 0.01 262)'
-  club: 'oklch(0.45 0.21 266)'
-  club-deep: 'oklch(0.36 0.18 266)'
-  club-soft: 'oklch(0.9 0.05 266)'
-  club-ink: 'oklch(0.88 0.06 266)'
-  ticket: 'oklch(0.89 0.16 96)'
-  ticket-deep: 'oklch(0.8 0.16 90)'
-  night: 'oklch(0.17 0.02 262)'
-  night-soft: 'oklch(0.26 0.02 262)'
-  danger: 'oklch(0.5 0.19 27)'
-  danger-soft: 'oklch(0.95 0.03 27)'
-  ok: 'oklch(0.47 0.12 155)'
-  ok-soft: 'oklch(0.95 0.04 155)'
+  paper: 'oklch(0.145 0.012 265)'
+  paper-raised: 'oklch(0.185 0.014 265)'
+  paper-sunken: 'oklch(0.205 0.016 265)'
+  ink: 'oklch(0.96 0.005 265)'
+  ink-soft: 'oklch(0.8 0.015 265)'
+  ink-muted: 'oklch(0.68 0.02 265)'
+  rule: 'oklch(0.28 0.02 265)'
+  line: 'oklch(0.36 0.025 265)'
+  club: 'oklch(0.52 0.25 278)'
+  club-deep: 'oklch(0.44 0.23 278)'
+  club-soft: 'oklch(0.27 0.08 278)'
+  neon: 'oklch(0.87 0.15 195)'
+  ticket: 'var(--color-neon)'
+  night: 'oklch(0.1 0.01 265)'
+  danger: 'oklch(0.72 0.17 25)'
+  ok: 'oklch(0.8 0.15 155)'
+  whatsapp: '#25d366'
 typography:
   display:
     fontFamily: 'Archivo Variable, ui-sans-serif, system-ui, sans-serif'
-    fontSize: 'clamp(3rem, 10vw, 6rem)'
-    fontWeight: 860
-    lineHeight: 0.88
-    letterSpacing: '-0.01em'
-    fontVariation: "'wdth' 62"
-  headline:
-    fontFamily: 'Archivo Variable, ui-sans-serif, system-ui, sans-serif'
-    fontSize: '2.25rem'
-    fontWeight: 860
-    lineHeight: 0.88
-    fontVariation: "'wdth' 62"
+    fontWeight: 820
+    lineHeight: 0.95
+    letterSpacing: '-0.025em'
+    fontVariation: "'wdth' 118"
+    textTransform: uppercase
   numeral:
-    fontFamily: 'Archivo Variable, ui-sans-serif, system-ui, sans-serif'
-    fontSize: '3rem'
-    fontWeight: 800
-    lineHeight: 1
+    fontFamily: 'Archivo Variable'
     fontFeature: "'tnum'"
-    fontVariation: "'wdth' 68"
-  title:
-    fontFamily: 'Archivo Variable, ui-sans-serif, system-ui, sans-serif'
-    fontSize: '1.25rem'
-    fontWeight: 700
-    lineHeight: 1.3
+    fontVariation: "'wdth' 112"
   body:
-    fontFamily: 'Archivo Variable, ui-sans-serif, system-ui, sans-serif'
+    fontFamily: 'Archivo Variable'
     fontSize: '1rem'
-    fontWeight: 400
     lineHeight: 1.5
-  label:
-    fontFamily: 'Archivo Variable, ui-sans-serif, system-ui, sans-serif'
-    fontSize: '0.875rem'
-    fontWeight: 600
-    lineHeight: 1.4
 rounded:
-  none: '0px'
-spacing:
-  container-x-sm: '16px'
-  container-x-md: '24px'
-  container-x-lg: '40px'
-  container-max: '1400px'
-components:
-  button-primary:
-    backgroundColor: '{colors.club}'
-    textColor: '#ffffff'
-    rounded: '{rounded.none}'
-    padding: '0 20px'
-    height: '44px'
-  button-primary-hover:
-    backgroundColor: '{colors.club-deep}'
-  button-ink:
-    backgroundColor: '{colors.ink}'
-    textColor: '{colors.paper}'
-    rounded: '{rounded.none}'
-    height: '44px'
-  button-light:
-    backgroundColor: '{colors.paper}'
-    textColor: '{colors.ink}'
-    rounded: '{rounded.none}'
-    height: '44px'
-  button-light-hover:
-    backgroundColor: '{colors.ticket}'
-  button-outline:
-    backgroundColor: 'transparent'
-    textColor: '{colors.ink}'
-    rounded: '{rounded.none}'
-    height: '44px'
-  input:
-    backgroundColor: '#ffffff'
-    textColor: '{colors.ink}'
-    rounded: '{rounded.none}'
-    padding: '0 12px'
-    height: '44px'
-  price-ticket:
-    backgroundColor: '{colors.ticket}'
-    textColor: '{colors.ink}'
-    typography: '{typography.numeral}'
-    rounded: '{rounded.none}'
-    height: '32px'
-  page-band:
-    backgroundColor: '{colors.club}'
-    textColor: '#ffffff'
-    typography: '{typography.display}'
+  card: '1rem'
+  control: '0.75rem'
+  button: '9999px'
 ---
 
-# Design System: Tribuna
+# Design System: Tribuna — estudio nocturno
 
 ## Overview
 
-**Creative North Star: "El programa de partido"**
+Un sitio de **un solo fotógrafo** que vende fotos de eventos. El cliente llega desde el link de su
+evento (o desde el inicio), encuentra sus fotos y las desbloquea. El mundo visual es un estudio de
+noche: negro azulado profundo, luz de neón cian para lo interactivo y lo que importa (precios,
+foco, el dato clave), violeta eléctrico para la acción principal. El inicio tiene una escena 3D
+(three.js / react-three-fiber) con las tapas de los eventos flotando en un anillo sobre una grilla
+de neón.
 
-El sitio es el programa impreso que se reparte en un partido de club. Cada fotógrafo es un programa, cada foto es un jugador numerado de la formación (Nº 07), el precio es una entrada troquelada y una foto desbloqueada lleva el sello "TUYA". La foto es la protagonista: todo lo demás es papel, tinta y un azul de club que ocupa bandas enteras.
-
-La densidad es la de una hoja impresa: filetes gruesos de imprenta separan secciones, las esquinas son rectas y no hay sombras ni degradados. Los títulos y los números van en Archivo extra condensada y casi negra, enormes; la interfaz usa la misma Archivo en ancho normal. Se rechaza explícitamente la galería negra genérica con lightbox y la grilla de tarjetas blancas con sombras.
-
-Solo modo claro: el mundo es papel impreso. La única superficie oscura es el visor de fotos, para que la foto se vea como en una pantalla de estadio.
-
-**Key Characteristics:**
-
-- Papel blanco frío (nunca crema) y tinta azulada.
-- Azul de club en bandas a todo el ancho: encabezados de página, portada del perfil, hero.
-- Amarillo de entrada reservado para precios en coins.
-- Títulos y numerales condensados al 62–68 % de ancho, peso 800–860.
-- Filetes de 2–3 px en tinta; esquinas rectas; cero sombras de profundidad.
-- Interacción firma: la entrada se corta por el troquel, cae, y aparece el sello "TUYA".
+El diseño anterior ("programa de partido", papel claro) quedó descartado.
 
 ## Colors
 
-Paleta de imprenta de club: papel frío, tinta azulada, un azul saturado de club y un amarillo de entrada.
-
-### Primary
-
-- **Azul de club** (club): bandas de página, portada del perfil, botón primario, foco del teclado, numerales de pasos.
-- **Azul de club profundo** (club-deep): hover del primario, interior de recuadros sobre la banda azul.
-- **Azul lavado** (club-soft): fondo de arrastre activo, halo de foco de los campos.
-- **Tinta sobre azul** (club-ink): texto secundario sobre la banda azul (contraste AA).
-
-### Secondary
-
-- **Amarillo de entrada** (ticket): solo precios (entrada troquelada, paquetes de coins, chip de saldo) y la selección de texto. Hover del botón claro.
-- **Amarillo tostado** (ticket-deep): borde del paquete recomendado.
-
-### Neutral
-
-- **Papel frío** (paper): fondo de toda la web.
-- **Papel hundido** (paper-sunken): esqueletos de carga, hover de botones fantasma, fondos de miniaturas.
-- **Tinta** (ink): texto, filetes gruesos, botón de tinta.
-- **Tinta suave / apagada** (ink-soft, ink-muted): texto secundario y placeholders.
-- **Filete fino** (rule): separadores entre filas de planilla.
-- **Noche** (night, night-soft): solo el visor de fotos.
-- **Estados** (danger, ok y sus versiones soft): errores, montos negativos, estado "Publicada", montos acreditados.
+- Los nombres de los tokens se conservan del sistema anterior (`paper` = fondo, `ink` = texto) pero
+  sus valores son oscuros: todos los componentes cambian de tema sin tocar su marcado.
+- **Neón** (`neon`, y `ticket` que lo usa): foco, enlaces en hover, precios (etiqueta cian con texto
+  `night`), números clave, pestaña activa. Nunca como fondo grande, salvo la etiqueta de precio y el
+  recibo de compra.
+- **Violeta** (`club`): botón primario con sombra violeta difusa. Texto blanco encima.
+- **Verde WhatsApp** (`#25d366`, texto `#0b1f14`): solo el botón flotante de consultas, para que se
+  reconozca de un vistazo.
+- `bg-aurora`: radiales violeta y cian sobre `paper`, para las cabeceras de página (PageBand,
+  AuthShell, la tapa del perfil). `bg-tech-grid`: grilla de 48 px con máscara radial, encima de
+  la aurora.
 
 ### Named Rules
-
-**The Ticket-Only Yellow Rule.** El amarillo significa "esto cuesta coins". No se usa para decorar, resaltar ni avisar.
-
-**The Full-Band Blue Rule.** El azul de club ocupa bandas a todo el ancho o rellenos sólidos de botón; nunca un filete lateral de color ni un acento suelto.
+- Contraste AA en todo el texto; `ink-muted` es el mínimo para texto chico.
+- Selección, caret, `accent-color`, foco (outline neón de 2 px) y scrollbar con los colores del tema;
+  `color-scheme: dark`.
 
 ## Typography
 
-**Display Font:** Archivo Variable (ejes wght y wdth, autoalojada con @fontsource), con ui-sans-serif de respaldo.
-**Body Font:** Archivo Variable en ancho normal.
-
-**Character:** Una sola familia en dos anchos: la condensada negra grita como un programa de partido; la normal se lee tranquila en formularios y textos.
-
-### Hierarchy
-
-- **Display** (860, ancho 62 %, clamp 3–6 rem, interlínea 0.88, mayúsculas): nombre del fotógrafo, título de página en la banda azul, hero del inicio.
-- **Headline** (860, ancho 62 %, 1.9–2.25 rem, mayúsculas): encabezados de sección con filete de 3 px debajo ("Fotos", "Cómo funciona").
-- **Numeral** (800, ancho 68 %, dígitos tabulares): Nº de foto, precios, saldo, cifras de ventas.
-- **Title** (700, 1.25 rem): títulos de bloque dentro de una página ("Subir una foto", pasos).
-- **Body** (400, 1 rem, 1.5): textos; descripciones a máx. ~65 caracteres.
-- **Label** (600, 0.875 rem): etiquetas de campos, metadatos.
-
-### Named Rules
-
-**The No-Kicker Rule.** Ningún rótulo chico en mayúsculas espaciadas va encima de un título o de una cifra. El título habla solo; una cifra lleva su etiqueta en la misma línea y en minúsculas ("Tu saldo 20 COINS"). Las mayúsculas chicas quedan solo para encabezados de tabla.
-
-**The Big Number Rule.** Si es un número que importa (Nº de foto, precio, saldo), va en numeral condensado y grande; el "Nº" va chico y arriba, como en un programa.
+Archivo Variable. La clase `display` es ancha (wdth 118), muy pesada y en mayúsculas: titulares de
+página, nombres de evento, títulos de sección. `numeral` para cifras (coins, número de foto, saldo).
+El cuerpo es Archivo normal. Nada de texto con gradiente.
 
 ## Layout
 
-Contenedor centrado de hasta 1400 px con márgenes laterales de 16 / 24 / 40 px (celular / tablet / escritorio). Las bandas azules ocupan todo el ancho y el contenido interno respeta el contenedor. La galería es una formación de 2 / 3 / 4 columnas con fotos 3:2; debajo de cada foto, el Nº grande y su marca de acceso sobre un filete de 2 px. Las planillas (ventas, movimientos, fotos del panel) son filas con filetes, no tarjetas; en celular las acciones de cada fila pasan a una grilla de 4 columnas. Ritmo vertical amplio entre secciones (64–80 px) y compacto dentro de cada planilla.
+- Inicio: hero a pantalla casi completa (texto a la izquierda, escena 3D detrás/derecha con un velo
+  del color del fondo para el contraste) → grilla de eventos (1/2/3 columnas) → "Cómo comprar" en
+  3 pasos unidos por una línea violeta→cian → banda de WhatsApp.
+- Evento (`/eventos/:slug`): tapa con la portada del evento de fondo (opacidad 45 %, parallax suave)
+  y velo, título, fecha, cantidad de fotos y "¿No encontrás tu foto? Escribinos"; debajo, la
+  grilla de fotos con visor.
+- Encabezado fijo translúcido (`bg-paper/80` + blur); botón flotante de WhatsApp abajo a la derecha
+  en todas las páginas, salvo con el visor de foto abierto.
 
 ## Elevation & Depth
 
-Plano por completo: no hay sombras de profundidad. La jerarquía sale del color de banda (azul sobre papel), del grosor de los filetes (1, 2 y 3 px) y del tamaño tipográfico. Las capas superiores (diálogos, menú, toasts) se separan del fondo con un borde de tinta de 2 px y, en los modales, un velo de tinta sobre la página. La única "sombra" del sistema es el halo de foco de 3 px de los campos, que es un estado, no una elevación.
-
-### Named Rules
-
-**The Printed-Flat Rule.** Si algo necesita destacarse, se le da una banda, un filete más grueso o un número más grande; nunca una sombra.
+Bordes finos `line` en tarjetas y controles; en hover, borde neón y sombra violeta difusa con
+desplazamiento. Diálogos en `paper-raised` con fondo desenfocado. Sin vidrio decorativo.
 
 ## Shapes
 
-Esquinas rectas en todo (0 px): botones, campos, diálogos, fotos, chips. Dos siluetas propias: la **entrada troquelada** (rectángulo amarillo con dos medias lunas recortadas a los costados mediante una máscara) y el **sello** (rectángulo con borde de 2 px, girado −4°). Las fotos se recortan a 3:2 en la grilla y se muestran completas (object-contain) en el visor.
+Tarjetas y diálogos `rounded-card` (1 rem), controles `rounded-xl`, botones y pills `rounded-full`.
+La etiqueta de precio conserva sus muescas de entrada (ticket-notch).
 
 ## Components
 
-### Buttons
-
-- **Shape:** rectos (0 px), alturas fijas de 36 / 44 / 56 px.
-- **Primary:** relleno azul de club, texto blanco, semibold; hover a azul profundo.
-- **Ink:** relleno de tinta, texto papel; para acciones fuertes sobre papel (Comprar paquete).
-- **Light:** relleno papel sobre bandas azules o el visor; hover amarillo de entrada.
-- **Outline / Ghost / Danger:** borde de tinta de 2 px que se rellena al pasar; fantasma con fondo hundido al pasar; peligro con borde rojo.
-- **Hover / Focus:** transición de 150 ms en color; al presionar baja 1 px; foco con contorno azul de 3 px separado 2 px. Con carga muestran un spinner y quedan deshabilitados.
-
-### Cards / Containers
-
-- No hay tarjetas con sombra. Los contenedores son **bandas** (azul a todo el ancho) o **planillas** (filas separadas por filetes, con un filete de tinta de 3 px arriba).
-- Diálogos: `<dialog>` nativo, encabezado en banda azul con el título en display y cuerpo en papel; borde de tinta.
-- Planillas de administración: misma fila con filete; el estado va en un chip recto de color suave (verde publicada/acreditada, rojo retirada/devuelta, azul lavado pendiente/abierta). Toda acción del equipo que cambia algo (retirar, suspender, ajustar coins) se confirma en un diálogo con motivo obligatorio, que queda en el registro. Los avisos que piden atención son una franja con filetes rojos arriba y abajo, nunca un filete lateral.
-
-### Inputs / Fields
-
-- **Style:** fondo blanco, borde de tinta de 2 px, esquinas rectas, 44 px de alto; etiqueta arriba en semibold.
-- **Focus:** borde azul de club + halo azul lavado de 3 px.
-- **Error / Disabled:** borde rojo y mensaje debajo enlazado por aria-describedby; deshabilitado con fondo hundido.
-
-### Navigation
-
-- Encabezado fijo en papel con un filete de tinta de 3 px abajo; la marca en display. A la derecha: chip de saldo con forma de entrada (lleva a la billetera) y menú de usuario desplegable con borde de tinta. Las pestañas del panel son texto semibold con subrayado azul de 3 px en la activa; cuando no entran (administración en celular) se desplazan de costado y la activa se trae a la vista. Un contador de pendientes va pegado a la pestaña como chip rojo recto.
-
-### Price Ticket (firma)
-
-Entrada amarilla troquelada con el precio en numeral ("25 COINS"). Al desbloquear, la entrada se inclina, cae y se desvanece (520 ms) mientras el sello "TUYA" entra girando (260 ms). Respeta prefers-reduced-motion.
-
-### Photo Viewer
-
-Pantalla completa sobre noche: Nº gigante "de 14" arriba a la izquierda, la foto centrada y completa, flechas laterales, y un pie con la marca de acceso, una línea de ayuda y la acción ("Desbloquear" o "Abrir original"). Teclado (flechas, Esc) y deslizamiento en celular.
+- **Buttons**: `primary` violeta, `ink`/`light` claros que pasan a neón en hover, `outline` con borde
+  `line` que pasa a neón, `ghost`, `danger`. Todos con `active:scale-[0.97]`.
+- **AlbumCard**: portada 4:3, se inclina en 3D hacia el mouse (±7°, con resorte; nada en táctil ni con
+  reduced motion), zoom suave de la imagen y flecha en hover.
+- **Price Ticket**: etiqueta cian con texto `night`, sin cortes de línea (`whitespace-nowrap`).
+- **TransferCheckout**: recibo cian con las coins y el monto, pasos numerados, datos bancarios en
+  filas con botón de copiar, código de compra en neón, botón "Avisar por WhatsApp que transferí";
+  se actualiza sola cuando el admin aprueba.
+- **WhatsAppButton**: pill verde fija; en celular solo el ícono (con etiqueta accesible).
 
 ## Motion
 
-Cortes secos de imprenta: todo entra decelerando (`cubic-bezier(0.16, 1, 0.3, 1)`), nunca rebota, y solo se animan `transform` y `opacity`. Variantes, duraciones y easings viven en `src/lib/motion.ts`; los componentes reutilizables, en `src/components/motion/` (`Reveal`, `StaggerList`/`StaggerItem`, `CountUp`, `ScrollProgress`). Biblioteca: `motion` (Framer Motion).
-
-- **Momento focal:** el titular de cada tapa (hero del inicio, nombre del fotógrafo) se pinta de entrada, quieto: es el elemento más grande de la carga y animarlo retrasaba el LCP. El movimiento lo llevan el texto, los botones y la planilla del inicio, que marca sus tres filas en escalón como un marcador. Con reduced motion todo aparece directo en su lugar, sin fundidos.
-- **Encabezado:** entra deslizándose al cargar; al bajar más de 24 px la marca se achica al 78 % (transform, sin cambiar el alto). El progreso de lectura es un filete azul de 3 px que se completa sobre el filete de tinta del encabezado.
-- **Scroll:** secciones y listas aparecen una sola vez al entrar en pantalla; las fotos de la formación se escalonan dentro de su fila (tope de 300 ms acumulados). La portada del fotógrafo tiene un parallax sutil (18 %).
-- **Cifras:** saldo, ventas y cantidad de fotos cuentan hasta su valor como un marcador; el lector de pantalla recibe solo el valor final.
-- **Rutas:** cada pantalla entra con un fundido corto (320 ms), sin animación de salida.
-- **Duraciones:** 200 / 320 / 480 / 600 ms. Feedback de toque: 150–200 ms.
-- **Reduced motion:** `<MotionConfig reducedMotion="user">` quita los desplazamientos y deja los fundidos; el parallax y la cuenta de cifras se desactivan; las animaciones CSS duran 1 ms.
+motion (`LazyMotion` estricto, `m.*`). Entradas escalonadas con `Reveal` / `StaggerItem`,
+inclinación 3D de tarjetas, parallax de la tapa del evento, anillo 3D que gira despacio y se
+inclina con el puntero. La escena 3D se carga perezosa (chunk aparte), deja de dibujar fuera de
+pantalla y, si no hay WebGL, el hero queda sin escena. Con `prefers-reduced-motion`: sin giro, sin
+inclinación, sin parallax ni fundidos.
 
 ## Do's and Don'ts
 
 ### Do:
-
-- **Do** poner los títulos de página en una banda azul a todo el ancho con el título en display.
-- **Do** numerar las fotos con el Nº grande condensado y mostrar siempre su marca de acceso (gratis, entrada con precio, sello TUYA).
-- **Do** separar con filetes de tinta de 2–3 px en lugar de cajas con sombra.
-- **Do** usar íconos de lucide-react con el mismo trazo, siempre con texto o etiqueta accesible.
-- **Do** mantener la foto completa y sin recortar en el visor.
+- Usar neón para lo interactivo y los precios; violeta para la acción principal.
+- Mantener legible el texto sobre la escena 3D y las portadas (velos del color del fondo).
 
 ### Don't:
-
-- **Don't** usar el amarillo de entrada fuera de los precios.
-- **Don't** poner rótulos chicos en mayúsculas encima de títulos o cifras.
-- **Don't** usar sombras, degradados, vidrio o desenfoque decorativo.
-- **Don't** redondear esquinas.
-- **Don't** usar fondos crema: el papel es blanco frío.
-- **Don't** agregar modo oscuro a las páginas de papel; lo oscuro es solo el visor.
+- Texto con gradiente, kickers/eyebrows, vidrio decorativo.
+- Animar color en transiciones largas o mover cosas con reduced motion.
+- Mostrar opciones de "ser fotógrafo" a los clientes: el sitio tiene un solo fotógrafo.
