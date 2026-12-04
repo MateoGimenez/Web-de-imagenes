@@ -2,52 +2,60 @@
 @import '@fontsource-variable/archivo/standard.css';
 
 /*
- * Sistema de diseño "estudio nocturno": la web de un fotógrafo de eventos, pensada para mirar
- * fotos (fondo casi negro que no compite con ellas), con un violeta eléctrico para las acciones
- * y un cian de neón reservado para los precios y lo que hay que ver primero.
- * Los nombres de tokens se conservan del sistema anterior (paper = fondo, ink = texto) para que
- * todos los componentes cambien de tema sin reescribirlos.
+ * Sistema de diseño "La Muestra": la web del fotógrafo como una galería de fotografía.
+ * Pared blanca fría, piso de cemento claro, tinta grafito; las copias cuelgan con marco blanco y
+ * cartela impresa. Un único rojo: el punto de "vendida", que marca las fotos que ya son tuyas.
+ * Los nombres viejos de tokens (club, neon, ticket, night) se conservan como alias para que
+ * nada se rompa: club = acción grafito, neon = énfasis de tinta, ticket = cartela blanca.
  */
 @theme {
   --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
 
-  --color-paper: oklch(0.145 0.012 265);
-  --color-paper-raised: oklch(0.185 0.016 265);
-  --color-paper-sunken: oklch(0.205 0.018 265);
-  --color-ink: oklch(0.96 0.008 260);
-  --color-ink-soft: oklch(0.8 0.018 260);
-  --color-ink-muted: oklch(0.68 0.02 260);
-  --color-rule: oklch(0.28 0.02 265);
-  /* Líneas de estructura (antes eran de tinta negra): visibles pero sin gritar. */
-  --color-line: oklch(0.36 0.025 265);
+  /* Pared, copia (blanco puro) y cemento. */
+  --color-paper: oklch(0.966 0.002 95);
+  --color-paper-raised: oklch(0.995 0.001 95);
+  --color-paper-sunken: oklch(0.928 0.003 95);
+  /* Tinta grafito y sus grises (AA sobre pared y cemento). */
+  --color-ink: oklch(0.21 0.006 95);
+  --color-ink-soft: oklch(0.4 0.006 95);
+  --color-ink-muted: oklch(0.5 0.006 95);
+  --color-rule: oklch(0.895 0.003 95);
+  --color-line: oklch(0.82 0.004 95);
 
-  --color-club: oklch(0.52 0.25 278);
-  --color-club-deep: oklch(0.44 0.23 278);
-  --color-club-soft: oklch(0.27 0.08 278);
-  /* Texto secundario sobre el violeta (contraste AA). */
-  --color-club-ink: oklch(0.92 0.045 278);
+  /* Acción: grafito. */
+  --color-club: oklch(0.21 0.006 95);
+  --color-club-deep: oklch(0.11 0.004 95);
+  --color-club-soft: oklch(0.928 0.003 95);
+  --color-club-ink: oklch(0.86 0.004 95);
 
-  --color-neon: oklch(0.87 0.15 195);
-  --color-neon-deep: oklch(0.78 0.14 198);
-  /* El cian de los precios: lleva texto oscuro encima. */
-  --color-ticket: var(--color-neon);
-  --color-ticket-deep: var(--color-neon-deep);
+  /* Énfasis (antes neón): tinta plena. */
+  --color-neon: oklch(0.21 0.006 95);
+  --color-neon-deep: oklch(0.11 0.004 95);
 
-  --color-night: oklch(0.1 0.01 265);
-  --color-night-soft: oklch(0.22 0.02 265);
+  /* Cartela: papel blanco con texto grafito. */
+  --color-ticket: oklch(0.995 0.001 95);
+  --color-ticket-deep: oklch(0.928 0.003 95);
 
-  --color-danger: oklch(0.72 0.17 25);
-  --color-danger-soft: oklch(0.25 0.06 25);
-  --color-ok: oklch(0.8 0.15 160);
-  --color-ok-soft: oklch(0.24 0.05 160);
+  /* Negro de sala oscura (visor) y texto sobre cartela. */
+  --color-night: oklch(0.15 0.004 95);
+  --color-night-soft: oklch(0.24 0.005 95);
 
-  --radius-card: 1rem;
+  /* El punto rojo de "vendida": el único rojo, con un solo significado (ya la tenés). */
+  --color-sold: oklch(0.56 0.21 27);
+
+  --color-danger: oklch(0.49 0.17 35);
+  --color-danger-soft: oklch(0.955 0.022 35);
+  --color-ok: oklch(0.46 0.1 155);
+  --color-ok-soft: oklch(0.955 0.025 155);
+
+  /* Galería: esquinas rectas (apenas suavizadas para el ojo). */
+  --radius-card: 2px;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   --animate-toast-in: toast-in 220ms var(--ease-out-expo);
-  --animate-stub-tear: stub-tear 520ms cubic-bezier(0.5, 0, 0.75, 0) forwards;
-  --animate-stamp-in: stamp-in 260ms var(--ease-out-expo) both;
+  --animate-stub-tear: stub-tear 360ms var(--ease-out-expo) forwards;
+  --animate-stamp-in: stamp-in 420ms var(--ease-out-expo) both;
 
   @keyframes toast-in {
     from {
@@ -55,46 +63,36 @@
       transform: translateY(12px);
     }
   }
-  /* La entrada se corta por el troquel y cae. */
+  /* La cartela de precio se levanta de la pared y se va. */
   @keyframes stub-tear {
-    0% {
-      transform: none;
-      opacity: 1;
-    }
-    25% {
-      transform: rotate(-4deg) translateX(-2px);
-    }
-    100% {
-      transform: translateY(140%) rotate(-18deg);
+    to {
+      transform: translateY(-10px);
       opacity: 0;
     }
   }
+  /* El punto rojo de vendida se pega en la cartela. */
   @keyframes stamp-in {
     from {
-      opacity: 0;
-      transform: scale(1.6) rotate(-8deg);
+      transform: scale(0);
     }
-    to {
-      opacity: 1;
-      transform: scale(1) rotate(-4deg);
+    60% {
+      transform: scale(1.35);
     }
   }
 }
 
-/* Títulos: Archivo ensanchada y negra, en mayúsculas (aire de tablero electrónico). */
+/* Títulos: Archivo en caja normal, semipesada y apretada, como el vinilo de sala de una muestra. */
 @utility display {
-  font-stretch: 118%;
-  font-weight: 820;
-  line-height: 0.95;
-  letter-spacing: -0.025em;
-  text-transform: uppercase;
+  font-weight: 620;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
 }
 
-/* Cifras: anchas y con dígitos de ancho fijo. */
+/* Cifras: dígitos de ancho fijo, como los números de inventario de las cartelas. */
 @utility numeral {
-  font-stretch: 112%;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
   line-height: 1;
 }
 
@@ -114,8 +112,8 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     scrollbar-color: var(--color-ink-muted) var(--color-paper-sunken);
-    accent-color: var(--color-neon);
-    color-scheme: dark;
+    accent-color: var(--color-ink);
+    color-scheme: light;
     /* El encabezado fijo (64 px + filete) no tapa lo que recibe el foco ni los anclas. */
     scroll-padding-top: 5rem;
   }
@@ -125,12 +123,12 @@
   }
 
   ::selection {
-    background: var(--color-neon);
-    color: var(--color-night);
+    background: var(--color-ink);
+    color: var(--color-paper-raised);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-neon);
+    outline: 2px solid var(--color-ink);
     outline-offset: 2px;
   }
 
@@ -141,7 +139,7 @@
 
   input,
   textarea {
-    caret-color: var(--color-neon);
+    caret-color: var(--color-sold);
   }
 
   h1,
@@ -164,23 +162,23 @@
 }
 
 /*
- * Fondo de las tapas (hero, bandas de título): la luz violeta de un estudio arriba a la derecha
- * y un reflejo cian abajo, sobre el fondo de la página. Es un fondo, nunca va sobre texto.
+ * Pared iluminada por el riel: un cono de luz blanca desde arriba sobre la pared, que se apaga
+ * hacia el piso. Es la luz de sala de las cabeceras (nunca va detrás de texto chico sin contraste).
  */
+@utility bg-wall {
+  background:
+    radial-gradient(70rem 26rem at 50% -14%, oklch(1 0 0 / 0.95), transparent 72%),
+    linear-gradient(180deg, var(--color-paper) 0%, oklch(0.948 0.003 95) 100%);
+}
+/* Alias del fondo viejo: las cabeceras que lo usaban pasan a la luz de sala. */
 @utility bg-aurora {
   background:
-    radial-gradient(56rem 30rem at 88% -12%, oklch(0.52 0.25 278 / 0.38), transparent 70%),
-    radial-gradient(40rem 22rem at 6% 112%, oklch(0.87 0.15 195 / 0.13), transparent 70%),
-    var(--color-paper);
+    radial-gradient(70rem 26rem at 50% -14%, oklch(1 0 0 / 0.95), transparent 72%),
+    linear-gradient(180deg, var(--color-paper) 0%, oklch(0.948 0.003 95) 100%);
 }
-
-/* Grilla tenue de "plano técnico" que se desvanece hacia los bordes (fondos decorativos). */
+/* La grilla técnica no existe en la galería: se deja vacía hasta quitar sus usos. */
 @utility bg-tech-grid {
-  background-image:
-    linear-gradient(var(--color-rule) 1px, transparent 1px),
-    linear-gradient(90deg, var(--color-rule) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse at 70% 30%, #000 0%, transparent 70%);
+  background: none;
 }
 
 /* Troquel: medias lunas a los costados de la entrada. */

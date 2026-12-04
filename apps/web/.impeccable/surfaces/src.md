@@ -1,35 +1,33 @@
 ---
 version: 1
-slug: 'src'
-primary_target: 'src'
+slug: "src"
+primary_target: "src"
 related_targets: []
 ---
 
 # Surface brief: sitio completo (apps/web)
 
-Scope: todas las pantallas de la web. Modo por pantalla: perfil público y visor = Experience;
-inicio = Persuade; billetera, panel del fotógrafo, panel de administración (/admin) y auth = Operate. Build code-led (sin generación de imágenes).
+Scope: todas las pantallas de la web de UN fotógrafo de eventos deportivos (fútbol, hockey, rugby, básquet, running, vóley) que vende sus fotos por evento y ofrece cobertura de partidos y eventos. Modo por pantalla: inicio = Persuade; evento y visor = Experience; billetera, transferencia, cuenta, auth, panel del fotógrafo y admin = Operate. Build code-led (sin generación de imágenes). Fondo claro pedido por el usuario. Fotos de stock provisorias (Unsplash/Pexels) hasta tener fotos reales.
 
-Audiencia y tarea: protagonistas de eventos que buscan SU foto y la desbloquean con coins;
-fotógrafos de eventos que publican y miran sus ventas. Restricción del cliente: galería limpia,
-la foto es la protagonista.
+Audiencia y tarea: jugadores y familias que buscan SU foto del evento y la desbloquean con coins cargadas por transferencia; clubes y organizadores que quieren contratar la cobertura (WhatsApp).
 
 ## Direction contract
 
-THESIS: El sitio es el programa impreso de un partido de club: cada fotógrafo es un programa, cada foto un jugador numerado de la formación. Rechaza la galería negra genérica con lightbox y la grilla de tarjetas blancas con sombras.
+THESIS: Cada evento es una muestra de fotografía en una galería blanca: se recorre caminando con el scroll, cada copia cuelga con su cartela (evento, precio) y el punto rojo de "vendida" marca las fotos que ya son tuyas. Rechaza la tienda de fotógrafo con foto a sangre + fila de tarjetas, y el estudio oscuro con neón.
 
-OWN-WORLD: Papel blanco frío (nunca crema), tinta casi negra azulada, un azul de club saturado que ocupa bandas enteras (portadas, masthead, encabezados de sección), amarillo de entrada solo para precios. Archivo en ancho extra condensado y peso negro para títulos y números enormes; Archivo normal para la interfaz. Filetes gruesos de imprenta, sin sombras ni degradados; esquinas rectas. Precio = entrada troquelada; desbloqueada = sello "TUYA".
+OWN-WORLD: Pared blanca fría (nunca crema), piso de cemento gris claro, tinta grafito; copias con marco blanco fino y sombra suave de luz de riel; cartelas impresas en texto chico y numerales tabulares; un único rojo, el punto de vendida (= ya la tenés). Botones rectangulares grafito con texto blanco, filetes grises de 1px, esquinas rectas. Archivo en caja normal (sin mayúsculas gigantes), titulares 600 con tracking negativo.
 
-STORY: El visitante entiende al instante de quién es el programa y cuántas fotos hay, ve cuáles son gratis, cuánto cuesta cada una y cuáles ya son suyas; abre una, la mira grande y la desbloquea sin perder el lugar.
+STORY: Entendés en segundos que es la galería de un fotógrafo con las fotos de tus eventos; encontrás tu evento (buscador o caminando la galería), entrás a su sala, ves cada foto con su cartela (gratis / N coins / punto rojo) y desbloqueás la tuya. Si organizás un evento, lo contratás por WhatsApp.
 
-FIRST VIEWPORT: Perfil: banda azul a todo el ancho con el nombre del fotógrafo en condensada negra gigante sobre/junto a la portada, avatar y "48 fotos"; debajo, la formación de fotos empieza ya en el primer viewport, cada una con Nº grande y su entrada. Acción primaria: tocar una foto → visor oscuro con el número gigante y "Desbloquear por N coins".
+FIRST VIEWPORT: Inicio: columna izquierda (~40%) con titular "Cada evento, una muestra.", bajada y buscador de eventos funcional (campo + botón grafito). Detrás y a la derecha, escena WebGL: corredor de galería blanca en perspectiva con las copias de los eventos colgadas, luz de riel y cartelas. La sección queda fija mientras la cámara camina por el corredor con el scroll; la copia en foco se ilumina y su cartela se lee; clic en una copia abre su evento.
 
-FORM: Programa de partido de club, candidato 4 de 7 de la lista propia (1 hoja de contactos, 2 álbum de figuritas, 3 sobre de revelado, 4 programa de partido, 5 camiseta del club, 6 página deportiva tabloide, 7 marcador del estadio). seed:7f761ef14f77528b
-Signature interaction: al desbloquear, la entrada se corta por el troquel y cae, y aparece el sello "TUYA". Motion: cortes secos de imprenta, 150–250 ms, respeta prefers-reduced-motion.
+FORM: Muestra de fotografía en galería, candidato 5 de 7 de la lista propia (1 hoja de contactos, 2 revista deportiva, 3 sobre de revelado, 4 credencial de prensa, 5 muestra en galería, 6 dorsal de corredor, 7 marcador del estadio). seed:89e08e5713b3e940
+Raises: planos de profundidad reales en el recorrido; la luz marca el foco; el calendario es la profundidad (lo más nuevo primero y más grande); un solo rojo con un solo significado; entrar a un evento continúa el recorrido.
+Signature interaction: caminata por la galería con scroll (cámara en un riel 3D), con la copia en foco iluminada. Motion: exponencial suave, revelados con clip-path como copias que se descubren; con reduced motion la galería queda quieta y legible.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 
 ## Pendientes
 
-- Nombre de la plataforma (provisorio, configurable).
-- Sin modo oscuro: el mundo es papel impreso; solo el visor es oscuro.
+- Nombre de la plataforma y del fotógrafo (provisorio, configurable).
+- Reemplazar las fotos de stock por fotos reales del cliente.

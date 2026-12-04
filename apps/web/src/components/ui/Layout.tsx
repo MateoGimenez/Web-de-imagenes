@@ -16,7 +16,7 @@ export function Container({
 }
 
 /**
- * Tapa de cada página: el título grande sobre la luz del estudio y una grilla tenue.
+ * Tapa de cada página: el título de sala sobre la pared iluminada por el riel.
  * `meta` va debajo del título (datos cortos); `actions`, a la derecha.
  */
 export function PageBand({
@@ -29,11 +29,10 @@ export function PageBand({
   actions?: ReactNode;
 }) {
   return (
-    <section className="relative isolate overflow-hidden border-b border-rule bg-aurora">
-      <div aria-hidden className="absolute inset-0 -z-10 bg-tech-grid" />
+    <section className="relative isolate overflow-hidden border-b border-rule bg-wall">
       <Container className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pt-14 pb-10 sm:pt-20">
         <div className="min-w-0">
-          <h1 className="text-[clamp(2.4rem,7vw,4.75rem)] display">{title}</h1>
+          <h1 className="text-[clamp(2.25rem,5.5vw,4rem)] display">{title}</h1>
           {meta && <div className="mt-4 [overflow-wrap:anywhere] text-ink-soft">{meta}</div>}
         </div>
         {actions && <div className="flex flex-wrap gap-3">{actions}</div>}
@@ -42,7 +41,7 @@ export function PageBand({
   );
 }
 
-/** Encabezado de sección: título ancho y un filete fino debajo. */
+/** Encabezado de sección: título de sala y un filete fino debajo. */
 export function SectionHeading({
   children,
   aside,
@@ -54,7 +53,7 @@ export function SectionHeading({
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
-      <h2 id={id} className="text-3xl display sm:text-4xl">
+      <h2 id={id} className="text-[1.75rem] display sm:text-4xl">
         {children}
       </h2>
       {aside && <div className="text-sm text-ink-soft">{aside}</div>}

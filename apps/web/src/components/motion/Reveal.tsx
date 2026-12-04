@@ -1,6 +1,14 @@
 import { m } from 'motion/react';
 import type { ReactNode } from 'react';
-import { IN_VIEW_ONCE, reveal, revealItemAt, staggerDelay, useEntrance } from '../../lib/motion';
+import {
+  DURATION,
+  IN_VIEW_ONCE,
+  reveal,
+  revealItemAt,
+  staggerDelay,
+  transition,
+  useEntrance,
+} from '../../lib/motion';
 
 /** Bloque que aparece (sube y se funde) la primera vez que entra en pantalla. */
 export function Reveal({
@@ -56,5 +64,48 @@ export function StaggerItem({
     >
       {children}
     </m.li>
+  );
+}
+
+/**
+ * Una copia que se descubre al entrar en pantalla (clip-path), de arriba hacia abajo (`from="top"`)
+ * o de abajo hacia arriba. Observa la visibilidad en el contenedor de afuera: un elemento
+ * recortado del todo no cuenta como visible para el navegador y nunca se revelaría. El recorte
+ * deja margen para la sombra y, al terminar, se quita.
+ */
+export function Uncover({
+  children,
+  className,
+  innerClassName,
+  from = 'top',
+  delay = 0,
+  as = 'div',
+}: {
+  children: ReactNode;
+  className?: string;
+  innerClassName?: string;
+  from?: 'top' | 'bottom';
+  delay?: number;
+  as?: 'div' | 'li';
+}) {
+  const Tag = as === 'li' ? m.li : m.div;
+  const initial = useEntrance();
+  const hidden = from === 'top' ? 'inset(-12% -12% 100% -12%)' : 'inset(100% -12% -12% -12%)';
+  return (
+    <Tag className={className} initial={initial} whileInView="visible" viewport={IN_VIEW_ONCE}>
+      <m.div
+        className={innerClassName}
+        variants={{
+          hidden: { clipPath: hidden },
+          visible: {
+            clipPath: 'inset(-12% -12% -12% -12%)',
+            transitionEnd: { clipPath: 'none' },
+            transition: transition(DURATION.focal + 0.24, delay),
+          },
+        }}
+      >
+        {children}
+      </m.div>
+    </Tag>
   );
 }

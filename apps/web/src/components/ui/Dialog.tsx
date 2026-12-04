@@ -39,7 +39,7 @@ export function Dialog({ open, onClose, title, children, size = 'md' }: DialogPr
         // Clic en el fondo oscuro (fuera del panel) = cerrar.
         if (event.target === event.currentTarget) onClose();
       }}
-      className={`m-auto w-[calc(100%-1.5rem)] ${SIZES[size]} max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-card border border-line bg-paper-raised p-0 text-ink shadow-[0_24px_64px_-16px_oklch(0_0_0/0.7)] backdrop:bg-night/80 backdrop:backdrop-blur-sm open:animate-toast-in`}
+      className={`m-auto w-[calc(100%-1.5rem)] ${SIZES[size]} max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-card border border-line bg-paper-raised p-0 text-ink shadow-[0_24px_60px_-20px_oklch(0_0_0/0.35)] backdrop:bg-night/55 open:animate-toast-in`}
     >
       {open && (
         <>
@@ -50,7 +50,7 @@ export function Dialog({ open, onClose, title, children, size = 'md' }: DialogPr
             <button
               type="button"
               onClick={onClose}
-              className="-mt-1 -mr-2 grid size-10 shrink-0 place-items-center rounded-full hover:bg-paper-sunken"
+              className="-mt-1 -mr-2 grid size-10 shrink-0 place-items-center hover:bg-paper-sunken"
             >
               <X aria-hidden className="size-5" />
               <span className="sr-only">Cerrar</span>

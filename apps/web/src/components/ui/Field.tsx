@@ -7,10 +7,10 @@ import {
 } from 'react';
 
 const CONTROL =
-  'w-full rounded-xl border border-line bg-paper-raised px-3.5 text-ink placeholder:text-ink-muted ' +
+  'w-full rounded-none border border-line bg-paper-raised px-3.5 text-ink placeholder:text-ink-muted ' +
   'transition-[border-color,box-shadow] duration-200 ' +
-  'focus:border-neon focus:outline-none focus-visible:outline-none ' +
-  'focus:shadow-[0_0_0_3px_oklch(0.87_0.15_195/0.18)] ' +
+  'focus:border-ink focus:outline-none focus-visible:outline-none ' +
+  'focus:shadow-[0_0_0_3px_oklch(0.21_0.006_95/0.1)] ' +
   'aria-invalid:border-danger disabled:bg-paper-sunken disabled:text-ink-muted';
 
 interface FieldShellProps {
@@ -178,7 +178,7 @@ export function Segmented<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="relative cursor-pointer px-4 py-2 text-sm font-semibold not-last:border-r not-last:border-line has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-3 has-focus-visible:outline-club"
+            className="relative cursor-pointer px-4 py-2 text-sm font-semibold not-last:border-r not-last:border-line has-checked:bg-ink has-checked:text-paper-raised has-focus-visible:outline-2 has-focus-visible:outline-ink"
           >
             <input
               type="radio"

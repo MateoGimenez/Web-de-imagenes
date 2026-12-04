@@ -1,3 +1,4 @@
+import { ArrowUpRight } from 'lucide-react';
 import { m, useMotionValueEvent, useScroll } from 'motion/react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
@@ -8,6 +9,7 @@ import { BRAND_NAME } from '../config/brand';
 import { useMe } from '../features/auth/use-auth';
 import { formatCoins } from '../features/wallet/format';
 import { useWallet } from '../features/wallet/use-wallet';
+import { useSite, whatsappLink } from '../features/site/use-site';
 import { WhatsAppButton } from '../features/site/WhatsAppButton';
 import { DURATION, pageEnter, transition, useEntrance } from '../lib/motion';
 import { UserMenu } from './UserMenu';
@@ -19,7 +21,7 @@ export function RootLayout() {
     <div className="flex min-h-dvh flex-col">
       <a
         href="#contenido"
-        className="sr-only z-50 bg-ticket px-4 py-2 font-semibold text-night focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-50 bg-ink px-4 py-2 font-semibold text-paper-raised focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         Saltar al contenido
       </a>
@@ -42,6 +44,13 @@ export function RootLayout() {
   );
 }
 
+/** Salas de la galería: anclas del inicio. */
+const NAV = [
+  { to: '/#eventos', label: 'Eventos' },
+  { to: '/#servicios', label: 'Cobertura de eventos' },
+  { to: '/#como-comprar', label: 'Cómo comprar' },
+] as const;
+
 /** Pasado este scroll, el encabezado se compacta. */
 const COMPACT_AFTER_PX = 24;
 
@@ -58,8 +67,8 @@ function Masthead() {
       initial={entering === false ? false : { y: '-100%', opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={transition(DURATION.base)}
-      // Translúcido con desenfoque: al bajar, las fotos pasan por detrás sin tapar la navegación.
-      className="sticky top-0 z-30 border-b border-rule bg-paper/80 backdrop-blur-md"
+      // La pared sigue detrás: el encabezado es el vinilo de entrada de la galería.
+      className="sticky top-0 z-30 border-b border-rule bg-paper/92 backdrop-blur-sm"
     >
       <Container className="flex h-16 items-center gap-6">
         {/* Al bajar, la marca se achica y el encabezado se aquieta. */}
@@ -68,15 +77,21 @@ function Masthead() {
           animate={{ scale: compact ? 0.78 : 1 }}
           transition={transition(DURATION.base)}
         >
-          <Link to="/" className="flex items-center gap-2 text-2xl display leading-none">
-            <span aria-hidden className="size-2.5 rounded-full bg-neon" />
+          <Link to="/" className="flex items-baseline gap-2 text-[1.45rem] display leading-none">
             {BRAND_NAME}
+            <span className="text-sm font-medium tracking-normal text-ink-muted">fotografía</span>
           </Link>
         </m.span>
-        <nav aria-label="Principal" className="hidden sm:block">
-          <NavLink to="/#eventos" className="text-sm font-semibold text-ink-soft hover:text-neon">
-            Eventos
-          </NavLink>
+        <nav aria-label="Principal" className="hidden items-center gap-6 md:flex">
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className="text-sm font-semibold text-ink-soft decoration-1 underline-offset-[6px] hover:text-ink hover:underline"
+            >
+              {item.label}
+            </NavLink>
+          ))}
         </nav>
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
           <AccountArea />
@@ -111,7 +126,7 @@ function AccountArea() {
     <>
       <Link
         to="/billetera"
-        className="flex h-9 items-center gap-2 rounded-full bg-ticket px-4 text-base numeral text-night hover:bg-ticket-deep"
+        className="flex h-9 items-center gap-2 border border-line bg-ticket px-3 text-sm font-semibold text-night tabular-nums hover:border-ink"
       >
         <span className="sr-only">Saldo:</span>
         {wallet.data ? formatCoins(wallet.data.wallet.balanceCoins) : '— coins'}
@@ -121,33 +136,48 @@ function AccountArea() {
   );
 }
 
+/** Pie: la salida de la galería, en grafito, con los datos de contacto. */
 function Footer() {
   const year = new Date().getFullYear();
+  const site = useSite().data;
   return (
-    <footer className="mt-24 border-t border-line">
-      <Container className="flex flex-wrap items-end justify-between gap-6 py-8">
+    <footer className="mt-28 bg-night text-paper">
+      <Container className="grid gap-10 py-14 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div>
           <p className="text-3xl display">{BRAND_NAME}</p>
-          <p className="mt-2 max-w-md text-sm text-ink-soft">
-            Las fotos se ven con marca de agua hasta que las desbloqueás con coins. Las coins se
-            cargan por transferencia.
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-paper/70">
+            Fotografía de partidos, torneos y eventos. Las fotos se ven con marca de agua hasta que
+            las desbloqueás con coins; las coins se cargan por transferencia.
           </p>
+          {site?.whatsappNumber && (
+            <a
+              href={whatsappLink(site.whatsappNumber, 'Hola! Quiero consultar por una cobertura.')}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-6 inline-flex items-center gap-2 border-b border-paper/40 pb-1 text-sm font-semibold hover:border-paper"
+            >
+              Contratar una cobertura por WhatsApp
+              <ArrowUpRight aria-hidden className="size-4" />
+            </a>
+          )}
         </div>
-        <nav
-          aria-label="Pie de página"
-          className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold"
-        >
-          <Link to="/#eventos" className="hover:text-neon">
+        <nav aria-label="Pie de página" className="grid content-start gap-2 text-sm font-semibold">
+          <Link to="/#eventos" className="w-fit hover:underline">
             Eventos
           </Link>
-          <Link to="/mis-fotos" className="hover:text-neon">
+          <Link to="/#servicios" className="w-fit hover:underline">
+            Cobertura de eventos
+          </Link>
+          <Link to="/mis-fotos" className="w-fit hover:underline">
             Mis fotos
           </Link>
-          <Link to="/billetera" className="hover:text-neon">
+          <Link to="/billetera" className="w-fit hover:underline">
             Billetera
           </Link>
-          <span className="text-ink-muted">© {year}</span>
         </nav>
+      </Container>
+      <Container className="border-t border-paper/15 py-5 text-xs text-paper/60">
+        © {year} {BRAND_NAME}
       </Container>
     </footer>
   );

@@ -1,9 +1,19 @@
 import type { ImageAccess } from '@app/shared';
 import { formatCoins } from '../../features/wallet/format';
 
+type Size = 'sm' | 'md' | 'lg';
+
+/** Medidas de cartela (alto, relleno, cuerpo). Iguales para todas las marcas: se alinean. */
+const CARTELA: Record<Size, string> = {
+  sm: 'h-6 gap-1.5 px-2 text-xs',
+  md: 'h-8 gap-2 px-2.5 text-sm',
+  lg: 'h-11 gap-2.5 px-4 text-lg',
+};
+const DOT: Record<Size, string> = { sm: 'size-2', md: 'size-2.5', lg: 'size-3.5' };
+
 /**
- * Entrada amarilla con troquel a los costados: el precio de una foto (o un paquete).
- * `tearing` dispara la animación de "cortar la entrada" al desbloquear.
+ * Cartela de precio: el papelito impreso que acompaña cada copia en una muestra.
+ * `tearing` la levanta y la saca al desbloquear (después aparece el punto rojo).
  */
 export function PriceTicket({
   coins,
@@ -11,24 +21,22 @@ export function PriceTicket({
   tearing = false,
 }: {
   coins: number;
-  size?: 'sm' | 'md' | 'lg';
+  size?: Size;
   tearing?: boolean;
 }) {
-  const sizes = {
-    sm: 'h-6 px-2.5 text-[0.95rem]',
-    md: 'h-8 px-3.5 text-lg',
-    lg: 'h-12 px-5 text-3xl',
-  } as const;
   return (
     <span
-      className={`inline-flex shrink-0 items-center bg-ticket numeral whitespace-nowrap text-night uppercase ticket-notch ${sizes[size]} ${tearing ? 'animate-stub-tear' : ''}`}
+      className={`inline-flex shrink-0 items-center border border-line bg-ticket font-semibold whitespace-nowrap text-night tabular-nums shadow-[0_1px_2px_oklch(0_0_0/0.06)] ${CARTELA[size]} ${tearing ? 'animate-stub-tear' : ''}`}
     >
       {formatCoins(coins)}
     </span>
   );
 }
 
-/** Sello de goma: "TUYA", "GRATIS", "TU FOTO". */
+/**
+ * Marca de estado en cartela. `club` es la de "vendida": lleva el punto rojo de las galerías
+ * (el único rojo del sitio, siempre con ese significado). `ink` es neutra; `light`, sobre oscuro.
+ */
 export function Stamp({
   children,
   tone = 'club',
@@ -38,28 +46,29 @@ export function Stamp({
   children: string;
   tone?: 'club' | 'ink' | 'light';
   animate?: boolean;
-  size?: 'sm' | 'md' | 'lg';
+  size?: Size;
 }) {
   const tones = {
-    club: 'border-club text-neon',
-    ink: 'border-line text-ink',
-    light: 'border-paper text-paper',
-  } as const;
-  const sizes = {
-    sm: 'h-6 px-2 text-[0.95rem]',
-    md: 'h-8 px-3 text-lg',
-    lg: 'h-12 px-4 text-3xl',
+    club: 'border-line bg-ticket text-night',
+    ink: 'border-line bg-ticket text-ink-soft',
+    light: 'border-paper/40 bg-night/60 text-paper',
   } as const;
   return (
     <span
-      className={`inline-flex shrink-0 -rotate-[4deg] items-center border numeral whitespace-nowrap uppercase ${tones[tone]} ${sizes[size]} ${animate ? 'animate-stamp-in' : ''}`}
+      className={`inline-flex shrink-0 items-center border font-semibold whitespace-nowrap ${tones[tone]} ${CARTELA[size]}`}
     >
+      {tone !== 'ink' && (
+        <span
+          aria-hidden
+          className={`shrink-0 rounded-full bg-sold ${DOT[size]} ${animate ? 'animate-stamp-in' : ''}`}
+        />
+      )}
       {children}
     </span>
   );
 }
 
-/** Marca de acceso de una foto: gratis, precio, tuya (la compraste) o tu foto (sos el autor). */
+/** Estado de una foto en su cartela: gratis, precio, tuya (la compraste) o tu foto (sos el autor). */
 export function AccessMark({
   access,
   priceCoins,
@@ -68,7 +77,7 @@ export function AccessMark({
 }: {
   access: ImageAccess;
   priceCoins: number | null;
-  size?: 'sm' | 'md' | 'lg';
+  size?: Size;
   onDark?: boolean;
 }) {
   switch (access) {
@@ -89,7 +98,7 @@ export function AccessMark({
     case 'free':
       return (
         <span
-          className={`inline-flex shrink-0 items-center border numeral whitespace-nowrap uppercase ${onDark ? 'border-paper/70 text-paper' : 'border-line text-ink'} ${size === 'sm' ? 'h-6 px-2 text-[0.95rem]' : size === 'lg' ? 'h-12 px-4 text-3xl' : 'h-8 px-3 text-lg'}`}
+          className={`inline-flex shrink-0 items-center border font-semibold whitespace-nowrap ${onDark ? 'border-paper/40 text-paper' : 'border-line bg-ticket text-ink-soft'} ${CARTELA[size]}`}
         >
           Gratis
         </span>
