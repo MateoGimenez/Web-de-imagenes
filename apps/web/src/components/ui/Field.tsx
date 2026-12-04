@@ -10,7 +10,7 @@ const CONTROL =
   'w-full rounded-none border border-line bg-paper-raised px-3.5 text-ink placeholder:text-ink-muted ' +
   'transition-[border-color,box-shadow] duration-200 ' +
   'focus:border-ink focus:outline-none focus-visible:outline-none ' +
-  'focus:shadow-[0_0_0_3px_oklch(0.21_0.006_95/0.1)] ' +
+  'focus:shadow-[0_0_0_3px_oklch(0.21_0.004_250/0.1)] ' +
   'aria-invalid:border-danger disabled:bg-paper-sunken disabled:text-ink-muted';
 
 interface FieldShellProps {

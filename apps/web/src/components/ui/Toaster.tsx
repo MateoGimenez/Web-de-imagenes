@@ -11,7 +11,7 @@ interface Toast {
 const DURATION_MS = 5000;
 const ICONS: Record<ToastTone, ReactNode> = {
   success: <CircleCheck aria-hidden className="size-5 shrink-0 text-ticket" />,
-  error: <CircleAlert aria-hidden className="size-5 shrink-0 text-[oklch(0.75_0.15_27)]" />,
+  error: <CircleAlert aria-hidden className="size-5 shrink-0 text-paper" />,
   info: <Info aria-hidden className="size-5 shrink-0 text-club-ink" />,
 };
 
@@ -61,7 +61,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <li
               key={t.id}
               role={t.tone === 'error' ? 'alert' : 'status'}
-              className="flex animate-toast-in items-start gap-3 bg-ink px-4 py-3 text-paper shadow-[0_12px_32px_-8px_oklch(0.2_0.03_262/0.45)]"
+              className="flex animate-toast-in items-start gap-3 bg-ink px-4 py-3 text-paper shadow-[0_12px_32px_-8px_oklch(0_0_0/0.45)]"
             >
               {ICONS[t.tone]}
               <p className="min-w-0 flex-1 text-[0.95rem] font-medium">{t.message}</p>

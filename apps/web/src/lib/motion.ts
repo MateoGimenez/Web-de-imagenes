@@ -1,7 +1,7 @@
 import { type Transition, type Variants, useReducedMotion } from 'motion/react';
 
 /**
- * Lenguaje de movimiento del "programa de partido": cortes secos de imprenta.
+ * Lenguaje de movimiento de "La Muestra": las copias se descubren y se asientan en la pared.
  * Todo entra decelerando (nunca rebota) y solo se animan `transform` y `opacity`.
  * Con `prefers-reduced-motion`, <MotionConfig reducedMotion="user"> (en main.tsx) quita los
  * desplazamientos, y `useEntrance()` hace que las entradas arranquen ya en su lugar y visibles

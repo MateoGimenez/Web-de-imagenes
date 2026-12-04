@@ -170,27 +170,6 @@
     radial-gradient(70rem 26rem at 50% -14%, oklch(1 0 0 / 0.95), transparent 72%),
     linear-gradient(180deg, var(--color-paper) 0%, oklch(0.948 0.003 250) 100%);
 }
-/* Alias del fondo viejo: las cabeceras que lo usaban pasan a la luz de sala. */
-@utility bg-aurora {
-  background:
-    radial-gradient(70rem 26rem at 50% -14%, oklch(1 0 0 / 0.95), transparent 72%),
-    linear-gradient(180deg, var(--color-paper) 0%, oklch(0.948 0.003 250) 100%);
-}
-/* La grilla técnica no existe en la galería: se deja vacía hasta quitar sus usos. */
-@utility bg-tech-grid {
-  background: none;
-}
-
-/* Troquel: medias lunas a los costados de la entrada. */
-@utility ticket-notch {
-  --notch: 5px;
-  mask:
-    radial-gradient(circle at left center, #0000 var(--notch), #000 calc(var(--notch) + 0.5px))
-      left / 51% 100% no-repeat,
-    radial-gradient(circle at right center, #0000 var(--notch), #000 calc(var(--notch) + 0.5px))
-      right / 51% 100% no-repeat;
-}
-
 /*
  * Al imprimir no hay scroll que dispare las apariciones: todo lo que todavía no entró en pantalla
  * (opacity 0 / desplazado por motion) se muestra en su lugar.
