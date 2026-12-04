@@ -1,6 +1,8 @@
-# Web de imágenes con coins
+# Web de imágenes
 
-Plataforma de perfiles de creadores: cada creador publica imágenes; algunas se ven gratis y otras se desbloquean pagando **coins**.
+La web de un fotógrafo que vende las fotos de sus partidos y eventos. Sube las fotos por evento;
+algunas se ven gratis y las de pago se arman en un **carrito** y se pagan juntas con **Mercado
+Pago** (un solo pedido, con descuentos por cantidad). Pagado el pedido, las fotos quedan en "Mi cuenta".
 
 ## Estructura
 
@@ -19,7 +21,8 @@ Dockerfile, docker-compose.prod.yml   Imágenes y stack de producción
 
 - Node 22.12 o superior (`nvm use`)
 - pnpm 10 (`corepack enable`)
-- Docker (para Postgres, Mailpit y, opcional, un S3 local con RustFS)
+- Docker (para Postgres, Mailpit y, opcional, un S3 local con RustFS). Sin Docker sirve
+  PostgreSQL 16 nativo (usuario `app`, bases `imagenes` e `imagenes_test`) y Mailpit instalado aparte.
 
 ## Puesta en marcha
 
@@ -50,14 +53,9 @@ y en el `.env` poné `STORAGE_DRIVER=s3` con los valores de RustFS que están co
 El mismo comando crea el bucket público `vistas` para probar el CDN de vistas previas
 (`CDN_PREVIEWS_BUCKET=vistas` y `CDN_PREVIEWS_PUBLIC_URL=http://localhost:9000/vistas`).
 
-**Paquetes de coins de ejemplo** (para probar compras en desarrollo):
-
-```bash
-pnpm --filter @app/api packages:seed
-```
-
-Con `PAYMENT_PROVIDER=mock`, al comprar te lleva a `/pagos/prueba/:id`, una pasarela de prueba
-con botones "Aprobar pago" / "Rechazar". No se cobra dinero real.
+**Pagos en desarrollo:** con `PAYMENT_PROVIDER=mock`, al pagar el carrito te lleva a
+`/pagos/prueba/:id`, una pasarela de prueba con botones "Aprobar pago" / "Rechazar". No se cobra
+dinero real.
 
 **Crear un admin:** no hay endpoint para eso a propósito. Registrá el usuario y después:
 
@@ -70,14 +68,13 @@ borra y se recrea en cada corrida. Necesitan Postgres levantado.
 
 **Pruebas de punta a punta (e2e):** abren un navegador real (escritorio y celular) y recorren
 la app como una persona: registro con el email de Mailpit, perfil de fotógrafo, subir una foto
-paga, comprar coins en la pasarela de prueba, desbloquear y abrir el original. Necesitan
+paga, armar el carrito, pagarlo en la pasarela de prueba y ver y descargar la foto en "Mi cuenta". Necesitan
 Postgres, Mailpit (`pnpm db:up`), `MAIL_TRANSPORT=smtp` y `PAYMENT_PROVIDER=mock`. También
-prueban "Mi cuenta" (cambiar la contraseña, cerrar sesiones) y el filtro "Para revisar" del
-panel de compras; para eso crean un admin y una devolución parcial con
-`pnpm --filter @app/api e2e:fixtures` (solo desarrollo y CI: en producción no corre):
+prueban "Mi cuenta" (cambiar la contraseña, cerrar sesiones) y el panel de pedidos del admin;
+para eso crean un admin con `pnpm --filter @app/api e2e:fixtures` (solo desarrollo y CI: en
+producción no corre):
 
 ```bash
-pnpm --filter @app/api packages:seed
 RATE_LIMIT_SCALE=50 pnpm dev            # en otra terminal (las pruebas crean muchas cuentas)
 pnpm --filter @app/e2e e2e              # si `pnpm dev` no está corriendo, lo levanta solo
 ```
@@ -99,7 +96,7 @@ La primera vez: `pnpm --filter @app/e2e exec playwright install chromium`. Contr
 | `pnpm check`                               | lint + formato + tipos + tests (antes de un PR)                      |
 | `pnpm db:migrate`                          | Crea/aplica migraciones de Prisma                                    |
 | `pnpm db:studio`                           | Abre Prisma Studio para ver los datos                                |
-| `pnpm --filter @app/api maintenance`       | Corre la limpieza una vez (sesiones, compras abandonadas)            |
+| `pnpm --filter @app/api maintenance`       | Corre la limpieza una vez (sesiones, pedidos abandonados)            |
 | `pnpm --filter @app/api images:regenerate` | Rehace miniaturas y vistas previas (ver "Creadores e imágenes")      |
 | `pnpm --filter @app/api images:cdn-sync`   | Pone al día el CDN de vistas previas (ver "CDN para vistas previas") |
 | `pnpm --filter @app/e2e e2e`               | Pruebas de punta a punta en el navegador (Playwright)                |
@@ -148,16 +145,23 @@ Cómo está protegido:
 | `GET /api/images/:id`                     | Ficha pública de una imagen                                       |                     |
 | `GET /api/images/:id/original`            | URL firmada del original (2 min) si hay permiso                   | 30/min por usuario  |
 | `GET /api/creator/images`                 | Mis imágenes (creador)                                            |                     |
-| `POST /api/creator/images`                | Subir imagen (multipart: `file`, `title`, `isPaid`, `priceCoins`) | 60/hora por usuario |
+| `POST /api/creator/images`                | Subir imagen (multipart: `file`, `title`, `isPaid`, `priceCents`) | 60/hora por usuario |
 | `PATCH /api/creator/images/:id`           | Editar título, precio, gratis/pago, publicar/ocultar              |                     |
 | `DELETE /api/creator/images/:id`          | Borrar (no se puede si alguien ya la compró: ocultala)            |                     |
 | `PATCH /api/creator/profile`              | Editar nombre y bio                                               |                     |
 | `POST /api/creator/profile/avatar\|cover` | Subir avatar o portada                                            | 60/hora por usuario |
-| `GET /api/creator/stats`                  | Resumen de ventas: cantidad, bruto, comisión y neto en coins      |                     |
+| `GET /api/creator/stats`                  | Resumen de ventas: fotos, pedidos y lo cobrado (total y 30 días)  |                     |
 
-Pantallas: `/` (inicio con la lista de fotógrafos), `/c/:handle` (perfil público con visor; `?foto=<id>`
-abre una foto directamente) y `/creador` (panel: subir con arrastrar y soltar, editar, publicar/ocultar,
-borrar, resumen de ventas y, en la pestaña Perfil, portada, avatar, nombre y bio).
+Pantallas: `/` (inicio con la galería 3D), `/c/:handle` (perfil público con visor; `?foto=<id>`
+abre una foto directamente), `/eventos/:slug` (un evento) y `/creador` (panel: eventos con su
+precio, subir con arrastrar y soltar, editar, publicar/ocultar, borrar, resumen de ventas, la
+pestaña Perfil y la pestaña **Tu web**).
+
+**Precios:** siempre en centavos enteros, en la moneda del sitio (`SITE_CURRENCY`). Cada evento
+puede tener un precio por foto (`Album.priceCents`) y cada foto uno propio (`Image.priceCents`),
+que manda sobre el del evento. Una foto de pago sin ninguno de los dos se rechaza con 400
+`PRICE_REQUIRED`; no se puede quitar el precio de un evento si alguna foto lo usa (409
+`PRICE_IN_USE`); al borrar un evento, sus fotos se quedan con ese precio como propio.
 
 Cómo se protege el original:
 
@@ -167,7 +171,7 @@ Cómo se protege el original:
   Si la imagen es de pago, ambas son más chicas (960 px) y llevan marca de agua o desenfoque
   (`PREVIEW_STYLE`). Al pasar una imagen de gratis a pago se regeneran con la protección.
 - **Miniatura limpia:** cada foto de pago guarda además una miniatura **sin** marca (480 px),
-  que la API solo firma para su creador y para quien ya la desbloqueó. Así en las grillas
+  que la API solo firma para su creador y para quien ya la compró. Así en las grillas
   (perfil, "Mis fotos") esas personas ven la foto limpia; el resto ve la protegida. La base
   impide que una foto gratis tenga miniatura limpia.
 - **Regenerar** (`images:regenerate`): vuelve a crear miniaturas y vistas previas desde los
@@ -182,7 +186,7 @@ Cómo se protege el original:
   ```
 
 - **El original solo sale** por `GET /api/images/:id/original`, y solo si la imagen es gratis,
-  quien pide es su creador o ya la desbloqueó (`apps/api/src/modules/images/image-access.ts`).
+  quien pide es su creador o ya la compró (`apps/api/src/modules/images/image-access.ts`).
 - **Subidas:** se mira el tipo real del archivo (bytes, no la extensión), solo JPG/PNG/WebP,
   tamaño máximo `MAX_UPLOAD_MB`, límite de píxeles contra "bombas" de descompresión, y se
   re-codifica la imagen sin metadatos (se borran EXIF y GPS).
@@ -229,114 +233,95 @@ Cómo activarlo (Cloudflare R2):
 Para **apagarlo** sin dejar copias: sacar `CDN_PREVIEWS_PUBLIC_URL` (dejando el bucket), reiniciar
 y correr el mismo comando, que borra todas las copias. Después se puede sacar `CDN_PREVIEWS_BUCKET`.
 
-## Billetera, compras y desbloqueos
+## Carrito, pedidos y pagos
 
-| Endpoint                                  | Qué hace                                                     | Límite              |
-| ----------------------------------------- | ------------------------------------------------------------ | ------------------- |
-| `GET /api/coin-packages`                  | Paquetes de coins a la venta (público)                       |                     |
-| `GET /api/wallet`                         | Mi saldo                                                     |                     |
-| `GET /api/wallet/transactions`            | Mis movimientos, paginados (`?cursor=&limit=`)               |                     |
-| `POST /api/wallet/purchases`              | Inicia una compra (`{ packageId }`) y devuelve `checkoutUrl` | 20/hora por usuario |
-| `GET /api/wallet/purchases/:id`           | Estado de una compra mía                                     |                     |
-| `POST /api/wallet/purchases/:id/simulate` | **Solo pasarela de prueba:** aprobar o rechazar el pago      |                     |
-| `POST /api/webhooks/payments/<pasarela>`  | Aviso de la pasarela (`mock`, `stripe` o `mercadopago`)      |                     |
-| `POST /api/images/:id/unlock`             | Desbloquea una imagen con coins (201 nuevo / 200 ya estaba)  | 30/min por usuario  |
-| `GET /api/unlocks`                        | Mis fotos desbloqueadas (solo lectura), paginadas            |                     |
+| Endpoint                                 | Qué hace                                                             | Límite              |
+| ---------------------------------------- | -------------------------------------------------------------------- | ------------------- |
+| `POST /api/orders`                       | Paga el carrito (`{ imageIds }`): crea el pedido y da `checkoutUrl`  | 30/hora por usuario |
+| `GET /api/orders`                        | Mis pedidos, del más nuevo al más viejo (`?cursor=&limit=`)          |                     |
+| `GET /api/orders/:id`                    | Un pedido mío (la página de resultado lo consulta hasta que se paga) |                     |
+| `POST /api/orders/:id/simulate`          | **Solo pasarela de prueba:** aprobar o rechazar el pago              |                     |
+| `POST /api/webhooks/payments/<pasarela>` | Aviso de la pasarela (`mock` o `mercadopago`)                        |                     |
+| `GET /api/unlocks`                       | Mis fotos compradas, con lo que pagué por cada una                   |                     |
+| `GET /api/site`                          | Datos públicos: moneda, descuentos, WhatsApp y fotos de la web       |                     |
 
-Comprar y desbloquear exigen el email confirmado. Pantallas: `/billetera` (saldo, paquetes e
-historial), `/mis-fotos` (lo desbloqueado, el visor abre el original), el diálogo de desbloqueo en
-`/c/:handle` (muestra precio y saldo; si no alcanza, ofrece paquetes y después de pagar vuelve a la
-misma foto), la pasarela de prueba en `/pagos/prueba/:id` y la vuelta desde Stripe/Mercado Pago en
-`/pagos/resultado/:id` (espera el aviso; volver de la pasarela no acredita nada).
+Pagar exige el email confirmado. Pantallas: el **carrito** (isla flotante que se abre en el panel
+de pago), `/pagos/prueba/:id` (pasarela de prueba), `/pagos/resultado/:id` (espera el aviso:
+volver de la pasarela no paga nada) y `/cuenta?seccion=fotos|compras|datos` (Mi cuenta).
 
 Cómo se protege el dinero:
 
-- **Solo el backend mueve coins.** Todos los cambios de saldo pasan por
-  `apps/api/src/modules/coins/ledger.ts`, dentro de una transacción y con la wallet bloqueada.
-  Cada cambio deja una fila inmutable en `coin_transactions` con el saldo resultante.
-- **Comprar coins** crea la compra en `PENDING` (con coins y precio "congelados") y manda al
-  usuario a la pasarela. Las coins se acreditan **solo** cuando llega el webhook con firma válida
-  (`apps/api/src/modules/payments/`): se bloquea la compra (`FOR UPDATE`), se verifica que el monto
-  y la moneda coincidan y se acredita una sola vez. Un webhook repetido no suma de nuevo; un
-  segundo pago distinto para la misma compra, o un id de pago ya usado, no acreditan y quedan
-  en el log como error para revisar a mano.
+- **La API recalcula todo.** El carrito manda solo ids de fotos; precios y descuentos salen de la
+  base. Las fotos propias, gratis, ya compradas, retiradas o sin precio no se cobran (vuelven en
+  `skipped`); si no queda nada, 409 `NOTHING_TO_PAY`. Como mucho 50 fotos por pedido.
+- **Descuentos por cantidad** (`SiteSettings.discountTiers`, se editan en "Tu web"): hasta 5
+  escalones, cada uno pide más fotos y da más descuento que el anterior (2 a 500 fotos, 1 a 90 %).
+  La web y la API usan la **misma** función (`quoteCart` de `@app/shared`). El descuento se
+  redondea a pesos enteros y se reparte entre las fotos: "Mis fotos" muestra lo pagado por cada una.
+- **El pedido se congela:** se crea `PENDING` con cada precio guardado, y la web manda al usuario a
+  la pasarela. Las fotos se entregan **solo** cuando llega el webhook con firma válida
+  (`apps/api/src/modules/payments/`): se bloquea el pedido (`FOR UPDATE`), se verifica que el
+  monto y la moneda coincidan, pasa a `PAID` y se crean los `unlocks` una sola vez. Un webhook
+  repetido no entrega de nuevo; un segundo pago distinto para el mismo pedido o un id de pago ya
+  usado no entregan nada y quedan en el log como error para revisar.
+- **Devoluciones:** una devolución total o un contracargo pasan el pedido a `REFUNDED` y le
+  quitan las fotos al comprador. Una devolución parcial solo se anota (`refunded_cents`), sin
+  quitar fotos. Una foto comprada no se puede borrar mientras alguien la tenga.
 - **Firma de la pasarela de prueba:** `X-Mock-Signature: t=<unix>,v1=<HMAC-SHA256>` sobre
   `t.cuerpo`, con `MOCK_PAYMENT_WEBHOOK_SECRET`. Se rechazan firmas inválidas y webhooks de más
   de 5 minutos. El botón "Aprobar pago" arma un webhook firmado y lo pasa por la misma
   verificación que uno real. La pasarela de prueba no arranca con `NODE_ENV=production`.
-- **Desbloquear** es una sola transacción (`apps/api/src/modules/coins/unlock.service.ts`):
-  1. Lee la imagen con `FOR SHARE` (el creador no puede cambiar el precio a mitad de camino).
-  2. Bloquea las wallets del comprador y del creador con `SELECT … FOR UPDATE`, siempre en el
-     mismo orden (evita deadlocks).
-  3. Si ya estaba desbloqueada, responde 200 sin cobrar (idempotente). El `UNIQUE (user, image)`
-     de la base es la última barrera.
-  4. Verifica el saldo (402 `INSUFFICIENT_COINS` si no alcanza), crea el unlock y registra:
-     `UNLOCK_SPEND` (−precio) al comprador, `UNLOCK_EARN` (+precio) y `FEE` (−comisión) al creador.
-- **Comisión:** `PLATFORM_FEE_PERCENT` (entero de 0 a 100). Se calcula con enteros y se redondea
-  hacia abajo: la fracción queda para el creador (precio 7 al 20 % → comisión 1, creador 6).
-  La ganancia de la plataforma es la suma de los movimientos `FEE` (o de `unlocks.fee_coins`).
-- **Tests de dinero** (`apps/api/test/unlock.test.ts`, `payments.test.ts`): pedidos simultáneos
-  de la misma imagen, saldo justo para una sola de dos, desbloqueos cruzados entre creadores,
-  webhooks repetidos y simultáneos, firmas falsas o vencidas, montos que no coinciden, y que el
-  saldo siempre sea igual a la suma de los movimientos.
+- **Tests de dinero** (`apps/api/test/orders.test.ts`, `real-payments.test.ts`): webhooks
+  repetidos y simultáneos, firmas falsas o vencidas, montos que no coinciden, pagos duplicados,
+  dos pedidos con la misma foto, descuentos y devoluciones.
 
-## Pagos reales (Stripe o Mercado Pago)
+## Mercado Pago
 
-Se elige con `PAYMENT_PROVIDER` (`mock`, `stripe` o `mercadopago`); las dos pasarelas reales
-están implementadas porque la elección es del cliente. Cada una cumple la interfaz
-`PaymentProvider` (`apps/api/src/modules/payments/`): crea el checkout y traduce sus avisos a
-eventos. **Ninguna mueve coins**: eso lo hace `payments.service.ts` y solo con un aviso verificado.
+La pasarela se elige con `PAYMENT_PROVIDER` (`mock` o `mercadopago`). Cumple la interfaz
+`PaymentProvider` (`apps/api/src/modules/payments/`): crea el checkout (Checkout Pro) y traduce
+sus avisos a eventos. **No entrega fotos**: eso lo hace `payments.service.ts`, y solo con un
+aviso verificado. El aviso se verifica con `x-signature` (HMAC-SHA256 de
+`id:…;request-id:…;ts:…;` con `MERCADOPAGO_WEBHOOK_SECRET`) **y además** se consulta el pago a la
+API de Mercado Pago.
 
-| Pasarela     | Checkout                   | Cómo se verifica el aviso                                                                                                                 |
-| ------------ | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Stripe       | Checkout Session           | `Stripe-Signature`: HMAC-SHA256 de `t.cuerpo` con `STRIPE_WEBHOOK_SECRET`, máximo 5 min de antigüedad                                     |
-| Mercado Pago | Checkout Pro (preferencia) | `x-signature`: HMAC-SHA256 de `id:…;request-id:…;ts:…;` con `MERCADOPAGO_WEBHOOK_SECRET`, **y además** se consulta el pago a la API de MP |
-
-Flujo: `POST /api/wallet/purchases` crea la compra `PENDING` y el checkout → el usuario paga en
-la pasarela → vuelve a `/pagos/resultado/:id`, que espera → llega el aviso firmado → se acredita
-(una sola vez, verificando monto y moneda). Volver a la web **no** acredita nada.
-
-**Devoluciones y contracargos.** Stripe `charge.refunded` (total) y `charge.dispute.created`;
-Mercado Pago pagos en `refunded` o `charged_back`. Se quitan las coins con un movimiento
-`PURCHASE_REVERSAL` y la compra pasa a `REFUNDED`. Si el usuario ya gastó parte, se quita lo que
-tenga (el saldo nunca queda negativo) y lo que falta queda en `coin_purchases.unrecovered_coins`
-(y en el log como error) para revisar.
-
-**Para revisar a mano** (en el panel: Compras → Estado → "Para revisar"):
-
-- **Devolución parcial** (Stripe `charge.refunded` con una parte; Mercado Pago pago `approved`
-  con `transaction_amount_refunded`): se guarda el total devuelto en `refunded_cents`, sin tocar
-  coins. Los avisos repetidos o atrasados no suman dos veces. Si el aviso llega antes de que se
-  acreditara la compra, primero se acredita.
-- **Contracargo ganado** (Stripe `charge.dispute.closed` con `won`): las coins se quitaron al
-  abrirse la disputa; la compra queda marcada (`dispute_won_at`) y el panel muestra cuántas
-  hay que devolver con un ajuste.
-
-**Configurar Stripe**
-
-1. Dashboard → Developers → API keys: copiá la secret key a `STRIPE_SECRET_KEY`.
-2. Webhooks → agregar endpoint `<PAYMENT_WEBHOOK_BASE_URL>/api/webhooks/payments/stripe` con los
-   eventos listados en `.env.example`. Copiá el "signing secret" a `STRIPE_WEBHOOK_SECRET`.
-3. En desarrollo: `stripe listen --forward-to localhost:4000/api/webhooks/payments/stripe` y usá
-   el `whsec_…` que imprime. Tarjeta de prueba: `4242 4242 4242 4242`.
+Flujo: `POST /api/orders` crea el pedido `PENDING` y la preferencia → el usuario paga en Mercado
+Pago → vuelve a `/pagos/resultado/:id`, que espera → llega el aviso firmado → el pedido pasa a
+`PAID` (una sola vez, verificando monto y moneda).
 
 **Configurar Mercado Pago**
 
-1. Tus integraciones → crear aplicación (Checkout Pro) → credenciales: `MERCADOPAGO_ACCESS_TOKEN`.
+1. Tus integraciones → crear aplicación (Checkout Pro) → credenciales: `MERCADOPAGO_ACCESS_TOKEN`
+   (`TEST-…` para pruebas, `APP_USR-…` en producción).
 2. Webhooks → activar el evento **Pagos** y copiar la "clave secreta" a `MERCADOPAGO_WEBHOOK_SECRET`.
-   La URL de aviso la manda la API en cada compra (`notification_url`).
+   La URL de aviso la manda la API en cada pedido (`notification_url`).
 3. En desarrollo Mercado Pago no llega a `localhost`: levantá un túnel (p. ej.
    `cloudflared tunnel --url http://localhost:4000`) y poné su URL en `PAYMENT_WEBHOOK_BASE_URL`.
    Probá con usuarios y tarjetas de prueba de Mercado Pago.
+4. En el servidor, después de actualizar, corré una vez `images:regenerate` (ver "Creadores e
+   imágenes") para rehacer las vistas previas con la marca de agua actual.
 
-**Monedas.** Los precios se guardan siempre en centavos enteros. En las monedas sin centavos
-(JPY, CLP, PYG, KRW, ISK, etc.) el precio del paquete tiene que ser un número entero: el panel y la
-API rechazan, por ejemplo, ¥1.500,50 (también si se cambia solo la moneda o solo el precio).
-Stripe recibe cada monto en el formato de su moneda (¥1.500 → `1500`, 5 ISK → `500`, 1,50 KWD →
-`1500`) y los avisos se vuelven a pasar a centavos antes de comparar.
+Si Mercado Pago no responde al crear el checkout, la API devuelve 502 y el pedido queda `FAILED`.
+Si no responde al consultar un pago, el aviso recibe 503 y Mercado Pago lo reintenta.
 
-Si la pasarela no responde al crear el checkout, la API devuelve 502 y la compra queda `FAILED`.
-Si Mercado Pago no responde al consultar un pago, el aviso recibe 503 y Mercado Pago lo reintenta.
+## Tu web (fotos del sitio)
+
+En el panel del fotógrafo, la pestaña **Tu web** cambia las fotos de la web y los descuentos. Solo
+el dueño puede: un admin o el fotógrafo del sitio (el perfil activo más viejo); otro fotógrafo
+recibe 403 `NOT_SITE_OWNER`.
+
+| Endpoint                              | Qué hace                                                |
+| ------------------------------------- | ------------------------------------------------------- |
+| `GET /api/creator/site/images`        | Fotos de la web, ordenadas por lugar y orden            |
+| `POST /api/creator/site/images`       | Subir (multipart: `file`, `slot`, `alt`, `label`)       |
+| `PATCH /api/creator/site/images/:id`  | Cambiar texto alternativo, rótulo u orden (`sortOrder`) |
+| `DELETE /api/creator/site/images/:id` | Borrar (también el archivo)                             |
+| `PUT /api/creator/site/settings`      | Guardar los descuentos por cantidad (`discountTiers`)   |
+
+Lugares (`slot`) y cuántas fotos entran: `wall` (galería 3D del inicio, 12), `coverage`
+(cobertura de eventos, 1), `sport` (deportes que cubro, 8, con el deporte en `label`) y `auth`
+(ingreso y registro, 1). Si el lugar está lleno, 409 `SLOT_FULL` (también con subidas a la vez).
+Las fotos se guardan en WebP sin marca de agua y sin metadatos. Si un lugar está vacío, la web
+usa sus fotos de muestra.
 
 ## Administración y moderación
 
@@ -344,35 +329,30 @@ El panel está en `/admin` (en el menú de usuario aparece "Administración" sol
 La API repite el chequeo en cada pedido: `requireRole('ADMIN')` en todo `/api/admin/*`.
 Ninguna respuesta del panel se cachea (`Cache-Control: private, no-store`).
 
-| Endpoint                                      | Qué hace                                                                |
-| --------------------------------------------- | ----------------------------------------------------------------------- |
-| `GET /api/admin/overview`                     | Cifras: usuarios, fotos, desbloqueos, comisiones, ventas, sin recuperar |
-| `GET /api/admin/images`                       | Todas las fotos (filtros: estado, con denuncias, búsqueda)              |
-| `POST /api/admin/images/:id/moderation`       | Retirar o restaurar una foto (con motivo)                               |
-| `GET /api/admin/images/:id/original`          | URL firmada del original para revisar (queda registrado)                |
-| `GET /api/admin/reports`                      | Denuncias abiertas, resueltas o descartadas                             |
-| `POST /api/admin/reports/:id/resolution`      | Descartar la denuncia o retirar la foto (con motivo)                    |
-| `POST /api/admin/creators/:id/status`         | Suspender o reactivar a un fotógrafo (con motivo)                       |
-| `GET /api/admin/users?q=`                     | Buscar por email o @usuario                                             |
-| `GET /api/admin/users/:id` y `/transactions`  | Ficha, saldo y movimientos                                              |
-| `POST /api/admin/users/:id/adjustments`       | Ajuste de coins (`ADJUSTMENT`) con motivo e `idempotencyKey`            |
-| `GET /api/admin/purchases`                    | Compras (filtros: estado, email y `review` para revisar)                |
-| `GET/POST /api/admin/packages`, `PATCH …/:id` | Paquetes de coins: listar, crear, editar, pausar                        |
-| `GET /api/admin/actions`                      | Registro de acciones, paginado (`cursor`; `targetId` acepta hasta 5)    |
-| `POST /api/images/:id/reports`                | Cualquier usuario con sesión denuncia una foto (10 por hora)            |
+| Endpoint                                 | Qué hace                                                                |
+| ---------------------------------------- | ----------------------------------------------------------------------- |
+| `GET /api/admin/overview`                | Cifras: usuarios, fotos, fotos vendidas, pedidos, lo cobrado, devueltos |
+| `GET /api/admin/images`                  | Todas las fotos (filtros: estado, con denuncias, búsqueda)              |
+| `POST /api/admin/images/:id/moderation`  | Retirar o restaurar una foto (con motivo)                               |
+| `GET /api/admin/images/:id/original`     | URL firmada del original para revisar (queda registrado)                |
+| `GET /api/admin/reports`                 | Denuncias abiertas, resueltas o descartadas                             |
+| `POST /api/admin/reports/:id/resolution` | Descartar la denuncia o retirar la foto (con motivo)                    |
+| `POST /api/admin/creators/:id/status`    | Suspender o reactivar a un fotógrafo (con motivo)                       |
+| `GET /api/admin/users?q=`                | Buscar por email o @usuario                                             |
+| `GET /api/admin/users/:id`               | Ficha: fotos compradas y pedidos pagados                                |
+| `GET /api/admin/orders`                  | Pedidos (filtros: estado y email del comprador; paginado)               |
+| `GET /api/admin/actions`                 | Registro de acciones, paginado (`cursor`; `targetId` acepta hasta 5)    |
+| `POST /api/images/:id/reports`           | Cualquier usuario con sesión denuncia una foto (10 por hora)            |
 
 Reglas:
 
-- **Ajustes de coins:** atómicos (bloquean la billetera), nunca dejan el saldo en negativo,
-  tope de 100.000 coins por ajuste y una clave de idempotencia por formulario: un doble clic o
-  un reintento aplica el ajuste **una sola vez**.
 - **Retirar una foto** la saca del sitio, también para quienes la compraron, y cierra sus
   denuncias abiertas. **Restaurar** la deja oculta: el fotógrafo decide si la vuelve a publicar.
   El fotógrafo no puede republicar una foto retirada.
 - **Suspender a un fotógrafo** oculta su perfil y sus fotos.
 - **Originales:** el admin los ve con la misma URL firmada corta; cada apertura queda registrada.
-- **Paquetes:** el precio se escribe en pesos ("1.500,50") y viaja y se guarda en centavos
-  enteros. Cambiarlo no afecta compras ya iniciadas. No se borran: se pausan.
+- **Pedidos:** el panel los lista con su comprador, estado, total y descuento. Las devoluciones
+  se hacen desde Mercado Pago; el aviso actualiza el pedido solo.
 - **Registro (`admin_actions`):** cada acción guarda quién, qué, sobre qué y el motivo. Es de
   solo agregar: la base rechaza `UPDATE` y `DELETE`.
 
@@ -381,9 +361,9 @@ Reglas:
 - **Rate limit compartido en Postgres** (tabla `rate_limit_hits`): los contadores valen para
   todas las instancias de la API. Cada incremento es un `INSERT … ON CONFLICT` atómico.
 - **Limpieza periódica** (`MAINTENANCE_INTERVAL_MINUTES`, 60 por defecto; 0 la apaga): borra
-  sesiones, tokens y contadores vencidos, y pasa a `FAILED` las compras `PENDING` de más de
-  `PENDING_PURCHASE_TTL_HOURS` (24 h). Es seguro: si el pago se aprueba después, el webhook
-  igual acredita (una sola vez). Si preferís un cron externo, poné 0 y corré
+  sesiones, tokens y contadores vencidos, y pasa a `FAILED` los pedidos `PENDING` de más de
+  `PENDING_ORDER_TTL_HOURS` (24 h). Es seguro: si el pago se aprueba después, el webhook
+  igual paga el pedido (una sola vez). Si preferís un cron externo, poné 0 y corré
   `node apps/api/dist/maintenance.js` (en desarrollo: `pnpm --filter @app/api maintenance`).
 - **Vistas previas cacheables:** las URLs firmadas de miniaturas, vistas previas, avatares y
   portadas se firman por ventanas fijas, así dos pedidos seguidos reciben **la misma** URL y el
@@ -399,7 +379,7 @@ Todo sale de un único `Dockerfile` con cuatro imágenes:
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `api`    | La API compilada (`node dist/server.js`), sin dependencias de desarrollo, usuario no root, con healthcheck y cierre ordenado (`SIGTERM`).               |
 | `web`    | Caddy con la web compilada: sirve los archivos, manda `/api/*` a la API, saca el certificado HTTPS y pone las cabeceras de seguridad (CSP, HSTS, etc.). |
-| `tools`  | Para tareas de una sola vez: migraciones (comando por defecto), `admin:promote`, `packages:seed`.                                                       |
+| `tools`  | Para tareas de una sola vez: migraciones (comando por defecto), `admin:promote`, `images:regenerate`.                                                   |
 | `backup` | Copia diaria de la base con `pg_dump`, subida a un bucket aparte con `rclone` (ver "Copias de seguridad").                                              |
 
 Web y API quedan en el **mismo dominio** (la cookie de sesión `__Host-` lo necesita) y los
@@ -433,16 +413,16 @@ avisos de pago llegan a `https://<dominio>/api/webhooks/payments/<pasarela>`.
    Si los paquetes de GHCR son privados, antes hace falta `docker login ghcr.io` en el
    servidor con un token de GitHub con permiso `read:packages`.
 
-4. Primer admin y paquetes (una sola vez):
+4. Primer admin (una sola vez):
 
    ```bash
    docker compose -f docker-compose.prod.yml --env-file .env.production run --rm migrate \
      pnpm exec tsx src/scripts/promote-admin.ts admin@ejemplo.com
    ```
 
-   Los paquetes de coins se crean desde el panel de admin (Paquetes).
+   Después, el fotógrafo carga sus fotos de la web y los descuentos en el panel → Tu web.
 
-5. En la pasarela, registrar la URL de avisos (ver "Pagos reales").
+5. En Mercado Pago, activar los avisos de pagos (ver "Mercado Pago").
 6. Configurar las copias de seguridad y el monitoreo (secciones siguientes).
 
 ### Opción B: una plataforma (Render, Railway, Fly.io, etc.)
@@ -538,12 +518,12 @@ Resumen de las protecciones (el detalle está en cada sección):
   mismo tiempo de respuesta exista o no el email; al restablecer la clave se cierran todas las sesiones.
 - **CSRF** con doble envío firmado; **CORS** cerrado a `WEB_ORIGINS`; **Helmet** en la API y
   CSP estricta en la web (sin scripts de terceros; imágenes solo del propio sitio y del bucket).
-- **Rate limits** compartidos en Postgres (login, registro, emails, subidas, desbloqueos,
-  compras, denuncias, originales y webhooks con firma inválida). `RATE_LIMIT_SCALE` los
+- **Rate limits** compartidos en Postgres (login, registro, emails, subidas, pedidos,
+  denuncias, originales y webhooks con firma inválida). `RATE_LIMIT_SCALE` los
   multiplica solo para CI/e2e: en producción la API no arranca si no vale 1.
 - **Originales:** bucket privado y URL firmada de 2–5 minutos, solo para quien puede verla.
-- **Dinero:** solo el backend mueve coins, solo por webhook firmado, en transacciones atómicas y
-  con reglas en la base (ver "Reglas de integridad").
+- **Dinero:** la API recalcula precios y descuentos, y entrega fotos solo por webhook firmado,
+  en transacciones atómicas y con reglas en la base (ver "Reglas de integridad").
 - **URLs que recibe la web** (imágenes, pasarela) se validan con Zod: solo rutas del mismo
   sitio o `http(s)`, nunca `javascript:` ni `data:`.
 - **Subidas:** tamaño máximo, tipo real por los bytes, límite de píxeles y sin EXIF.
@@ -574,63 +554,44 @@ token que GitHub le da a cada ejecución.
 Además de la validación en la API, Postgres rechaza estados inválidos
 (ver el final de `apps/api/prisma/migrations/*_init/migration.sql`):
 
-- `wallets.balance_coins >= 0`: el saldo nunca es negativo.
-- `coin_transactions` es **inmutable**: un trigger bloquea `UPDATE`, `DELETE` y `TRUNCATE`.
-  Los errores se corrigen con un movimiento nuevo (`REFUND` o `ADJUSTMENT`).
-- El signo de cada movimiento coincide con su tipo (un gasto siempre es negativo, una compra positiva).
-- Compra devuelta (`REFUNDED`) ⇔ tiene `refunded_at`; las coins no recuperadas van de 0 a las compradas.
-- Un `ADJUSTMENT` exige el admin que lo hizo y una nota.
-- Imagen gratis ⇒ sin precio; imagen de pago ⇒ precio entero > 0. Solo JPG, PNG y WebP.
+- Pedidos: montos enteros y coherentes (subtotal − descuento = total), moneda de 3 letras, un
+  pedido pagado tiene su id de pago, uno devuelto tiene `refunded_at`, y lo devuelto va de 0 al total.
+- `orders.provider_payment_id` es único y cada foto aparece una vez por pedido: no se cobra ni
+  se entrega dos veces.
+- Cada `unlock` guarda lo pagado (≥ 0) y su moneda.
+- Imagen gratis ⇒ sin precio propio; precio de foto o de evento, si hay, entero > 0. Solo JPG, PNG y WebP.
 - Solo una imagen de pago puede tener miniatura limpia (`clean_thumb_key`).
-- `unlocks` es único por `(user_id, image_id)` y `coin_purchases.provider_payment_id` es único:
-  no se cobra ni se acredita dos veces.
-- Emails en minúsculas; coins y montos siempre enteros.
-- `admin_actions` es de solo agregar (trigger) y `idempotency_key` solo existe en ajustes.
+- `unlocks` es único por `(user_id, image_id)`.
+- Emails en minúsculas; montos siempre enteros.
+- `admin_actions` es de solo agregar (trigger).
+- `site_settings` tiene una sola fila; las fotos de la web solo van en los lugares permitidos.
 - Una sola denuncia abierta por persona y foto; motivo dentro de la lista permitida.
-- Lo devuelto en una devolución parcial va de 0 al precio de la compra, y solo una compra
-  revertida puede tener un contracargo ganado.
 
 ## Decisiones pendientes del cliente
 
-- Pasarela de pago: Mercado Pago o Stripe (`PAYMENT_PROVIDER`). Las dos están listas; falta
-  elegir, crear la cuenta y cargar las credenciales.
-- Qué hacer cuando una devolución o contracargo llega después de que el usuario gastó las coins
-  (hoy: se quita lo que tenga y el resto queda anotado; ¿bloquear la cuenta? ¿descontar al creador?).
-- Devoluciones parciales: hoy no quitan coins (quedan marcadas en el panel para resolver a mano).
-- Contracargos ganados: ¿las coins se devuelven solas? Hoy quedan marcados en el panel y el
-  equipo las devuelve con un ajuste.
-- Porcentaje de comisión de la plataforma (`PLATFORM_FEE_PERCENT`, hoy 20 % de ejemplo) y si
-  el redondeo favorece al creador (actual) o a la plataforma.
-- Retiros de creadores (`PAYOUT`): si existen, cómo y con qué mínimos.
-- Límites de precio por imagen (`PRICE_MIN_COINS`/`PRICE_MAX_COINS`) y tamaño máximo de subida (`MAX_UPLOAD_MB`).
+- Crear la cuenta de Mercado Pago y cargar las credenciales de producción.
+- Precio de cada evento, si algunas fotos llevan precio propio, y los descuentos por cantidad.
+- Devoluciones parciales: hoy solo se anotan (no quitan fotos). ¿Alcanza?
+- Si quien compró una foto que después se **retira** recibe una devolución (hoy no: se hace a
+  mano desde Mercado Pago).
+- Tamaño máximo de subida (`MAX_UPLOAD_MB`).
 - Vista previa de pago con marca de agua o desenfocada (`PREVIEW_STYLE`).
 - Nombre de la plataforma: hoy "Tribuna" de ejemplo, se cambia con `VITE_BRAND_NAME` en el `.env`.
-- Diseño "programa de partido" (ver `apps/web/DESIGN.md`): solo modo claro (el visor es oscuro);
-  si hace falta modo oscuro, es una decisión nueva. Tipografía Archivo (libre, autoalojada).
-- Paquetes de coins, sus precios y la moneda (hay 3 de ejemplo en ARS con `packages:seed`).
+- Diseño "La Muestra" (ver `apps/web/DESIGN.md`): solo modo claro (el visor es oscuro).
 - Proveedor de emails en producción (Resend, Amazon SES, etc.): solo hace falta configurar SMTP.
-- Si quien compró una foto que después se **retira** recibe la devolución de sus coins (hoy no:
-  el admin puede hacerlo a mano con un ajuste).
 - Si al **suspender** a un fotógrafo los compradores pierden el acceso a sus fotos (hoy sí).
 - Dónde se aloja (servidor propio con Docker o una plataforma) y el dominio definitivo.
 - Rate limits por IP: en un estadio o club mucha gente comparte la misma IP (wifi). Hoy son 5
   registros por hora por IP; si el público compra en el lugar, conviene revisarlos.
-- La comisión se cambia por variable de entorno (`PLATFORM_FEE_PERCENT`), no desde el panel:
-  ¿hace falta editarla desde ahí?
 - Servicio de seguimiento de errores: Sentry (hay plan gratis) o GlitchTip alojado por uno mismo;
   y quién recibe las alertas (de errores, de la web caída y de las copias que fallan).
 - Cuántos días se guardan las copias de la base (hoy 7 en el servidor y 30 en el bucket).
 - CDN de vistas previas: si se usa, con qué dominio y cuánto tiempo puede guardar cada copia
   (`CDN_PREVIEWS_MAX_AGE_SECONDS`, hoy 1 h: es lo que tarda en dejar de verse una foto retirada
-  si nadie purga el CDN). Si las fotos **gratis** también van al CDN (hoy no: solo las vistas
-  previas protegidas de las de pago).
-- Monedas de los paquetes: si se cobra en una moneda sin centavos (CLP, PYG, JPY…), los precios
-  tienen que ser enteros.
+  si nadie purga el CDN). Si las fotos **gratis** también van al CDN (hoy no).
 
 ## Pendientes técnicos
 
-- Ganancias del creador y coins compradas están en la **misma** wallet (las ganancias se pueden
-  gastar). Si se habilitan retiros, hace falta separar el saldo "retirable".
 - CDN: avatares y portadas siguen con URLs firmadas (podrían ir al CDN, son públicas).
 - El job `publish` del CI todavía no corrió: la rama `main` no existe (hoy se trabaja en otra
   rama). Va a correr con el primer push a `main` o el primer tag `v*`.

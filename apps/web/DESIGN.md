@@ -269,7 +269,7 @@ Los nombres `club`, `neon` y `ticket` son alias heredados del sistema anterior q
 ### Hierarchy
 
 - **Display** (620, `clamp(2.6rem, 6vw, 5.25rem)`, 1.02, -0.035em): el titular del inicio ("Cada evento, una muestra."). Uno por sitio.
-- **Headline de página** (620, `clamp(2.25rem, 5.5vw, 4rem)`, 1.02): el título de sala de cada página en `PageBand` (billetera, perfil). Variantes de la misma familia: `clamp(2.25rem, 5vw, 3.75rem)` en ingreso, 404 y error; `clamp(2.4rem, 5.6vw, 4.25rem)` en la sala del evento; `clamp(2.25rem, 5vw, 3.25rem)` en el comprobante.
+- **Headline de página** (620, `clamp(2.25rem, 5.5vw, 4rem)`, 1.02): el título de sala de cada página en `PageBand` (Mi cuenta, perfil). Variantes de la misma familia: `clamp(2.25rem, 5vw, 3.75rem)` en ingreso, 404 y error; `clamp(2.4rem, 5.6vw, 4.25rem)` en la sala del evento; `clamp(2.25rem, 5vw, 3.25rem)` en el comprobante.
 - **Headline destacado** (620, `clamp(2rem, 4.2vw, 3.5rem)`, 1.02): el titular de la sección de cobertura del inicio.
 - **Headline de sección** (620, 1.75rem en celular, 2.25rem desde `sm`, 1.02): `SectionHeading` ("Eventos", "Cómo comprar"), con filete `line` debajo.
 - **Título de diálogo** (620, 1.5rem / 1.875rem desde `sm`): encabezado de `Dialog`.
@@ -288,7 +288,7 @@ Los nombres `club`, `neon` y `ticket` son alias heredados del sistema anterior q
 
 **The Sentence-Case Vinyl Rule.** Los titulares van en caja normal, peso 620 y tracking -0.035em, con `text-wrap: balance`. Nada de titulares en mayúsculas, anchos expandidos ni pesos 800+.
 
-**The Tabular Figure Rule.** Toda cifra que se compara o se cuenta (coins, saldos, Nº de copia, "01 / 06") lleva `tabular-nums`.
+**The Tabular Figure Rule.** Toda cifra que se compara o se cuenta (precios, totales, Nº de copia, "01 / 06") lleva `tabular-nums`.
 
 ## Layout
 
@@ -344,7 +344,7 @@ Rectángulos firmes, como el vinilo de sala.
 El papelito impreso al lado de cada copia.
 
 - **Style:** blanco (`ticket`) con filete `line` de 1 px, texto `night` semibold, `tabular-nums`, sin cortes de línea. Alturas 24 / 32 / 44 px.
-- **Estados:** precio ("15 coins"); "Gratis" y "Tu foto" en `ink-soft` sin punto; "Tuya" con el punto rojo `sold` (8 / 10 / 14 px) delante. Sobre el visor oscuro, `night` al 60 % con filete `paper` al 40 %.
+- **Estados:** precio ("$ 1.500"); "Gratis" y "Tu foto" en `ink-soft` sin punto; "Tuya" con el punto rojo `sold` (8 / 10 / 14 px) delante. Sobre el visor oscuro, `night` al 60 % con filete `paper` al 40 %.
 - **Motion:** al desbloquear, la cartela de precio se levanta y se va (`stub-tear`, 360 ms) y el punto rojo se pega (`stamp-in`, 420 ms, escala 0 → 1.35 → 1).
 
 ### Cards / Containers (copias enmarcadas)

@@ -7,9 +7,9 @@ related_targets: []
 
 # Surface brief: sitio completo (apps/web)
 
-Scope: todas las pantallas de la web de UN fotógrafo de eventos deportivos (fútbol, hockey, rugby, básquet, running, vóley) que vende sus fotos por evento y ofrece cobertura de partidos y eventos. Modo por pantalla: inicio = Persuade; evento y visor = Experience; billetera, transferencia, cuenta, auth, panel del fotógrafo y admin = Operate. Build code-led (sin generación de imágenes). Fondo claro pedido por el usuario. Fotos de stock provisorias (Unsplash/Pexels) hasta tener fotos reales.
+Scope: todas las pantallas de la web de UN fotógrafo de eventos deportivos (fútbol, hockey, rugby, básquet, running, vóley) que vende sus fotos por evento y ofrece cobertura de partidos y eventos. Modo por pantalla: inicio = Persuade; evento y visor = Experience; carrito, pago, cuenta, auth, panel del fotógrafo y admin = Operate. Build code-led (sin generación de imágenes). Fondo claro pedido por el usuario. Fotos de stock provisorias (Unsplash/Pexels) hasta tener fotos reales.
 
-Audiencia y tarea: jugadores y familias que buscan SU foto del evento y la desbloquean con coins cargadas por transferencia; clubes y organizadores que quieren contratar la cobertura (WhatsApp).
+Audiencia y tarea: jugadores y familias que buscan SU foto del evento y la suman al carrito y la pagan con Mercado Pago; clubes y organizadores que quieren contratar la cobertura (WhatsApp).
 
 ## Direction contract
 
@@ -17,7 +17,7 @@ THESIS: Cada evento es una muestra de fotografía en una galería blanca: se rec
 
 OWN-WORLD: Pared blanca fría (nunca crema), piso de cemento gris claro, tinta grafito; copias con marco blanco fino y sombra suave de luz de riel; cartelas impresas en texto chico y numerales tabulares; un único rojo, el punto de vendida (= ya la tenés). Botones rectangulares grafito con texto blanco, filetes grises de 1px, esquinas rectas. Archivo en caja normal (sin mayúsculas gigantes), titulares 600 con tracking negativo.
 
-STORY: Entendés en segundos que es la galería de un fotógrafo con las fotos de tus eventos; encontrás tu evento (buscador o caminando la galería), entrás a su sala, ves cada foto con su cartela (gratis / N coins / punto rojo) y desbloqueás la tuya. Si organizás un evento, lo contratás por WhatsApp.
+STORY: Entendés en segundos que es la galería de un fotógrafo con las fotos de tus eventos; encontrás tu evento (buscador o caminando la galería), entrás a su sala, ves cada foto con su cartela (gratis / precio / punto rojo) y comprás la tuya. Si organizás un evento, lo contratás por WhatsApp.
 
 FIRST VIEWPORT: Inicio: columna izquierda (~40%) con titular "Cada evento, una muestra.", bajada y buscador de eventos funcional (campo + botón grafito). Detrás y a la derecha, escena WebGL: corredor de galería blanca en perspectiva con las copias de los eventos colgadas, luz de riel y cartelas. La sección queda fija mientras la cámara camina por el corredor con el scroll; la copia en foco se ilumina y su cartela se lee; clic en una copia abre su evento.
 
