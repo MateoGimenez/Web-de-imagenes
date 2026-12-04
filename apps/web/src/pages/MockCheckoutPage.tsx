@@ -1,38 +1,49 @@
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { Button } from '../components/ui/Button';
 import { Notice } from '../components/ui/Notice';
 import { ErrorState, Loading } from '../components/ui/States';
-import { AfterPaymentLinks, PurchaseReceipt } from '../features/payments/PurchaseReceipt';
-import { formatCoins } from '../features/wallet/format';
-import { usePurchase, useSimulatePayment } from '../features/wallet/use-wallet';
+import { useOrder, useSimulatePayment } from '../features/orders/use-orders';
+import { OrderReceipt } from '../features/payments/OrderReceipt';
 import { ApiError, errorMessage } from '../lib/api-client';
+import { formatPrice } from '../lib/money';
 import { NotFoundPage } from './NotFoundPage';
 
 /**
- * Pasarela de PRUEBA: reemplaza a la página de Mercado Pago / Stripe mientras no hay una real.
- * Los botones le piden a la API que "mande" el webhook firmado; las coins se acreditan
- * por el mismo camino que con una pasarela de verdad.
+ * Pasarela de PRUEBA (PAYMENT_PROVIDER=mock): reemplaza a la página de Mercado Pago en
+ * desarrollo. Los botones le piden a la API que "mande" el aviso firmado; las fotos se entregan
+ * por el mismo camino que con Mercado Pago. Después se sigue a la página de resultado, como
+ * cuando Mercado Pago devuelve al usuario.
  */
 export function MockCheckoutPage() {
-  const { purchaseId = '' } = useParams();
-  const purchase = usePurchase(purchaseId);
-  const simulate = useSimulatePayment(purchaseId);
+  const { orderId = '' } = useParams();
+  const order = useOrder(orderId);
+  const simulate = useSimulatePayment(orderId);
+  const navigate = useNavigate();
 
-  if (purchase.isPending) return <Loading />;
-  if (purchase.error instanceof ApiError && purchase.error.status === 404) return <NotFoundPage />;
-  if (purchase.isError) {
-    return (
-      <ErrorState message={errorMessage(purchase.error)} onRetry={() => void purchase.refetch()} />
-    );
+  if (order.isPending) return <Loading />;
+  if (order.error instanceof ApiError && order.error.status === 404) return <NotFoundPage />;
+  if (order.isError) {
+    return <ErrorState message={errorMessage(order.error)} onRetry={() => void order.refetch()} />;
   }
 
-  const current = simulate.data?.purchase ?? purchase.data.purchase;
+  const current = simulate.data?.order ?? order.data.order;
+  const resultPath = `/pagos/resultado/${encodeURIComponent(current.id)}`;
+  const pay = (outcome: 'approved' | 'rejected') => {
+    simulate.mutate(
+      { outcome },
+      {
+        onSuccess: () => {
+          void navigate(resultPath, { replace: true });
+        },
+      },
+    );
+  };
 
   return (
-    <PurchaseReceipt purchase={current} title="Pasarela de prueba">
+    <OrderReceipt order={current} title="Pasarela de prueba">
       <title>Pasarela de prueba</title>
       <Notice tone="info">
-        Esto simula el pago para probar la plataforma. No se cobra dinero real.
+        Esto simula Mercado Pago para probar la tienda. No se cobra dinero real.
       </Notice>
       {simulate.isError && <Notice tone="error">{errorMessage(simulate.error)}</Notice>}
       {current.status === 'PENDING' ? (
@@ -42,10 +53,10 @@ export function MockCheckoutPage() {
             pending={simulate.isPending && simulate.variables.outcome === 'approved'}
             disabled={simulate.isPending}
             onClick={() => {
-              simulate.mutate({ outcome: 'approved' });
+              pay('approved');
             }}
           >
-            Aprobar pago
+            Aprobar pago de {formatPrice(current.totalCents, current.currency)}
           </Button>
           <Button
             size="lg"
@@ -53,22 +64,22 @@ export function MockCheckoutPage() {
             pending={simulate.isPending && simulate.variables.outcome === 'rejected'}
             disabled={simulate.isPending}
             onClick={() => {
-              simulate.mutate({ outcome: 'rejected' });
+              pay('rejected');
             }}
           >
             Rechazar
           </Button>
         </div>
       ) : (
-        <>
-          {current.status === 'PAID' ? (
-            <Notice tone="success">¡Listo! Se acreditaron {formatCoins(current.coins)}.</Notice>
-          ) : (
-            <Notice tone="error">El pago no se completó. No se acreditaron coins.</Notice>
-          )}
-          <AfterPaymentLinks paid={current.status === 'PAID'} />
-        </>
+        <Button
+          variant="outline"
+          onClick={() => {
+            void navigate(resultPath, { replace: true });
+          }}
+        >
+          Ver el resultado
+        </Button>
       )}
-    </PurchaseReceipt>
+    </OrderReceipt>
   );
 }

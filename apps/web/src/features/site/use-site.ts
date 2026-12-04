@@ -2,7 +2,10 @@ import { siteInfoSchema } from '@app/shared';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '../../lib/api-client';
 
-/** Datos públicos del sitio: WhatsApp, datos de transferencia y el fotógrafo. */
+/**
+ * Datos públicos del sitio: WhatsApp, el fotógrafo, la moneda, los descuentos por cantidad y las
+ * fotos que el dueño eligió para la web.
+ */
 export function useSite() {
   return useQuery({
     queryKey: ['site'],

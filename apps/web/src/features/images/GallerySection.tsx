@@ -1,22 +1,18 @@
 import type { ImagePage } from '@app/shared';
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Notice';
 import { EmptyState, ErrorState } from '../../components/ui/States';
-import { useToast } from '../../components/ui/toast-context';
 import { ApiError, errorMessage } from '../../lib/api-client';
-import { type UnlockTarget, UnlockDialog } from '../unlock/UnlockDialog';
-import { formatCoins } from '../wallet/format';
 import { photoNumber } from './numbering';
-import { cart } from '../cart/cart-store';
 import { type GridItem, PhotoGrid, PhotoGridSkeleton } from './PhotoGrid';
 import { PhotoViewer, type ViewerItem } from './PhotoViewer';
 import { useImage } from './use-images';
 
 /**
- * Galería pública con visor y desbloqueo: la usan el perfil del fotógrafo y cada evento.
+ * Galería pública con visor y carrito: la usan el perfil del fotógrafo y cada evento.
  * `gallery` es la consulta paginada de fotos; `total`, cuántas hay en total (para la numeración).
  * El visor se abre con ?foto=<id> en la URL (se puede compartir el enlace).
  */
@@ -33,9 +29,6 @@ export function GallerySection({
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const fotoId = searchParams.get('foto');
-  const [unlockTarget, setUnlockTarget] = useState<UnlockTarget | null>(null);
-  const [celebrateId, setCelebrateId] = useState<string | null>(null);
-  const toast = useToast();
 
   const items: GridItem[] = useMemo(
     () =>
@@ -143,27 +136,9 @@ export function GallerySection({
           if (item) openPhoto(item.image.id, true);
         }}
         onClose={closeViewer}
-        onUnlock={setUnlockTarget}
+        purchasable
         hasMore={!needsStandalone && hasNextPage}
         onLoadMore={loadMore}
-        celebrateId={celebrateId}
-      />
-
-      <UnlockDialog
-        target={unlockTarget}
-        onClose={() => {
-          setUnlockTarget(null);
-        }}
-        onUnlocked={(imageId, balance, alreadyUnlocked) => {
-          setUnlockTarget(null);
-          setCelebrateId(imageId);
-          cart.remove(imageId);
-          toast({
-            message: alreadyUnlocked
-              ? 'Ya tenías esta foto. No se te cobró de nuevo.'
-              : `¡Es tuya! Te quedan ${formatCoins(balance)}.`,
-          });
-        }}
       />
     </>
   );

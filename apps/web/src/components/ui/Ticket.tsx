@@ -1,5 +1,5 @@
 import type { ImageAccess } from '@app/shared';
-import { formatCoins } from '../../features/wallet/format';
+import { usePriceFormatter } from '../../lib/money';
 
 type Size = 'sm' | 'md' | 'lg';
 
@@ -12,23 +12,25 @@ const CARTELA: Record<Size, string> = {
 const DOT: Record<Size, string> = { sm: 'size-2', md: 'size-2.5', lg: 'size-3.5' };
 
 /**
- * Cartela de precio: el papelito impreso que acompaña cada copia en una muestra.
- * `tearing` la levanta y la saca al desbloquear (después aparece el punto rojo).
+ * Cartela de precio: el papelito impreso que acompaña cada copia en una muestra, con el precio
+ * en la moneda del sitio. `tearing` la levanta y la saca al comprarla (después aparece el punto
+ * rojo).
  */
 export function PriceTicket({
-  coins,
+  cents,
   size = 'md',
   tearing = false,
 }: {
-  coins: number;
+  cents: number;
   size?: Size;
   tearing?: boolean;
 }) {
+  const price = usePriceFormatter();
   return (
     <span
       className={`inline-flex shrink-0 items-center border border-line bg-ticket font-semibold whitespace-nowrap text-night tabular-nums shadow-[0_1px_2px_oklch(0_0_0/0.06)] ${CARTELA[size]} ${tearing ? 'animate-stub-tear' : ''}`}
     >
-      {formatCoins(coins)}
+      {price(cents)}
     </span>
   );
 }
@@ -71,18 +73,19 @@ export function Stamp({
 /** Estado de una foto en su cartela: gratis, precio, tuya (la compraste) o tu foto (sos el autor). */
 export function AccessMark({
   access,
-  priceCoins,
+  priceCents,
   size = 'md',
   onDark = false,
 }: {
   access: ImageAccess;
-  priceCoins: number | null;
+  /** Precio efectivo de la foto (null si es gratis). */
+  priceCents: number | null;
   size?: Size;
   onDark?: boolean;
 }) {
   switch (access) {
     case 'locked':
-      return <PriceTicket coins={priceCoins ?? 0} size={size} />;
+      return <PriceTicket cents={priceCents ?? 0} size={size} />;
     case 'unlocked':
       return (
         <Stamp size={size} tone={onDark ? 'light' : 'club'}>

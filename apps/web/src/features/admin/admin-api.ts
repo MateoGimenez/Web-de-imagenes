@@ -1,27 +1,18 @@
 import {
-  type AdjustmentInput,
-  adjustmentResponseSchema,
   adminActionPageSchema,
   adminImagePageSchema,
+  adminOrderPageSchema,
   adminOverviewResponseSchema,
-  adminPackageListSchema,
-  adminPackageResponseSchema,
-  adminPurchasePageSchema,
   adminReportPageSchema,
   adminUserListSchema,
   adminUserResponseSchema,
-  coinPurchaseResponseSchema,
-  type CoinPurchaseStatus,
   type ImageStatus,
   type ModerateImageInput,
-  type PackageInput,
-  type PurchaseReview,
+  type OrderStatus,
   type ReportStatus,
   type ResolveReportInput,
   type SetCreatorActiveInput,
   signedUrlResponseSchema,
-  transactionPageSchema,
-  type UpdatePackageInput,
 } from '@app/shared';
 import { apiRequest } from '../../lib/api-client';
 import { queryString } from './query';
@@ -34,9 +25,9 @@ export interface ImageFilters {
   q?: string | undefined;
 }
 
-export interface PurchaseFilters {
-  status?: CoinPurchaseStatus | undefined;
-  review?: PurchaseReview | undefined;
+export interface OrderFilters {
+  status?: OrderStatus | undefined;
+  /** Email del comprador (o parte). */
   q?: string | undefined;
 }
 
@@ -73,44 +64,9 @@ export const adminApi = {
   user: (userId: string) =>
     apiRequest(`/admin/users/${id(userId)}`, { schema: adminUserResponseSchema }),
 
-  userTransactions: (userId: string, cursor?: string) =>
-    apiRequest(`/admin/users/${id(userId)}/transactions${queryString({ cursor })}`, {
-      schema: transactionPageSchema,
-    }),
-
-  adjust: (userId: string, input: AdjustmentInput) =>
-    apiRequest(`/admin/users/${id(userId)}/adjustments`, {
-      method: 'POST',
-      body: input,
-      schema: adjustmentResponseSchema,
-    }),
-
-  purchases: (filters: PurchaseFilters, cursor?: string) =>
-    apiRequest(`/admin/purchases${queryString({ ...filters, cursor })}`, {
-      schema: adminPurchasePageSchema,
-    }),
-
-  /** Transferencia: confirmar que la plata llegó (acredita las coins) o que no llegó. */
-  settleTransfer: (purchaseId: string, decision: 'approve' | 'reject') =>
-    apiRequest(`/admin/purchases/${id(purchaseId)}/${decision}`, {
-      method: 'POST',
-      schema: coinPurchaseResponseSchema,
-    }),
-
-  packages: () => apiRequest('/admin/packages', { schema: adminPackageListSchema }),
-
-  createPackage: (input: PackageInput) =>
-    apiRequest('/admin/packages', {
-      method: 'POST',
-      body: input,
-      schema: adminPackageResponseSchema,
-    }),
-
-  updatePackage: (packageId: string, input: UpdatePackageInput) =>
-    apiRequest(`/admin/packages/${id(packageId)}`, {
-      method: 'PATCH',
-      body: input,
-      schema: adminPackageResponseSchema,
+  orders: (filters: OrderFilters, cursor?: string) =>
+    apiRequest(`/admin/orders${queryString({ ...filters, cursor })}`, {
+      schema: adminOrderPageSchema,
     }),
 
   /** `targetIds`: sin ids, todo el registro; con ids, solo lo hecho sobre esos objetivos. */

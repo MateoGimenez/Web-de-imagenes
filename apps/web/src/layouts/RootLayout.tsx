@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, ShoppingBag } from 'lucide-react';
 import { m, useMotionValueEvent, useScroll } from 'motion/react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
@@ -7,12 +7,11 @@ import { ButtonLink } from '../components/ui/Button';
 import { Container } from '../components/ui/Layout';
 import { BRAND_NAME } from '../config/brand';
 import { useMe } from '../features/auth/use-auth';
-import { formatCoins } from '../features/wallet/format';
-import { useWallet } from '../features/wallet/use-wallet';
 import { useSite, whatsappLink } from '../features/site/use-site';
 import { WhatsAppButton } from '../features/site/WhatsAppButton';
 import { DURATION, pageEnter, transition, useEntrance } from '../lib/motion';
 import { CartIsland } from '../features/cart/CartIsland';
+import { cartPanel, useCart } from '../features/cart/cart-store';
 import { UserMenu } from './UserMenu';
 
 export function RootLayout() {
@@ -98,6 +97,7 @@ function Masthead() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <CartButton />
           <AccountArea />
         </div>
       </Container>
@@ -120,7 +120,6 @@ function Masthead() {
 function AccountArea() {
   const { data, isPending } = useMe();
   const user = data?.user;
-  const wallet = useWallet(Boolean(user));
 
   if (isPending) return <span className="h-10 w-24" aria-hidden />;
 
@@ -137,17 +136,39 @@ function AccountArea() {
     );
   }
 
+  return <UserMenu user={user} />;
+}
+
+/**
+ * Acceso al carrito en el encabezado: solo aparece con fotos elegidas (la isla de abajo es el
+ * acceso principal; este queda a mano arriba, donde se busca un carrito). Abre el mismo panel.
+ */
+function CartButton() {
+  const items = useCart();
+  const { search } = useLocation();
+  // Con el visor abierto, la isla no está y el visor ya tiene sus botones de compra.
+  if (items.length === 0 || new URLSearchParams(search).has('foto')) return null;
+  const count = items.length;
   return (
-    <>
-      <Link
-        to="/billetera"
-        className="flex h-9 items-center gap-2 border border-line bg-ticket px-3 text-sm font-semibold text-night tabular-nums hover:border-ink"
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={() => {
+        cartPanel.set(true);
+      }}
+      className="relative grid size-10 place-items-center text-ink hover:bg-paper-sunken"
+    >
+      <ShoppingBag aria-hidden className="size-5" />
+      <span
+        aria-hidden
+        className="absolute top-0.5 right-0.5 grid h-4.5 min-w-4.5 place-items-center bg-ink px-1 text-[0.7rem] leading-none font-bold text-paper-raised tabular-nums"
       >
-        <span className="sr-only">Saldo:</span>
-        {wallet.data ? formatCoins(wallet.data.wallet.balanceCoins) : '— coins'}
-      </Link>
-      <UserMenu user={user} />
-    </>
+        {count}
+      </span>
+      <span className="sr-only">
+        Ver carrito ({count} {count === 1 ? 'foto' : 'fotos'})
+      </span>
+    </button>
   );
 }
 
@@ -161,8 +182,8 @@ function Footer() {
         <div>
           <p className="text-3xl display">{BRAND_NAME}</p>
           <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-soft">
-            Fotografía de partidos, torneos y eventos. Las fotos se ven con marca de agua hasta que
-            las desbloqueás con coins; las coins se cargan por transferencia.
+            Fotografía de partidos, torneos y eventos. Elegí tus fotos, pagalas todas juntas con
+            Mercado Pago y descargalas en calidad original, sin marca de agua.
           </p>
           {site?.whatsappNumber && (
             <a
@@ -183,11 +204,11 @@ function Footer() {
           <Link to="/#servicios" className="w-fit hover:underline">
             Cobertura de eventos
           </Link>
+          <Link to="/#como-comprar" className="w-fit hover:underline">
+            Cómo comprar
+          </Link>
           <Link to="/mis-fotos" className="w-fit hover:underline">
             Mis fotos
-          </Link>
-          <Link to="/billetera" className="w-fit hover:underline">
-            Billetera
           </Link>
         </nav>
       </Container>

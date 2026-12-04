@@ -2,13 +2,14 @@ import type { PublicAlbum } from '@app/shared';
 import { ArrowRight, Images } from 'lucide-react';
 import { Link } from 'react-router';
 import { Uncover } from '../../components/motion/Reveal';
+import { formatPrice } from '../../lib/money';
 import { formatEventDate } from './format';
 
 const count = new Intl.NumberFormat('es-AR');
 
 /**
  * Un evento colgado en la pared: la portada como copia enmarcada (paspartú blanco, sombra suave
- * del riel) y debajo su cartela. Al entrar en pantalla la copia se descubre de abajo hacia
+ * del riel) y debajo su cartela (fecha, cantidad y precio por foto). Al entrar en pantalla la copia se descubre de abajo hacia
  * arriba; al pasar el mouse se separa apenas de la pared. `feature` la cuelga más grande.
  */
 export function AlbumCard({
@@ -64,6 +65,11 @@ export function AlbumCard({
           <span className="mt-1.5 flex flex-wrap gap-x-3 text-sm text-ink-soft">
             {album.eventDate && <span>{formatEventDate(album.eventDate)}</span>}
             <span className="tabular-nums">{photos}</span>
+            {album.priceCents !== null && album.imageCount > 0 && (
+              <span className="font-semibold text-ink tabular-nums">
+                Fotos a {formatPrice(album.priceCents, album.currency)}
+              </span>
+            )}
           </span>
         </span>
         <ArrowRight

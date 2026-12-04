@@ -1,28 +1,19 @@
 import type { AdminUser } from '@app/shared';
 import { ArrowLeft } from 'lucide-react';
-import { type SubmitEvent, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/ui/Button';
-import { Segmented, TextArea, TextField } from '../../components/ui/Field';
-import { Notice } from '../../components/ui/Notice';
 import { ErrorState, Loading } from '../../components/ui/States';
 import { useToast } from '../../components/ui/toast-context';
 import { errorMessage } from '../../lib/api-client';
-import type { FieldErrors } from '../../lib/forms';
-import { formatCoins, formatMovement, transactionLabel } from '../wallet/format';
-import { type AdjustmentDirection, buildAdjustment } from './admin-forms';
 import { Chip, LoadMore, NoteDialog } from './AdminKit';
 import { ActionList } from './ActionsSection';
 import { formatDateTime, ROLE_LABELS } from './labels';
-import {
-  useAdjustCoins,
-  useAdminActions,
-  useAdminUser,
-  useAdminUserTransactions,
-  useSetCreatorActive,
-} from './use-admin';
+import { useAdminActions, useAdminUser, useSetCreatorActive } from './use-admin';
 
-/** Ficha de un usuario: saldo, ajuste de coins, estado de fotógrafo y movimientos. */
+const count = new Intl.NumberFormat('es-AR');
+
+/** Ficha de un usuario: lo que compró, sus pedidos, el estado de fotógrafo y el historial. */
 export function UserDetail({ userId, onBack }: { userId: string; onBack: () => void }) {
   const query = useAdminUser(userId);
 
@@ -59,117 +50,31 @@ export function UserDetail({ userId, onBack }: { userId: string; onBack: () => v
               <span>{ROLE_LABELS[user.role]}</span>
               <span>{user.emailVerified ? 'Email verificado' : 'Email sin verificar'}</span>
               <span>Alta {formatDateTime(user.createdAt)}</span>
-              <span className="tabular-nums">
-                {user.unlockCount} desbloqueos · {user.purchaseCount} compras
-              </span>
             </p>
           </div>
-          <p className="flex items-baseline gap-2">
-            <span className="text-sm font-semibold text-ink-soft">Saldo</span>
-            <span className="text-5xl numeral tabular-nums">{user.balanceCoins}</span>
-            <span className="text-base font-semibold text-ink-soft">coins</span>
-          </p>
+          <dl className="flex gap-8">
+            <div>
+              <dt className="text-sm font-semibold text-ink-soft">Fotos compradas</dt>
+              <dd className="text-5xl numeral tabular-nums">{count.format(user.unlockCount)}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-semibold text-ink-soft">Pedidos pagados</dt>
+              <dd className="text-5xl numeral tabular-nums">{count.format(user.orderCount)}</dd>
+            </div>
+          </dl>
         </div>
+        <Link
+          to={`?seccion=pedidos&comprador=${encodeURIComponent(user.email)}`}
+          className="inline-block text-sm font-semibold underline underline-offset-4"
+        >
+          Ver todos sus pedidos
+        </Link>
       </div>
 
-      <div className="grid gap-10 lg:grid-cols-2">
-        <AdjustmentForm user={user} />
-        {user.creator && <CreatorStatus creator={user.creator} />}
-      </div>
+      {user.creator && <CreatorStatus creator={user.creator} />}
 
-      <Transactions userId={user.id} />
       <UserActions userId={user.id} creatorId={user.creator?.id} />
     </div>
-  );
-}
-
-const DIRECTIONS = [
-  { value: 'add', label: 'Sumar' },
-  { value: 'remove', label: 'Quitar' },
-] as const;
-
-const NOTE_MAX = 500;
-
-/**
- * Ajuste manual de coins. La clave de idempotencia se genera una vez por formulario:
- * si el pedido se manda dos veces (doble clic, reintento), el servidor lo aplica una sola vez.
- */
-function AdjustmentForm({ user }: { user: AdminUser }) {
-  const adjust = useAdjustCoins(user.id);
-  const toast = useToast();
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
-  const [direction, setDirection] = useState<AdjustmentDirection>('add');
-  const [note, setNote] = useState('');
-  const [errors, setErrors] = useState<FieldErrors>({});
-
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const amount = new FormData(form).get('amount');
-    const result = buildAdjustment({
-      direction,
-      amount: typeof amount === 'string' ? amount : '',
-      note,
-      idempotencyKey,
-    });
-    setErrors(result.ok ? {} : result.errors);
-    if (!result.ok) return;
-    adjust.mutate(result.data, {
-      onSuccess: ({ balanceCoins, alreadyApplied }) => {
-        toast({
-          message: alreadyApplied
-            ? `Ese ajuste ya estaba aplicado. Saldo: ${formatCoins(balanceCoins)}.`
-            : `Listo. Nuevo saldo: ${formatCoins(balanceCoins)}.`,
-        });
-        form.reset();
-        setNote('');
-        setDirection('add');
-        setIdempotencyKey(crypto.randomUUID());
-      },
-    });
-  }
-
-  return (
-    <section aria-labelledby="ajuste" className="space-y-4">
-      <h3 id="ajuste" className="text-[1.35rem] display">
-        Ajustar coins
-      </h3>
-      <form onSubmit={handleSubmit} noValidate className="space-y-5">
-        <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
-          <Segmented
-            legend="Operación"
-            name="direction"
-            value={direction}
-            options={DIRECTIONS}
-            onChange={setDirection}
-          />
-          <TextField
-            name="amount"
-            label="Cantidad de coins"
-            inputMode="numeric"
-            autoComplete="off"
-            className="w-40"
-            error={errors.amount}
-          />
-        </div>
-        <TextArea
-          name="note"
-          label="Motivo"
-          hint="Lo ve solo el equipo. Queda en el registro y en el movimiento."
-          value={note}
-          onChange={(event) => {
-            setNote(event.target.value);
-          }}
-          maxLength={NOTE_MAX}
-          count={{ current: note.length, max: NOTE_MAX }}
-          error={errors.note}
-        />
-        {adjust.isError && <Notice tone="error">{errorMessage(adjust.error)}</Notice>}
-        <Button type="submit" pending={adjust.isPending} pendingLabel="Aplicando…">
-          {direction === 'add' ? 'Sumar coins' : 'Quitar coins'}
-        </Button>
-      </form>
-    </section>
   );
 }
 
@@ -249,56 +154,7 @@ function CreatorStatus({ creator }: { creator: NonNullable<AdminUser['creator']>
   );
 }
 
-function Transactions({ userId }: { userId: string }) {
-  const txs = useAdminUserTransactions(userId);
-  const items = txs.data?.pages.flatMap((page) => page.items) ?? [];
-
-  return (
-    <section aria-labelledby="movimientos" className="space-y-3">
-      <h3 id="movimientos" className="text-[1.35rem] display">
-        Movimientos
-      </h3>
-      {txs.isPending ? (
-        <Loading label="Cargando movimientos…" />
-      ) : txs.isError ? (
-        <ErrorState message={errorMessage(txs.error)} onRetry={() => void txs.refetch()} />
-      ) : items.length === 0 ? (
-        <p className="text-ink-soft">Todavía no tiene movimientos.</p>
-      ) : (
-        <>
-          <ul className="border-t border-line">
-            {items.map((tx) => (
-              <li
-                key={tx.id}
-                className="flex items-baseline justify-between gap-4 border-b border-rule py-3"
-              >
-                <span className="min-w-0">
-                  <span className="block font-semibold break-words">{transactionLabel(tx)}</span>
-                  <span className="text-sm text-ink-soft tabular-nums">
-                    {formatDateTime(tx.createdAt)}
-                  </span>
-                </span>
-                <span
-                  className={`shrink-0 font-bold tabular-nums ${tx.amount > 0 ? 'text-ok' : 'text-danger'}`}
-                >
-                  {formatMovement(tx.amount)}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <LoadMore
-            hasMore={txs.hasNextPage}
-            pending={txs.isFetchingNextPage}
-            onClick={() => void txs.fetchNextPage()}
-            what="movimientos"
-          />
-        </>
-      )}
-    </section>
-  );
-}
-
-/** Lo que hizo el equipo sobre la cuenta (ajustes) y sobre su perfil de fotógrafo. */
+/** Lo que hizo el equipo sobre la cuenta y sobre su perfil de fotógrafo. */
 function UserActions({ userId, creatorId }: { userId: string; creatorId: string | undefined }) {
   const actions = useAdminActions(creatorId ? [userId, creatorId] : [userId]);
   return (

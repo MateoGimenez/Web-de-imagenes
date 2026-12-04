@@ -1,10 +1,4 @@
-import type {
-  CoinPurchaseStatus,
-  ImageStatus,
-  ReportReason,
-  ReportStatus,
-  UserRole,
-} from '@app/shared';
+import type { ImageStatus, OrderStatus, ReportReason, ReportStatus, UserRole } from '@app/shared';
 
 /** Etiqueta y estilo de cada estado (chip de planilla). */
 interface Chip {
@@ -19,11 +13,27 @@ export const IMAGE_STATUS: Record<ImageStatus, Chip> = {
   REMOVED: { label: 'Retirada', className: 'border-danger/50 text-danger' },
 };
 
-export const PURCHASE_STATUS: Record<CoinPurchaseStatus, Chip> = {
-  PENDING: { label: 'Pendiente', className: 'border-ink text-ink' },
-  PAID: { label: 'Acreditada', className: 'border-ok/45 text-ok' },
-  FAILED: { label: 'Fallida', className: 'border-line text-ink-soft' },
-  REFUNDED: { label: 'Devuelta', className: 'border-danger/50 text-danger' },
+export const ORDER_STATUS: Record<OrderStatus, Chip & { help: string }> = {
+  PENDING: {
+    label: 'Esperando el pago',
+    className: 'border-ink text-ink',
+    help: 'Se abrió el pago en Mercado Pago y todavía no se confirmó.',
+  },
+  PAID: {
+    label: 'Pagado',
+    className: 'border-ok/45 text-ok',
+    help: 'Mercado Pago aprobó el pago: las fotos ya están en la cuenta del comprador.',
+  },
+  FAILED: {
+    label: 'Rechazado',
+    className: 'border-line text-ink-soft',
+    help: 'El pago no se aprobó o se abandonó. No se entregó nada.',
+  },
+  REFUNDED: {
+    label: 'Devuelto',
+    className: 'border-danger/50 text-danger',
+    help: 'Se devolvió la plata o hubo un contracargo: las fotos se quitaron de la cuenta.',
+  },
 };
 
 export const REPORT_STATUS: Record<ReportStatus, Chip> = {
@@ -61,11 +71,6 @@ const ACTION_LABELS: Record<string, string> = {
   'report.resolve': 'Retiró una foto denunciada',
   'creator.suspend': 'Suspendió a un fotógrafo',
   'creator.reactivate': 'Reactivó a un fotógrafo',
-  'wallet.adjust': 'Ajustó coins',
-  'package.create': 'Creó un paquete',
-  'package.update': 'Editó un paquete',
-  'purchase.approve': 'Aprobó una transferencia',
-  'purchase.reject': 'Rechazó una transferencia',
 };
 
 /** Texto de una acción del registro. Si es una acción nueva, se muestra el código tal cual. */

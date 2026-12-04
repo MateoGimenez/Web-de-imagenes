@@ -1,7 +1,7 @@
 /**
- * Fotos de stock PROVISORIAS (Licencia Unsplash / Licencia Pexels: uso comercial libre, sin
- * atribución obligatoria). Ilustran la galería y la sección de cobertura hasta tener fotos reales
- * del fotógrafo: reemplazar `src` por fotos propias (o borrar entradas) cuando estén.
+ * Fotos de stock de RESPALDO (Licencia Unsplash / Licencia Pexels: uso comercial libre, sin
+ * atribución obligatoria). El dueño pone las suyas desde el panel (Panel > Tu web); estas se usan
+ * solo en los lugares que todavía no tienen fotos propias.
  * En la interfaz se marcan como "Foto ilustrativa" para no presentarlas como trabajo propio.
  */
 export interface StockPhoto {
@@ -115,3 +115,9 @@ export const SPORTS: readonly StockPhoto[] = [
   STOCK.running,
   STOCK.voley,
 ];
+
+/** Foto de la sección de cobertura. */
+export const COVERAGE_FILL: readonly StockPhoto[] = [STOCK.fotografoCancha];
+
+/** Copia colgada al lado de los formularios de ingreso y registro. */
+export const AUTH_FILL: readonly StockPhoto[] = [STOCK.rugbyScrum];

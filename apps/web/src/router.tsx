@@ -12,7 +12,7 @@ import { RouteErrorPage } from './pages/RouteErrorPage';
 
 /**
  * Pantalla que se descarga aparte: quien entra al inicio o a un perfil (las páginas públicas,
- * que se cargan síncronas) no baja el código de la billetera, el panel ni los formularios.
+ * que se cargan síncronas) no baja el código de la cuenta, el panel ni los formularios.
  */
 function lazyPage(load: () => Promise<ComponentType>) {
   return {
@@ -61,10 +61,6 @@ export const router = createBrowserRouter([
             ...lazyPage(async () => (await import('./pages/AccountPage')).AccountPage),
           },
           {
-            path: 'billetera',
-            ...lazyPage(async () => (await import('./pages/WalletPage')).WalletPage),
-          },
-          {
             path: 'mis-fotos',
             ...lazyPage(async () => (await import('./pages/MyPhotosPage')).MyPhotosPage),
           },
@@ -75,17 +71,11 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: 'pagos/prueba/:purchaseId',
+            path: 'pagos/prueba/:orderId',
             ...lazyPage(async () => (await import('./pages/MockCheckoutPage')).MockCheckoutPage),
           },
           {
-            path: 'pagos/transferencia/:purchaseId',
-            ...lazyPage(
-              async () => (await import('./pages/TransferCheckoutPage')).TransferCheckoutPage,
-            ),
-          },
-          {
-            path: 'pagos/resultado/:purchaseId',
+            path: 'pagos/resultado/:orderId',
             ...lazyPage(async () => (await import('./pages/PaymentResultPage')).PaymentResultPage),
           },
           {

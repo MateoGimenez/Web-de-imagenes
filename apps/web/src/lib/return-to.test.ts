@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearReturnTo, peekReturnTo, photoPath, saveReturnTo } from './return-to';
+import { clearReturnTo, peekReturnTo, saveReturnTo } from './return-to';
 
 /** Storage en memoria (los tests corren en Node, sin sessionStorage). */
 function memoryStorage(): Storage {
@@ -22,16 +22,12 @@ function memoryStorage(): Storage {
   };
 }
 
-describe('volver a la foto después de pagar', () => {
-  it('arma el enlace a una foto del perfil', () => {
-    expect(photoPath('juan', 'abc')).toBe('/c/juan?foto=abc');
-  });
-
+describe('volver al evento después de pagar', () => {
   it('guarda, lee y borra una ruta interna', () => {
     const storage = memoryStorage();
-    saveReturnTo('/c/juan?foto=abc', storage);
-    expect(peekReturnTo(storage)).toBe('/c/juan?foto=abc');
-    expect(peekReturnTo(storage)).toBe('/c/juan?foto=abc'); // leer no la borra
+    saveReturnTo('/eventos/final-2026', storage);
+    expect(peekReturnTo(storage)).toBe('/eventos/final-2026');
+    expect(peekReturnTo(storage)).toBe('/eventos/final-2026'); // leer no la borra
     clearReturnTo(storage);
     expect(peekReturnTo(storage)).toBeNull();
   });

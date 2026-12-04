@@ -1,10 +1,13 @@
 import type { PublicImage } from '@app/shared';
-import { formatCoins } from '../wallet/format';
+import { DEFAULT_CURRENCY, formatPrice } from '../../lib/money';
 
-/** Etiqueta de precio: "Gratis" o "25 coins". */
-export function priceLabel(image: Pick<PublicImage, 'isPaid' | 'priceCoins'>): string {
-  if (!image.isPaid) return 'Gratis';
-  return formatCoins(image.priceCoins ?? 0);
+/** Etiqueta de precio: "Gratis" o "$ 2.000". */
+export function priceLabel(
+  image: Pick<PublicImage, 'isPaid' | 'priceCents'>,
+  currency: string = DEFAULT_CURRENCY,
+): string {
+  if (!image.isPaid || image.priceCents === null) return 'Gratis';
+  return formatPrice(image.priceCents, currency);
 }
 
 /** ¿Quien mira puede pedir el original? (la API lo vuelve a verificar igual). */
@@ -13,7 +16,10 @@ export function canOpenOriginal(image: Pick<PublicImage, 'access'>): boolean {
 }
 
 /** Estado de la foto en palabras (para lectores de pantalla y textos de ayuda). */
-export function accessLabel(image: Pick<PublicImage, 'access' | 'priceCoins'>): string {
+export function accessLabel(
+  image: Pick<PublicImage, 'access' | 'priceCents'>,
+  currency: string = DEFAULT_CURRENCY,
+): string {
   switch (image.access) {
     case 'free':
       return 'gratis';
@@ -22,6 +28,6 @@ export function accessLabel(image: Pick<PublicImage, 'access' | 'priceCoins'>): 
     case 'unlocked':
       return 'ya es tuya';
     case 'locked':
-      return `se desbloquea por ${formatCoins(image.priceCoins ?? 0)}`;
+      return `cuesta ${formatPrice(image.priceCents ?? 0, currency)}`;
   }
 }

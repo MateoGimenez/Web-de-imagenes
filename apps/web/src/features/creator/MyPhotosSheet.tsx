@@ -6,12 +6,15 @@ import { Dialog } from '../../components/ui/Dialog';
 import { Segmented, SelectField, TextArea, TextField } from '../../components/ui/Field';
 import { Notice } from '../../components/ui/Notice';
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States';
-import { PriceTicket } from '../../components/ui/Ticket';
 import { useToast } from '../../components/ui/toast-context';
 import { errorMessage } from '../../lib/api-client';
-import type { FieldErrors } from '../../lib/forms';
+import { type FieldErrors, focusFirstInvalid } from '../../lib/forms';
+import { usePriceFormatter } from '../../lib/money';
 import { useDeleteImage, useMyImages, useOpenOriginal, useUpdateImage } from '../images/use-images';
-import { buildImageUpdate } from './image-edit';
+import { buildImageUpdate, currentPricing, type ImagePricing } from './image-edit';
+import { centsToPriceInput } from './price-input';
+import { isPriceRequired } from './price-error';
+import { PriceRequiredNotice } from './price-required';
 import { useMyAlbums } from '../albums/use-albums';
 
 const STATUS: Record<ImageStatus, { label: string; className: string }> = {
@@ -42,7 +45,8 @@ export function MyPhotosSheet() {
   if (items.length === 0) {
     return (
       <EmptyState title="Todavía no subiste fotos">
-        Arrastrá tu primera foto al recuadro de arriba. Podés publicarla gratis o ponerle precio.
+        Arrastrá tu primera foto al recuadro de arriba. Podés publicarla gratis, al precio de su
+        evento o con un precio propio.
       </EmptyState>
     );
   }
@@ -101,6 +105,7 @@ function SheetRow({
   const update = useUpdateImage();
   const original = useOpenOriginal();
   const toast = useToast();
+  const price = usePriceFormatter();
   const status = STATUS[image.status];
   const removed = image.status === 'REMOVED';
   const hidden = image.status === 'HIDDEN';
@@ -122,10 +127,17 @@ function SheetRow({
           >
             {status.label}
           </span>
-          {image.isPaid ? (
-            <PriceTicket coins={image.priceCoins ?? 0} size="sm" />
-          ) : (
+          {!image.isPaid ? (
             <span className="font-semibold text-ink">Gratis</span>
+          ) : image.priceCents === null ? (
+            <span className="font-semibold text-danger">Sin precio: no se puede comprar</span>
+          ) : (
+            <span>
+              <span className="inline-flex h-6 items-center border border-line bg-ticket px-2 text-xs font-semibold text-night tabular-nums">
+                {price(image.priceCents)}
+              </span>{' '}
+              {image.customPriceCents === null ? 'del evento' : 'precio propio'}
+            </span>
           )}
           <span className="tabular-nums">
             {image.unlockCount} {image.unlockCount === 1 ? 'venta' : 'ventas'}
@@ -204,11 +216,6 @@ function SheetRow({
   );
 }
 
-const PRICING_OPTIONS = [
-  { value: 'free', label: 'Gratis' },
-  { value: 'paid', label: 'De pago' },
-] as const;
-
 function EditImageDialog({ image, onClose }: { image: CreatorImage | null; onClose: () => void }) {
   return (
     <Dialog open={image !== null} onClose={onClose} title="Editar foto" size="lg">
@@ -220,23 +227,37 @@ function EditImageDialog({ image, onClose }: { image: CreatorImage | null; onClo
 function EditForm({ image, onClose }: { image: CreatorImage; onClose: () => void }) {
   const update = useUpdateImage();
   const toast = useToast();
-  const [pricing, setPricing] = useState<'free' | 'paid'>(image.isPaid ? 'paid' : 'free');
+  const price = usePriceFormatter();
   const [description, setDescription] = useState(image.description ?? '');
   const albums = useMyAlbums().data?.items ?? [];
   const [albumId, setAlbumId] = useState(image.albumId ?? '');
+  const album = albums.find((a) => a.id === albumId);
+  const eventPrice = album?.priceCents ?? null;
+  const [choice, setChoice] = useState<ImagePricing>(() => currentPricing(image));
+  // En un evento sin precio, "del evento" no existe: queda precio propio.
+  const pricing: ImagePricing = choice === 'event' && eventPrice === null ? 'custom' : choice;
+  const pricingOptions = [
+    { value: 'free', label: 'Gratis' },
+    ...(eventPrice === null ? [] : [{ value: 'event', label: 'Precio del evento' } as const]),
+    { value: 'custom', label: 'Precio propio' },
+  ] as const satisfies readonly { value: ImagePricing; label: string }[];
   const [errors, setErrors] = useState<FieldErrors>({});
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formEl = event.currentTarget;
+    const form = new FormData(formEl);
     const result = buildImageUpdate(image, {
       title: fieldText(form.get('title')),
       description,
-      isPaid: pricing === 'paid',
-      price: fieldText(form.get('priceCoins')),
+      pricing,
+      price: fieldText(form.get('price')),
     });
     setErrors(result.ok ? {} : result.errors);
-    if (!result.ok) return;
+    if (!result.ok) {
+      focusFirstInvalid(formEl);
+      return;
+    }
     // Cambio de evento: va junto con el resto de la edición.
     if (albumId !== (image.albumId ?? '')) result.input.albumId = albumId || null;
     if (Object.keys(result.input).length === 0) {
@@ -296,30 +317,45 @@ function EditForm({ image, onClose }: { image: CreatorImage; onClose: () => void
         legend="Precio"
         name="pricing"
         value={pricing}
-        options={PRICING_OPTIONS}
-        onChange={setPricing}
+        options={pricingOptions}
+        onChange={setChoice}
       />
-      {pricing === 'paid' && (
+      {pricing === 'event' && eventPrice !== null && (
+        <p className="-mt-2 text-sm text-ink-soft">
+          Se vende a <strong className="text-ink tabular-nums">{price(eventPrice)}</strong>, el
+          precio de “{album?.title}”.
+        </p>
+      )}
+      {pricing === 'custom' && (
         <TextField
-          name="priceCoins"
-          type="number"
-          label="Precio en coins"
-          defaultValue={image.priceCoins ?? ''}
-          inputMode="numeric"
-          min={1}
-          step={1}
-          className="max-w-40"
-          error={errors.priceCoins}
+          name="price"
+          label="Precio de esta foto (en pesos)"
+          defaultValue={
+            image.customPriceCents === null ? '' : centsToPriceInput(image.customPriceCents)
+          }
+          placeholder="2000"
+          inputMode="decimal"
+          autoComplete="off"
+          className="max-w-48"
+          error={errors.price}
+          {...(eventPrice !== null && {
+            hint: `Para volver al precio del evento (${price(eventPrice)}), elegí “Precio del evento”.`,
+          })}
         />
       )}
-      {pricing !== (image.isPaid ? 'paid' : 'free') && (
+      {(pricing === 'free') !== !image.isPaid && (
         <Notice tone="info">
-          {pricing === 'paid'
+          {pricing !== 'free'
             ? 'Al pasarla a pago, la vista previa pública se regenera con marca de agua.'
             : 'Al hacerla gratis, cualquiera va a poder ver y abrir el original.'}
         </Notice>
       )}
-      {update.isError && <Notice tone="error">{errorMessage(update.error)}</Notice>}
+      {update.isError &&
+        (isPriceRequired(update.error) ? (
+          <PriceRequiredNotice />
+        ) : (
+          <Notice tone="error">{errorMessage(update.error)}</Notice>
+        ))}
       <div className="flex flex-wrap gap-3">
         <Button type="submit" pending={update.isPending} pendingLabel="Guardando…">
           Guardar cambios

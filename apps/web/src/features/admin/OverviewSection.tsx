@@ -2,12 +2,12 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ErrorState } from '../../components/ui/States';
 import { errorMessage } from '../../lib/api-client';
-import { formatMoney } from '../wallet/format';
+import { formatPrice } from '../../lib/money';
 import { useAdminOverview } from './use-admin';
 
 const amount = new Intl.NumberFormat('es-AR');
 
-/** Cifras generales: actividad, plata y lo que necesita atención. */
+/** Cifras generales: actividad, ventas y lo que necesita atención. */
 export function OverviewSection() {
   const overview = useAdminOverview();
   if (overview.isError) {
@@ -20,20 +20,13 @@ export function OverviewSection() {
 
   return (
     <div className="space-y-10" aria-busy={overview.isPending}>
-      {o && (o.openReports > 0 || o.unrecovered.purchases > 0) && (
+      {o && o.openReports > 0 && (
         <ul className="space-y-2">
-          {o.openReports > 0 && (
-            <Attention to="?seccion=denuncias">
-              {o.openReports === 1
-                ? 'Hay 1 denuncia sin revisar.'
-                : `Hay ${amount.format(o.openReports)} denuncias sin revisar.`}
-            </Attention>
-          )}
-          {o.unrecovered.purchases > 0 && (
-            <Attention to="?seccion=compras&revisar=sin-recuperar">
-              {`${amount.format(o.unrecovered.coins)} coins de ${amount.format(o.unrecovered.purchases)} ${o.unrecovered.purchases === 1 ? 'devolución' : 'devoluciones'} no se pudieron recuperar (ya se habían gastado).`}
-            </Attention>
-          )}
+          <Attention to="?seccion=denuncias">
+            {o.openReports === 1
+              ? 'Hay 1 denuncia sin revisar.'
+              : `Hay ${amount.format(o.openReports)} denuncias sin revisar.`}
+          </Attention>
         </ul>
       )}
 
@@ -45,47 +38,35 @@ export function OverviewSection() {
           <Figure label="Usuarios" value={n(o?.users)} />
           <Figure label="Fotógrafos" value={n(o?.creators)} />
           <Figure label="Fotos publicadas" value={n(o?.publishedImages)} />
-          <Figure label="Desbloqueos" value={n(o?.unlocks)} />
+          <Figure label="Fotos vendidas" value={n(o?.unlocks)} />
         </dl>
       </section>
 
-      <section aria-labelledby="plata" className="space-y-2">
-        <h2 id="plata" className="text-[1.35rem] display">
-          Coins y ventas
+      <section aria-labelledby="ventas-admin" className="space-y-2">
+        <h2 id="ventas-admin" className="text-[1.35rem] display">
+          Ventas
         </h2>
-        <dl className="grid grid-cols-2 border-y border-line lg:grid-cols-4">
+        <dl className="grid grid-cols-2 border-y border-line lg:grid-cols-3">
           <Figure
-            label={o ? `Comisiones (${String(o.feePercent)} % hoy)` : 'Comisiones'}
-            value={n(o?.feeCoins)}
-            unit="coins"
-          />
-          <Figure label="En billeteras" value={n(o?.coinsInWallets)} unit="coins" />
-          <Figure
-            label="Sin recuperar"
-            value={n(o?.unrecovered.coins)}
-            unit="coins"
-            danger={(o?.unrecovered.coins ?? 0) > 0}
+            label="Cobrado"
+            value={o ? formatPrice(o.revenueCents, o.currency) : '—'}
+            to="?seccion=pedidos&estado=PAID"
           />
           <Figure
-            label="Ventas de coins"
-            value={
-              !o ? (
-                '—'
-              ) : o.revenue.length === 0 ? (
-                '0'
-              ) : (
-                <span className="flex flex-col">
-                  {o.revenue.map((r) => (
-                    <span key={r.currency}>{formatMoney(r.priceCents, r.currency)}</span>
-                  ))}
-                </span>
-              )
-            }
+            label="Pedidos pagados"
+            value={n(o?.paidOrders)}
+            to="?seccion=pedidos&estado=PAID"
+          />
+          <Figure
+            label="Devueltos"
+            value={n(o?.refundedOrders)}
+            to="?seccion=pedidos&estado=REFUNDED"
+            danger={(o?.refundedOrders ?? 0) > 0}
           />
         </dl>
         <p className="text-sm text-ink-soft">
-          Ventas de coins: pagos acreditados por la pasarela, por moneda. Las comisiones se cobran
-          en cada desbloqueo con el porcentaje vigente en ese momento.
+          Cobrado: pagos aprobados por Mercado Pago, ya con los descuentos por cantidad. Devueltos:
+          pedidos con devolución o contracargo (las fotos se quitaron de la cuenta del comprador).
         </p>
       </section>
     </div>
@@ -106,20 +87,28 @@ function Attention({ to, children }: { to: string; children: ReactNode }) {
 function Figure({
   label,
   value,
-  unit,
+  to,
   danger = false,
 }: {
   label: string;
   value: ReactNode;
-  unit?: string;
+  /** Planilla con el detalle de la cifra. */
+  to?: string;
   danger?: boolean;
 }) {
   return (
     <div className="min-w-0 border-rule px-4 py-4 not-first:border-l max-lg:nth-3:border-l-0 max-lg:nth-[n+3]:border-t">
-      <dt className="text-sm font-semibold text-ink-soft">{label}</dt>
-      <dd className={`mt-1 flex items-baseline gap-1.5 ${danger ? 'text-danger' : ''}`}>
-        <span className="text-4xl numeral sm:text-5xl">{value}</span>
-        {unit && <span className="text-base font-semibold text-ink-soft">{unit}</span>}
+      <dt className="text-sm font-semibold text-ink-soft">
+        {to ? (
+          <Link to={to} className="underline-offset-4 hover:text-ink hover:underline">
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
+      </dt>
+      <dd className={`mt-1 ${danger ? 'text-danger' : ''}`}>
+        <span className="block truncate text-[clamp(1.75rem,4vw,3rem)] numeral">{value}</span>
       </dd>
     </div>
   );

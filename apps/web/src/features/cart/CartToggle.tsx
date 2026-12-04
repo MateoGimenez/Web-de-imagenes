@@ -1,4 +1,4 @@
-import type { PublicImage } from '@app/shared';
+import { MAX_CART_PHOTOS, type PublicImage } from '@app/shared';
 import { Check, Plus } from 'lucide-react';
 import { useToast } from '../../components/ui/toast-context';
 import { formatPhotoNumber } from '../images/numbering';
@@ -8,14 +8,17 @@ function toggle(
   image: PublicImage,
   number: number | null,
   inCart: boolean,
-  toast: (t: { message: string }) => void,
+  toast: ReturnType<typeof useToast>,
 ) {
   if (inCart) {
     cart.remove(image.id);
     return;
   }
   if (!cart.add(image, number))
-    toast({ message: 'El carrito está lleno: desbloqueá estas primero.' });
+    toast({
+      tone: 'info',
+      message: `Tu carrito llegó al máximo de ${String(MAX_CART_PHOTOS)} fotos: pagá estas y seguí después.`,
+    });
 }
 
 /** Botón cuadrado en la esquina de la copia: suma o quita la foto del carrito. */

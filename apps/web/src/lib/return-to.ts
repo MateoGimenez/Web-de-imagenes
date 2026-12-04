@@ -2,14 +2,9 @@ import { safeNextPath } from './forms';
 
 const KEY = 'returnTo';
 
-/** Enlace a una foto dentro del perfil (abre el visor en esa foto). */
-export function photoPath(handle: string, imageId: string): string {
-  return `/c/${encodeURIComponent(handle)}?foto=${encodeURIComponent(imageId)}`;
-}
-
 /**
- * Antes de ir a la pasarela de pago se guarda a dónde volver (p. ej. la foto que se quería
- * desbloquear). Solo rutas internas: nunca redirige a otro sitio.
+ * Antes de ir a Mercado Pago se guarda a dónde volver (el evento donde se armó el carrito), para
+ * ofrecer "Seguir viendo el evento" en el resultado. Solo rutas internas: nunca a otro sitio.
  */
 export function saveReturnTo(path: string, storage: Storage = sessionStorage): void {
   const safe = safeNextPath(path);

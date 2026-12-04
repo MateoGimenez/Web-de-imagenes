@@ -1,13 +1,14 @@
 import { MAX_CART_PHOTOS, type PublicImage } from '@app/shared';
 import { useSyncExternalStore } from 'react';
 
-/** Lo que el carrito recuerda de cada foto (lo justo para mostrarla y cobrarla). */
+/** Lo que el carrito recuerda de cada foto (lo justo para mostrarla y cotizarla). */
 export interface CartItem {
   id: string;
   title: string;
+  /** Miniatura con marca de agua (URL firmada: puede vencer; la web la oculta si falla). */
   thumbUrl: string;
-  priceCoins: number;
-  creatorHandle: string;
+  /** Precio que se vio al agregarla. La API lo recalcula al crear el pedido. */
+  priceCents: number;
   /** Número de la foto en su evento (null si no aplica). */
   number: number | null;
 }
@@ -15,8 +16,9 @@ export interface CartItem {
 const KEY = 'carrito';
 
 /**
- * El carrito vive en localStorage: sobrevive a recargar la página y a ir a pagar coins, y se
- * sincroniza entre pestañas. Solo guarda fotos bloqueadas de pago.
+ * El carrito vive en localStorage: sobrevive a recargar la página y a ir a pagar a Mercado Pago,
+ * y se sincroniza entre pestañas. Solo guarda fotos bloqueadas de pago. Los datos de otra versión
+ * (p. ej. con precios en coins) se descartan solos al leerlos.
  */
 function read(storage: Storage | undefined): CartItem[] {
   try {
@@ -34,8 +36,9 @@ function isItem(value: unknown): value is CartItem {
     typeof v?.id === 'string' &&
     typeof v.title === 'string' &&
     typeof v.thumbUrl === 'string' &&
-    typeof v.priceCoins === 'number' &&
-    typeof v.creatorHandle === 'string'
+    typeof v.priceCents === 'number' &&
+    Number.isInteger(v.priceCents) &&
+    v.priceCents > 0
   );
 }
 
@@ -71,7 +74,7 @@ export function createCartStore(storage: Storage | undefined) {
     has: (id: string) => items.some((item) => item.id === id),
     /** Agrega una foto bloqueada de pago. false si no se puede (gratis, ya tuya o carrito lleno). */
     add(image: PublicImage, number: number | null): boolean {
-      if (image.access !== 'locked' || image.priceCoins === null) return false;
+      if (!canAddToCart(image) || image.priceCents === null) return false;
       if (items.some((item) => item.id === image.id)) return true;
       if (items.length >= MAX_CART_PHOTOS) return false;
       set([
@@ -80,12 +83,17 @@ export function createCartStore(storage: Storage | undefined) {
           id: image.id,
           title: image.title,
           thumbUrl: image.thumbUrl,
-          priceCoins: image.priceCoins,
-          creatorHandle: image.creatorHandle,
+          priceCents: image.priceCents,
           number,
         },
       ]);
       return true;
+    },
+    /** Vuelve a cargar fotos de un pedido que no se pagó (sin duplicar ni pasarse del máximo). */
+    addItems(extra: readonly CartItem[]) {
+      const known = new Set(items.map((item) => item.id));
+      const fresh = extra.filter((item) => isItem(item) && !known.has(item.id));
+      if (fresh.length > 0) set([...items, ...fresh].slice(0, MAX_CART_PHOTOS));
     },
     remove(ids: string | readonly string[]) {
       const drop = new Set(typeof ids === 'string' ? [ids] : ids);
@@ -115,15 +123,47 @@ export function useCart(): readonly CartItem[] {
   return useSyncExternalStore(cart.subscribe, cart.getSnapshot, cart.getSnapshot);
 }
 
-/** Total en coins. */
-export const cartTotal = (items: readonly CartItem[]) =>
-  items.reduce((sum, item) => sum + item.priceCoins, 0);
+/** Precios de las fotos del carrito (para quoteCart). */
+export const cartPrices = (items: readonly CartItem[]) => items.map((item) => item.priceCents);
 
 /** ¿Esta foto se puede sumar al carrito? Solo las bloqueadas de pago. */
-export const canAddToCart = (image: PublicImage) =>
-  image.access === 'locked' && image.priceCoins !== null;
+export const canAddToCart = (image: Pick<PublicImage, 'access' | 'priceCents'>) =>
+  image.access === 'locked' && image.priceCents !== null;
 
 /** ¿Esta foto está en el carrito? */
 export function useInCart(id: string): boolean {
   return useCart().some((item) => item.id === id);
+}
+
+/**
+ * Panel del carrito abierto o cerrado. Vive afuera de la isla para que otros lugares (el
+ * encabezado, "Comprar ahora" en el visor) puedan abrirlo.
+ */
+let panelOpen = false;
+const panelListeners = new Set<() => void>();
+
+export const cartPanel = {
+  get: () => panelOpen,
+  set(open: boolean) {
+    if (open === panelOpen) return;
+    panelOpen = open;
+    panelListeners.forEach((listener) => {
+      listener();
+    });
+  },
+  subscribe: (listener: () => void) => {
+    panelListeners.add(listener);
+    return () => panelListeners.delete(listener);
+  },
+};
+
+export function useCartPanelOpen(): boolean {
+  return useSyncExternalStore(cartPanel.subscribe, cartPanel.get, cartPanel.get);
+}
+
+/** "Comprar ahora": suma la foto y abre el carrito para pagar. false si no entró. */
+export function buyNow(image: PublicImage, number: number | null): boolean {
+  const added = cart.add(image, number);
+  if (added) cartPanel.set(true);
+  return added;
 }

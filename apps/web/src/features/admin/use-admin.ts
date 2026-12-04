@@ -1,11 +1,8 @@
 import type {
-  AdjustmentInput,
   ModerateImageInput,
-  PackageInput,
   ReportStatus,
   ResolveReportInput,
   SetCreatorActiveInput,
-  UpdatePackageInput,
 } from '@app/shared';
 import {
   keepPreviousData,
@@ -14,7 +11,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { adminApi, type ImageFilters, type PurchaseFilters } from './admin-api';
+import { adminApi, type ImageFilters, type OrderFilters } from './admin-api';
 
 const ADMIN = ['admin'] as const;
 
@@ -115,69 +112,16 @@ export function useAdminUser(userId: string | null) {
   });
 }
 
-export function useAdminUserTransactions(userId: string) {
+export function useAdminOrders(filters: OrderFilters) {
   return useInfiniteQuery({
-    queryKey: [...ADMIN, 'users', userId, 'transactions'],
-    queryFn: ({ pageParam }) => adminApi.userTransactions(userId, pageParam),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: nextCursor,
-  });
-}
-
-export function useAdjustCoins(userId: string) {
-  const invalidate = useInvalidateAdmin();
-  return useMutation({
-    mutationFn: (input: AdjustmentInput) => adminApi.adjust(userId, input),
-    onSuccess: invalidate,
-  });
-}
-
-export function useAdminPurchases(filters: PurchaseFilters) {
-  return useInfiniteQuery({
-    queryKey: [...ADMIN, 'purchases', filters],
-    queryFn: ({ pageParam }) => adminApi.purchases(filters, pageParam),
+    queryKey: [...ADMIN, 'orders', filters],
+    queryFn: ({ pageParam }) => adminApi.orders(filters, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextCursor,
     placeholderData: keepPreviousData,
   });
 }
 
-export function useSettleTransfer() {
-  const invalidate = useInvalidateAdmin();
-  return useMutation({
-    mutationFn: ({
-      purchaseId,
-      decision,
-    }: {
-      purchaseId: string;
-      decision: 'approve' | 'reject';
-    }) => adminApi.settleTransfer(purchaseId, decision),
-    onSuccess: invalidate,
-  });
-}
-
-export function useAdminPackages() {
-  return useQuery({ queryKey: [...ADMIN, 'packages'], queryFn: adminApi.packages });
-}
-
-export function useSavePackage() {
-  const queryClient = useQueryClient();
-  const invalidate = useInvalidateAdmin();
-  return useMutation({
-    mutationFn: ({ packageId, input }: { packageId: string | null; input: PackageInput }) =>
-      packageId === null
-        ? adminApi.createPackage(input)
-        : adminApi.updatePackage(packageId, input satisfies UpdatePackageInput),
-    onSuccess: () =>
-      Promise.all([
-        invalidate(),
-        // La tienda de la billetera también muestra los paquetes.
-        queryClient.invalidateQueries({ queryKey: ['coin-packages'] }),
-      ]),
-  });
-}
-
-/** Registro de acciones (todas, o las de un usuario/foto/paquete). */
 /**
  * Registro de acciones, de a páginas ("Cargar más"): todo (sin ids) o solo lo hecho sobre
  * esos objetivos (p. ej. la cuenta y el perfil de fotógrafo de un usuario).

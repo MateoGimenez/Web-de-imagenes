@@ -6,7 +6,6 @@ import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/Field';
 import { EmptyState, ErrorState } from '../../components/ui/States';
 import { errorMessage } from '../../lib/api-client';
-import { formatCoins } from '../wallet/format';
 import { Chip, SheetSkeleton } from './AdminKit';
 import { ROLE_LABELS } from './labels';
 import { useAdminUserSearch } from './use-admin';
@@ -87,7 +86,7 @@ function UserSearch({ onSelect }: { onSelect: (userId: string) => void }) {
 
       {q === '' ? (
         <p className="text-ink-soft">
-          Buscá por email o por @usuario para ver el saldo, los movimientos y ajustar coins.
+          Buscá por email o por @usuario para ver sus compras, sus pedidos y su perfil de fotógrafo.
         </p>
       ) : results.isPending ? (
         <SheetSkeleton rows={3} />
@@ -131,7 +130,10 @@ function UserRow({ user, onSelect }: { user: AdminUser; onSelect: () => void }) 
             {!user.emailVerified && <span>Email sin verificar</span>}
           </span>
         </span>
-        <span className="text-2xl numeral tabular-nums">{formatCoins(user.balanceCoins)}</span>
+        <span className="text-right text-sm text-ink-soft tabular-nums">
+          <span className="block text-2xl numeral text-ink">{user.unlockCount}</span>
+          {user.unlockCount === 1 ? 'foto comprada' : 'fotos compradas'}
+        </span>
       </button>
     </li>
   );

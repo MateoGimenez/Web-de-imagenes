@@ -32,7 +32,7 @@ export function RegisterPage() {
     return (
       <AuthShell
         title="Revisá tu email"
-        intro="Te mandamos un enlace para confirmar la cuenta. Sin confirmarla podés mirar, pero no comprar coins ni desbloquear fotos."
+        intro="Te mandamos un enlace para confirmar la cuenta. Sin confirmarla podés mirar, pero no comprar fotos."
       >
         <title>Revisá tu email</title>
         <Notice tone="success">{register.data.message}</Notice>

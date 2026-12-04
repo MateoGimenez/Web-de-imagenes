@@ -1,65 +1,80 @@
 import { describe, expect, it } from 'vitest';
-import { buildImageUpdate } from './image-edit';
+import { buildImageUpdate, currentPricing } from './image-edit';
 
-const paid = { title: 'Gol', description: null, isPaid: true, priceCoins: 25 };
-const free = { title: 'Gol', description: 'Primer tiempo', isPaid: false, priceCoins: null };
+const custom = { title: 'Gol', description: null, isPaid: true, customPriceCents: 250_000 };
+const event = { title: 'Gol', description: null, isPaid: true, customPriceCents: null };
+const free = { title: 'Gol', description: 'Primer tiempo', isPaid: false, customPriceCents: null };
+
+const values = (over: Partial<Parameters<typeof buildImageUpdate>[1]> = {}) => ({
+  title: 'Gol',
+  description: '',
+  pricing: 'custom' as const,
+  price: '2500',
+  ...over,
+});
+
+describe('currentPricing', () => {
+  it('distingue gratis, del evento y propio', () => {
+    expect(currentPricing(free)).toBe('free');
+    expect(currentPricing(event)).toBe('event');
+    expect(currentPricing(custom)).toBe('custom');
+  });
+});
 
 describe('buildImageUpdate', () => {
   it('sin cambios no manda nada', () => {
-    expect(
-      buildImageUpdate(paid, { title: ' Gol ', description: '', isPaid: true, price: '25' }),
-    ).toEqual({
+    expect(buildImageUpdate(custom, values({ title: ' Gol ' }))).toEqual({ ok: true, input: {} });
+    expect(buildImageUpdate(event, values({ pricing: 'event', price: '' }))).toEqual({
       ok: true,
       input: {},
     });
   });
 
-  it('manda solo lo que cambió', () => {
+  it('manda solo lo que cambió (precio en centavos)', () => {
     expect(
-      buildImageUpdate(paid, { title: 'Golazo', description: 'Final', isPaid: true, price: '30' }),
-    ).toEqual({ ok: true, input: { title: 'Golazo', description: 'Final', priceCoins: 30 } });
-  });
-
-  it('pasar a pago exige un precio entero positivo', () => {
-    expect(
-      buildImageUpdate(free, {
-        title: 'Gol',
-        description: 'Primer tiempo',
-        isPaid: true,
-        price: '10',
-      }),
+      buildImageUpdate(custom, values({ title: 'Golazo', description: 'Final', price: '3.000' })),
     ).toEqual({
       ok: true,
-      input: { isPaid: true, priceCoins: 10 },
+      input: { title: 'Golazo', description: 'Final', priceCents: 300_000 },
     });
-    for (const price of ['', '0', '-3', '2.5', 'diez']) {
-      const result = buildImageUpdate(free, { title: 'Gol', description: '', isPaid: true, price });
-      expect(result.ok).toBe(false);
+  });
+
+  it('volver al precio del evento manda priceCents null', () => {
+    expect(buildImageUpdate(custom, values({ pricing: 'event' }))).toEqual({
+      ok: true,
+      input: { priceCents: null },
+    });
+  });
+
+  it('pasar de gratis a pago', () => {
+    expect(
+      buildImageUpdate(free, values({ description: 'Primer tiempo', pricing: 'event' })),
+    ).toEqual({ ok: true, input: { isPaid: true } });
+    expect(
+      buildImageUpdate(free, values({ description: 'Primer tiempo', price: '1500,50' })),
+    ).toEqual({ ok: true, input: { isPaid: true, priceCents: 150_050 } });
+  });
+
+  it('rechaza precios mal escritos', () => {
+    for (const price of ['', '0', '-3', 'diez', '2,555']) {
+      expect(buildImageUpdate(free, values({ price })).ok).toBe(false);
     }
   });
 
   it('hacerla gratis y borrar la descripción', () => {
     expect(
-      buildImageUpdate(free, { title: 'Gol', description: '  ', isPaid: false, price: '' }),
-    ).toEqual({
-      ok: true,
-      input: { description: null },
-    });
-    expect(
-      buildImageUpdate(paid, { title: 'Gol', description: '', isPaid: false, price: '25' }),
-    ).toEqual({
+      buildImageUpdate(free, values({ description: '  ', pricing: 'free', price: '' })),
+    ).toEqual({ ok: true, input: { description: null } });
+    expect(buildImageUpdate(custom, values({ pricing: 'free' }))).toEqual({
       ok: true,
       input: { isPaid: false },
     });
   });
 
   it('valida el título', () => {
-    const result = buildImageUpdate(paid, {
-      title: '   ',
-      description: '',
-      isPaid: true,
-      price: '25',
+    expect(buildImageUpdate(custom, values({ title: '   ' }))).toEqual({
+      ok: false,
+      errors: { title: 'Poné un título' },
     });
-    expect(result).toEqual({ ok: false, errors: { title: 'Poné un título' } });
   });
 });

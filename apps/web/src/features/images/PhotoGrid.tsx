@@ -4,6 +4,7 @@ import { AccessMark } from '../../components/ui/Ticket';
 import { Uncover } from '../../components/motion/Reveal';
 import { staggerDelay } from '../../lib/motion';
 import { useGridColumns } from '../../lib/use-grid-columns';
+import { useCurrency } from '../../lib/money';
 import { formatPhotoNumber } from './numbering';
 import { accessLabel } from './price';
 import { canAddToCart, useInCart } from '../cart/cart-store';
@@ -13,7 +14,7 @@ export interface GridItem {
   image: PublicImage;
   /** Número de "formación" (null si no aplica). */
   number: number | null;
-  /** Línea extra debajo del título (p. ej. "Pagaste 7 coins"). */
+  /** Línea extra debajo del título (p. ej. "Pagaste $ 2.000"). */
   caption?: ReactNode;
 }
 
@@ -77,13 +78,14 @@ function PhotoTile({
   const numberText = number === null ? '' : `Nº ${formatPhotoNumber(number)}`;
   const withToggle = selectable && canAddToCart(image);
   const inCart = useInCart(image.id);
+  const currency = useCurrency();
   return (
     <div className="relative">
       {withToggle && <CartCornerToggle image={image} number={number} />}
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`Ver foto ${numberText}: ${image.title}, ${accessLabel(image)}`}
+        aria-label={`Ver foto ${numberText}: ${image.title}, ${accessLabel(image, currency)}${inCart ? ', en el carrito' : ''}`}
         className="group block w-full text-left focus-visible:outline-offset-4"
       >
         {/* La copia: marco blanco con paspartú, colgada con la sombra suave de la luz de riel. */}
@@ -113,7 +115,7 @@ function PhotoTile({
               {image.title}
             </span>
           </span>
-          <AccessMark access={image.access} priceCoins={image.priceCoins} size="sm" />
+          <AccessMark access={image.access} priceCents={image.priceCents} size="sm" />
         </span>
       </button>
       {caption && <div className="pt-1 text-sm text-ink-soft">{caption}</div>}

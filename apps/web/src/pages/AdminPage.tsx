@@ -3,9 +3,8 @@ import { useSearchParams } from 'react-router';
 import { Container, PageBand } from '../components/ui/Layout';
 import { ActionsSection } from '../features/admin/ActionsSection';
 import { ImagesSection } from '../features/admin/ImagesSection';
+import { OrdersSection } from '../features/admin/OrdersSection';
 import { OverviewSection } from '../features/admin/OverviewSection';
-import { PackagesSection } from '../features/admin/PackagesSection';
-import { PurchasesSection } from '../features/admin/PurchasesSection';
 import { ReportsSection } from '../features/admin/ReportsSection';
 import { UsersSection } from '../features/admin/UsersSection';
 import { useAdminOverview } from '../features/admin/use-admin';
@@ -14,9 +13,8 @@ const TABS = [
   { id: 'resumen', label: 'Resumen', Panel: OverviewSection },
   { id: 'denuncias', label: 'Denuncias', Panel: ReportsSection },
   { id: 'fotos', label: 'Fotos', Panel: ImagesSection },
+  { id: 'pedidos', label: 'Pedidos', Panel: OrdersSection },
   { id: 'usuarios', label: 'Usuarios', Panel: UsersSection },
-  { id: 'compras', label: 'Compras', Panel: PurchasesSection },
-  { id: 'paquetes', label: 'Paquetes', Panel: PackagesSection },
   { id: 'registro', label: 'Registro', Panel: ActionsSection },
 ] as const;
 type Tab = (typeof TABS)[number];
@@ -25,7 +23,7 @@ function findTab(id: string | null): Tab {
   return TABS.find((t) => t.id === id) ?? TABS[0];
 }
 
-/** Panel de administración: moderación, usuarios y coins, compras y paquetes. */
+/** Panel de administración: moderación, pedidos de fotos, usuarios y el registro de acciones. */
 export function AdminPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = findTab(searchParams.get('seccion'));

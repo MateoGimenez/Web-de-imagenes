@@ -9,15 +9,17 @@ import { MyPhotosSheet } from '../features/creator/MyPhotosSheet';
 import { ProfileEditor } from '../features/creator/ProfileEditor';
 import { SalesSummary } from '../features/creator/SalesSummary';
 import { UploadPanel } from '../features/creator/UploadPanel';
+import { OwnerSitePanel } from '../features/site/OwnerSitePanel';
 
 const TABS = [
   { id: 'fotos', label: 'Fotos y ventas' },
   { id: 'eventos', label: 'Eventos' },
+  { id: 'web', label: 'Tu web' },
   { id: 'perfil', label: 'Perfil' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
-/** Panel del fotógrafo: ventas, subir fotos, administrarlas y editar el perfil. */
+/** Panel del fotógrafo: ventas, fotos, eventos y precios, las fotos de la web y el perfil. */
 export function CreatorDashboardPage() {
   const { data } = useMe();
   const handle = data?.user?.creatorHandle;
@@ -69,7 +71,7 @@ export function CreatorDashboardPage() {
         <div
           role="tablist"
           aria-label="Secciones del panel"
-          className="flex gap-6 border-b border-line"
+          className="-mx-4 flex scroll-px-4 [scrollbar-width:none] gap-6 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"
         >
           {TABS.map((t) => (
             <button
@@ -84,7 +86,7 @@ export function CreatorDashboardPage() {
               onClick={() => {
                 select(t.id);
               }}
-              className="-mb-px border-b-2 border-transparent pt-2 pb-3 text-base font-semibold text-ink-soft hover:text-ink aria-selected:border-ink aria-selected:text-ink"
+              className="-mb-px shrink-0 border-b-2 border-transparent pt-2 pb-3 text-base font-semibold whitespace-nowrap text-ink-soft hover:text-ink aria-selected:border-ink aria-selected:text-ink"
             >
               {t.label}
             </button>
@@ -104,6 +106,7 @@ export function CreatorDashboardPage() {
             </>
           )}
           {tab === 'eventos' && <AlbumsPanel />}
+          {tab === 'web' && <OwnerSitePanel />}
           {tab === 'perfil' && <ProfileEditor handle={handle} />}
         </div>
       </Container>

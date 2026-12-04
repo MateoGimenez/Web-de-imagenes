@@ -44,7 +44,7 @@ function BrokenPage() {
       </h1>
       <p className="mt-4 max-w-prose text-ink-soft">
         Tuvimos un error al mostrarla. Recargá la página; si sigue igual, volvé al inicio y probá de
-        nuevo en un rato. Tus coins y tus fotos no se tocaron.
+        nuevo en un rato. Tus compras y tus fotos no se tocaron.
       </p>
       <div className="mt-8 flex flex-wrap gap-3">
         <Button

@@ -1,5 +1,5 @@
 /**
- * Código corto de una compra (últimos 8 caracteres del id, en mayúsculas). Lo pone el cliente
- * en el concepto de la transferencia y lo ve el admin en el panel para identificarla.
+ * Código corto de un pedido (últimos 8 caracteres del id, en mayúsculas): lo ve el cliente en
+ * su comprobante y el admin en el panel, para hablar del mismo pedido por WhatsApp.
  */
-export const purchaseCode = (id: string) => id.replaceAll('-', '').slice(-8).toUpperCase();
+export const orderCode = (id: string) => id.replaceAll('-', '').slice(-8).toUpperCase();

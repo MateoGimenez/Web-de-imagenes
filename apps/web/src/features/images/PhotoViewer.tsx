@@ -4,14 +4,15 @@ import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/ui/Button';
 import { Spinner } from '../../components/ui/Spinner';
-import { AccessMark, PriceTicket, Stamp } from '../../components/ui/Ticket';
+import { AccessMark } from '../../components/ui/Ticket';
+import { useToast } from '../../components/ui/toast-context';
 import { errorMessage } from '../../lib/api-client';
 import { useMe } from '../auth/use-auth';
-import { formatCoins } from '../wallet/format';
 import { formatPhotoNumber } from './numbering';
 import { canOpenOriginal } from './price';
 import { ReportDialog } from './ReportDialog';
 import { useOpenOriginal, useOriginalUrl } from './use-images';
+import { buyNow } from '../cart/cart-store';
 import { CartTextToggle } from '../cart/CartToggle';
 import { shouldPrefetchMore, stepIndex, swipeDirection } from './viewer-nav';
 
@@ -27,12 +28,10 @@ interface PhotoViewerProps {
   total?: number | undefined;
   onIndexChange: (index: number) => void;
   onClose: () => void;
-  /** Se llama al tocar "Desbloquear" en una foto bloqueada. */
-  onUnlock?: (item: ViewerItem) => void;
+  /** Muestra "Agregar al carrito" y "Comprar ahora" en las fotos que todavía no son tuyas. */
+  purchasable?: boolean;
   hasMore?: boolean;
   onLoadMore?: () => void;
-  /** Foto recién desbloqueada: se anima el corte de la entrada y el sello. */
-  celebrateId?: string | null;
   /** Muestra un enlace al perfil del creador (en "Mis fotos"). */
   showCreator?: boolean;
 }
@@ -44,10 +43,9 @@ export function PhotoViewer({
   total,
   onIndexChange,
   onClose,
-  onUnlock,
+  purchasable = false,
   hasMore = false,
   onLoadMore,
-  celebrateId = null,
   showCreator = false,
 }: PhotoViewerProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -164,11 +162,7 @@ export function PhotoViewer({
             />
           </div>
 
-          <ViewerFooter
-            item={current}
-            celebrate={celebrateId === current.image.id}
-            onUnlock={onUnlock}
-          />
+          <ViewerFooter item={current} purchasable={purchasable} onClose={onClose} />
         </div>
       )}
     </dialog>
@@ -242,18 +236,22 @@ function Stage({ image }: { image: PublicImage }) {
   );
 }
 
+const locked = (image: PublicImage) => image.access === 'locked';
+
 function ViewerFooter({
   item,
-  celebrate,
-  onUnlock,
+  purchasable,
+  onClose,
 }: {
   item: ViewerItem;
-  celebrate: boolean;
-  onUnlock: ((item: ViewerItem) => void) | undefined;
+  purchasable: boolean;
+  onClose: () => void;
 }) {
   const { image } = item;
+  const toast = useToast();
+  const canBuy = purchasable && locked(image) && image.priceCents !== null;
   const openOriginal = useOpenOriginal();
-  const locked = image.access === 'locked';
+  const isLocked = locked(image);
   const me = useMe().data?.user;
   // Se puede denunciar con sesión iniciada y si la foto no es propia.
   const canReport = me !== undefined && me !== null && me.creatorHandle !== image.creatorHandle;
@@ -264,22 +262,11 @@ function ViewerFooter({
     <footer className="border-t border-line bg-paper-raised px-4 py-3 text-ink sm:px-6">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="relative flex min-h-12 items-center">
-          {celebrate && image.access === 'unlocked' ? (
-            <>
-              <span className="absolute left-0">
-                <PriceTicket coins={image.priceCoins ?? 0} size="lg" tearing />
-              </span>
-              <Stamp size="lg" tone="club" animate>
-                Tuya
-              </Stamp>
-            </>
-          ) : (
-            <AccessMark access={image.access} priceCoins={image.priceCoins} size="lg" />
-          )}
+          <AccessMark access={image.access} priceCents={image.priceCents} size="lg" />
         </div>
         <p className="min-w-0 flex-1 basis-60 text-sm text-ink-soft">
-          {locked
-            ? 'Estás viendo una vista previa con marca de agua. Desbloqueala para ver y guardar el original.'
+          {isLocked
+            ? 'Vista previa con marca de agua. Sumala al carrito y, al pagar, descargás el original sin marca.'
             : (image.description ?? 'Estás viendo el original en calidad completa.')}
         </p>
         <div className="flex flex-wrap items-center gap-3">
@@ -295,20 +282,25 @@ function ViewerFooter({
               Denunciar
             </button>
           )}
-          {locked && onUnlock && image.priceCoins !== null && (
-            <CartTextToggle image={image} number={item.number} />
-          )}
-          {locked && onUnlock ? (
+          {canBuy && <CartTextToggle image={image} number={item.number} />}
+          {canBuy ? (
             <Button
               size="lg"
               onClick={() => {
-                onUnlock(item);
+                if (buyNow(image, item.number)) {
+                  onClose();
+                } else {
+                  toast({
+                    tone: 'info',
+                    message: 'Tu carrito está lleno: pagá esas fotos y seguí después.',
+                  });
+                }
               }}
             >
-              Desbloquear por {formatCoins(image.priceCoins ?? 0)}
+              Comprar ahora
             </Button>
           ) : (
-            !locked && (
+            !isLocked && (
               <Button
                 pending={openOriginal.isPending}
                 icon={<ExternalLink aria-hidden className="size-4" />}

@@ -42,7 +42,7 @@ export function AlbumPage() {
       <AlbumCover album={data} />
       <Container className="mt-16 space-y-10">
         <Reveal>
-          <SectionHeading aside={<Legend />}>Fotos</SectionHeading>
+          <SectionHeading aside={<Legend priceCents={data.priceCents} />}>Fotos</SectionHeading>
         </Reveal>
         <GallerySection
           gallery={gallery}
@@ -160,17 +160,19 @@ function HungCover({ src }: { src: string }) {
   );
 }
 
-function Legend() {
+function Legend({ priceCents }: { priceCents: number | null }) {
   return (
     <ul aria-label="Referencias" className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <li className="flex items-center gap-2">
-        <AccessMark access="free" priceCoins={null} size="sm" /> se ve completa
+        <AccessMark access="free" priceCents={null} size="sm" /> se ve completa
       </li>
+      {priceCents !== null && (
+        <li className="flex items-center gap-2">
+          <AccessMark access="locked" priceCents={priceCents} size="sm" /> precio por foto
+        </li>
+      )}
       <li className="flex items-center gap-2">
-        <AccessMark access="locked" priceCoins={25} size="sm" /> precio para desbloquear
-      </li>
-      <li className="flex items-center gap-2">
-        <AccessMark access="unlocked" priceCoins={null} size="sm" /> ya la tenés
+        <AccessMark access="unlocked" priceCents={null} size="sm" /> ya la tenés
       </li>
     </ul>
   );

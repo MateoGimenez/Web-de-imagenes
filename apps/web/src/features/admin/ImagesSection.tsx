@@ -5,9 +5,9 @@ import { Button } from '../../components/ui/Button';
 import { SelectField, TextField } from '../../components/ui/Field';
 import { Notice } from '../../components/ui/Notice';
 import { EmptyState, ErrorState } from '../../components/ui/States';
-import { PriceTicket } from '../../components/ui/Ticket';
 import { useToast } from '../../components/ui/toast-context';
 import { errorMessage } from '../../lib/api-client';
+import { usePriceFormatter } from '../../lib/money';
 import type { ImageFilters } from './admin-api';
 import { Chip, FilterBar, LoadMore, NoteDialog, SheetSkeleton } from './AdminKit';
 import { formatDateTime, IMAGE_STATUS } from './labels';
@@ -111,6 +111,7 @@ export function ImagesSection() {
 
 function ImageRow({ image, onModerate }: { image: AdminImage; onModerate: () => void }) {
   const original = useAdminOpenOriginal();
+  const price = usePriceFormatter();
   const removed = image.status === 'REMOVED';
 
   return (
@@ -136,7 +137,9 @@ function ImageRow({ image, onModerate }: { image: AdminImage; onModerate: () => 
             />
           )}
           {image.isPaid ? (
-            <PriceTicket coins={image.priceCoins ?? 0} size="sm" />
+            <span className="inline-flex h-6 items-center border border-line bg-ticket px-2 text-xs font-semibold text-night tabular-nums">
+              {image.priceCents === null ? 'Sin precio' : price(image.priceCents)}
+            </span>
           ) : (
             <span className="font-semibold text-ink">Gratis</span>
           )}

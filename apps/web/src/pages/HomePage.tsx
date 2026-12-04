@@ -1,4 +1,4 @@
-import type { PublicAlbum } from '@app/shared';
+import type { PublicAlbum, SiteImage } from '@app/shared';
 import { ArrowDown, ArrowRight, MessageCircle, Search } from 'lucide-react';
 import {
   m,
@@ -27,11 +27,13 @@ import { buttonClasses } from '../components/ui/button-styles';
 import { Container, SectionHeading } from '../components/ui/Layout';
 import { EmptyState, ErrorState } from '../components/ui/States';
 import { BRAND_NAME } from '../config/brand';
-import { SPORTS, STOCK, type StockPhoto, WALL_FILL } from '../config/stock-photos';
+import { COVERAGE_FILL, SPORTS, WALL_FILL } from '../config/stock-photos';
 import { AlbumCard } from '../features/albums/AlbumCard';
 import { formatEventDate } from '../features/albums/format';
 import { useAlbums } from '../features/albums/use-albums';
 import type { WallPrint } from '../features/home/GalleryWalk';
+import { sortedTiers, tierLabel, tiersSentence } from '../features/site/discounts';
+import { imagesForSlot, photosForSlot, type ShownPhoto } from '../features/site/site-images';
 import { useSite, whatsappLink } from '../features/site/use-site';
 import { errorMessage } from '../lib/api-client';
 import { DURATION, EASE_OUT, IN_VIEW_ONCE, revealItem, stagger, useEntrance } from '../lib/motion';
@@ -66,9 +68,22 @@ export function HomePage() {
 
 /* ───────────────────────── La muestra (hero 3D) ───────────────────────── */
 
-function usePrints(albums: PublicAlbum[]): WallPrint[] {
+/**
+ * Las copias de la pared: primero las fotos que el dueño eligió para la galería (Panel > Tu web),
+ * después las portadas de los eventos. Si el dueño todavía no eligió ninguna, se completa con
+ * fotos ilustrativas hasta MIN_PRINTS (mientras /api/site carga, no se completa: así no aparece
+ * una foto de muestra que después cambia).
+ */
+function usePrints(albums: PublicAlbum[], siteImages: SiteImage[] | undefined): WallPrint[] {
   return useMemo(() => {
-    const own: WallPrint[] = albums
+    const curated: WallPrint[] = imagesForSlot(siteImages ?? [], 'wall').map((image) => ({
+      key: image.id,
+      url: image.url,
+      title: image.label ?? BRAND_NAME,
+      meta: 'De la muestra',
+      href: '/#servicios',
+    }));
+    const events: WallPrint[] = albums
       .filter((album) => album.coverUrl)
       .map((album) => ({
         key: album.id,
@@ -82,17 +97,17 @@ function usePrints(albums: PublicAlbum[]): WallPrint[] {
           .join(' · '),
         href: `/eventos/${album.slug}`,
       }));
-    const fill = WALL_FILL.slice(0, Math.max(0, MIN_PRINTS - own.length)).map(
-      (photo, i): WallPrint => ({
-        key: `stock-${String(i)}`,
-        url: photo.src,
-        title: photo.sport,
-        meta: 'Foto ilustrativa',
-        href: '/#servicios',
-      }),
-    );
+    const own = [...curated, ...events];
+    const missing = siteImages === undefined || curated.length > 0 ? 0 : MIN_PRINTS - own.length;
+    const fill = WALL_FILL.slice(0, Math.max(0, missing)).map((photo, i): WallPrint => ({
+      key: `stock-${String(i)}`,
+      url: photo.src,
+      title: photo.sport,
+      meta: 'Foto ilustrativa',
+      href: '/#servicios',
+    }));
     return [...own, ...fill];
-  }, [albums]);
+  }, [albums, siteImages]);
 }
 
 /**
@@ -102,7 +117,10 @@ function usePrints(albums: PublicAlbum[]): WallPrint[] {
  */
 function GalleryHero() {
   const albums = useAlbums().data?.items ?? [];
-  const prints = usePrints(albums);
+  const site = useSite();
+  // Si /api/site falla, la pared igual se arma (con las fotos de muestra).
+  const siteImages = site.isError ? [] : site.data?.images;
+  const prints = usePrints(albums, siteImages);
   const reduced = useReducedMotion() ?? false;
   const navigate = useNavigate();
   const track = useRef<HTMLElement>(null);
@@ -373,10 +391,13 @@ function Events() {
             <div className="grid items-start gap-x-12 gap-y-14 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
               <AlbumCard album={first} feature priority />
               <div className="flex flex-col gap-12">
-                <p className="max-w-sm text-lg leading-relaxed text-ink-soft">
-                  El último evento con fotos. Entrá, buscá tus fotos y desbloqueá las que quieras en
-                  calidad original.
-                </p>
+                <div className="max-w-sm space-y-4">
+                  <p className="text-lg leading-relaxed text-ink-soft">
+                    El último evento con fotos. Entrá, buscá tus fotos, sumalas al carrito y
+                    llevátelas en calidad original.
+                  </p>
+                  <DiscountNote />
+                </div>
                 {second && <AlbumCard album={second} delay={0.12} />}
               </div>
             </div>
@@ -399,7 +420,9 @@ function Events() {
 /* ───────────────────────── Cobertura (servicios) ───────────────────────── */
 
 function Coverage() {
-  const site = useSite().data;
+  const site = useSite();
+  const images = site.isError ? [] : site.data?.images;
+  const [photo] = photosForSlot(images, 'coverage', COVERAGE_FILL);
   return (
     <section
       id="servicios"
@@ -407,7 +430,7 @@ function Coverage() {
       className="mt-32 scroll-mt-20 sm:mt-40"
     >
       <Container className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-20">
-        <FramedStock photo={STOCK.fotografoCancha} className="aspect-[4/5]" />
+        <FramedPhoto photo={photo} className="aspect-[4/5]" />
         <Reveal>
           <h2 id="servicios-titulo" className="text-[clamp(2rem,4.2vw,3.5rem)] display">
             Cobertura de partidos, torneos y eventos.
@@ -427,15 +450,16 @@ function Coverage() {
             <div>
               <dt className="font-semibold">Para jugadores y familias</dt>
               <dd className="mt-1 text-ink-soft">
-                Todas las fotos se ven gratis con marca de agua; pagás solo las que te llevás.
+                Todas las fotos se ven gratis con marca de agua; pagás con Mercado Pago solo las que
+                te llevás.
               </dd>
             </div>
           </dl>
           <div className="mt-10 flex flex-wrap gap-3">
-            {site?.whatsappNumber && (
+            {site.data?.whatsappNumber && (
               <a
                 href={whatsappLink(
-                  site.whatsappNumber,
+                  site.data.whatsappNumber,
                   'Hola! Quiero consultar por la cobertura de un evento.',
                 )}
                 target="_blank"
@@ -459,11 +483,14 @@ function Coverage() {
 
 /**
  * El pasillo de deportes: una fila de copias que se desliza en horizontal mientras bajás
- * (el mismo gesto de caminar la sala, ahora de costado). Fotos ilustrativas.
+ * (el mismo gesto de caminar la sala, ahora de costado). Las fotos las elige el dueño; si todavía
+ * no eligió, son ilustrativas.
  */
 function SportsCorridor() {
   const ref = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
+  const site = useSite();
+  const photos = photosForSlot(site.isError ? [] : site.data?.images, 'sport', SPORTS);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
   const x = useTransform(scrollYProgress, [0, 1], ['4%', '-30%']);
   return (
@@ -471,13 +498,18 @@ function SportsCorridor() {
       <Container>
         <h3 className="text-2xl display">Deportes que cubro</h3>
       </Container>
-      <m.ul style={reduced ? {} : { x }} className="mt-8 flex w-max gap-8 px-4 sm:px-6 lg:px-10">
-        {SPORTS.map((photo) => (
-          <li key={photo.src} className="w-[min(72vw,24rem)] shrink-0">
-            <FramedStock photo={photo} className="aspect-[4/3]" />
+      <m.ul
+        style={reduced ? {} : { x }}
+        className="mt-8 flex min-h-64 w-max gap-8 px-4 sm:px-6 lg:px-10"
+      >
+        {photos.map((photo) => (
+          <li key={photo.key} className="w-[min(72vw,24rem)] shrink-0">
+            <FramedPhoto photo={photo} className="aspect-[4/3]" />
             <p className="mt-3 flex items-baseline justify-between gap-3">
-              <span className="font-semibold">{photo.sport}</span>
-              <span className="text-xs text-ink-muted">Foto ilustrativa</span>
+              <span className="font-semibold">{photo.label}</span>
+              {photo.illustrative && (
+                <span className="text-xs text-ink-muted">Foto ilustrativa</span>
+              )}
             </p>
           </li>
         ))}
@@ -486,42 +518,78 @@ function SportsCorridor() {
   );
 }
 
-/** Copia enmarcada de una foto de stock (provisoria), que se descubre al entrar en pantalla. */
-function FramedStock({ photo, className = '' }: { photo: StockPhoto; className?: string }) {
+/**
+ * Copia enmarcada (del dueño o de muestra) que se descubre al entrar en pantalla. Sin foto
+ * (mientras carga /api/site) queda el marco vacío, con la misma medida.
+ */
+function FramedPhoto({
+  photo,
+  className = '',
+}: {
+  photo: ShownPhoto | undefined;
+  className?: string;
+}) {
   return (
     <Uncover innerClassName="bg-paper-raised p-3 shadow-[0_14px_30px_-22px_oklch(0_0_0/0.55)] ring-1 ring-line sm:p-4">
-      <img
-        src={photo.src}
-        alt={photo.alt}
-        title={`Foto ilustrativa: ${photo.author}`}
-        loading="lazy"
-        decoding="async"
-        className={`w-full bg-paper-sunken object-cover ${className}`}
-      />
+      {photo ? (
+        <img
+          src={photo.src}
+          alt={photo.alt}
+          title={photo.author ? `Foto ilustrativa: ${photo.author}` : undefined}
+          loading="lazy"
+          decoding="async"
+          className={`w-full bg-paper-sunken object-cover ${className}`}
+        />
+      ) : (
+        <span className={`block w-full bg-paper-sunken ${className}`} />
+      )}
     </Uncover>
+  );
+}
+
+/** "Llevando varias, pagás menos": los descuentos por cantidad vigentes, si hay. */
+function DiscountNote() {
+  const tiers = useSite().data?.discountTiers ?? [];
+  if (tiers.length === 0) return null;
+  return (
+    <p className="border-l-2 border-ink pl-3 text-ink">
+      <span className="font-semibold">Llevando varias, pagás menos.</span>{' '}
+      <span className="text-ink-soft">
+        {sortedTiers(tiers)
+          .map((tier) => tierLabel(tier))
+          .join(' · ')}
+        .
+      </span>
+    </p>
   );
 }
 
 /* ───────────────────────── Cómo comprar ───────────────────────── */
 
-const STEPS = [
-  {
-    title: 'Encontrá tu evento',
-    text: 'Entrá a la sala de tu partido y mirá todas las fotos gratis, con marca de agua.',
-  },
-  {
-    title: 'Cargá coins por transferencia',
-    text: 'Elegís un paquete, transferís al alias y, cuando el fotógrafo ve la transferencia, las coins aparecen en tu billetera.',
-  },
-  {
-    title: 'Desbloqueá tus fotos',
-    text: 'Cada foto se desbloquea una sola vez y queda en "Mis fotos", en calidad original, para descargar cuando quieras.',
-  },
-] as const;
+function useSteps() {
+  const discounts = tiersSentence(useSite().data?.discountTiers ?? []);
+  return [
+    {
+      title: 'Elegí tus fotos',
+      text: 'Entrá a la sala de tu partido, mirá todas las fotos gratis con marca de agua y sumá al carrito las que quieras.',
+    },
+    {
+      title: 'Pagá con Mercado Pago',
+      text: discounts
+        ? `Pagás todo el carrito junto, con tarjeta o con dinero en tu cuenta de Mercado Pago. Llevando varias pagás menos: ${discounts}.`
+        : 'Pagás todo el carrito junto, con tarjeta o con dinero en tu cuenta de Mercado Pago.',
+    },
+    {
+      title: 'Descargá los originales',
+      text: 'Apenas se aprueba el pago, tus fotos quedan en Mi cuenta, en calidad original y sin marca de agua, para descargar cuando quieras.',
+    },
+  ];
+}
 
 /** Texto de sala: los tres pasos en orden (el número importa), como vinilo sobre la pared. */
 function HowToBuy() {
   const initial = useEntrance();
+  const steps = useSteps();
   return (
     <section
       id="como-comprar"
@@ -533,7 +601,7 @@ function HowToBuy() {
           <SectionHeading id="como-comprar-titulo">Cómo comprar</SectionHeading>
         </Reveal>
         <ol className="mt-12 grid gap-12 md:grid-cols-3 md:gap-10">
-          {STEPS.map((step, i) => (
+          {steps.map((step, i) => (
             <m.li
               key={step.title}
               initial={initial}

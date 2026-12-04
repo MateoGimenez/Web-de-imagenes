@@ -13,15 +13,15 @@ interface MenuLink {
 
 function menuLinks(user: SessionUser, creatorSignupOpen: boolean): MenuLink[] {
   return [
+    { to: '/cuenta', label: 'Mi cuenta' },
     { to: '/mis-fotos', label: 'Mis fotos' },
-    { to: '/billetera', label: 'Billetera' },
+    { to: '/cuenta?seccion=compras', label: 'Mis compras' },
     // Un solo fotógrafo: el panel lo ve él (o el admin que todavía no activó su perfil).
     ...(user.creatorHandle
       ? [{ to: '/creador', label: 'Panel de fotógrafo' }]
       : user.role === 'ADMIN' || creatorSignupOpen
         ? [{ to: '/cuenta#fotografo', label: 'Activar perfil de fotógrafo' }]
         : []),
-    { to: '/cuenta', label: 'Mi cuenta' },
     ...(user.role === 'ADMIN' ? [{ to: '/admin', label: 'Administración' }] : []),
   ];
 }

@@ -1,25 +1,42 @@
-import type { PublicCreator } from '@app/shared';
+import type { PublicAlbum, PublicCreator } from '@app/shared';
+import { ArrowDown, MessageCircle } from 'lucide-react';
 import { m, useReducedMotion, useScroll, useTransform } from 'motion/react';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useParams } from 'react-router';
 import { CountUp } from '../components/motion/CountUp';
 import { Reveal } from '../components/motion/Reveal';
+import { buttonClasses } from '../components/ui/button-styles';
 import { Container, SectionHeading } from '../components/ui/Layout';
 import { ErrorState } from '../components/ui/States';
-import { AccessMark } from '../components/ui/Ticket';
+import { AlbumCard } from '../features/albums/AlbumCard';
+import { useAlbums } from '../features/albums/use-albums';
 import { GallerySection } from '../features/images/GallerySection';
 import { PhotoGridSkeleton } from '../features/images/PhotoGrid';
 import { useCreator, useGallery } from '../features/images/use-images';
+import { useSite, whatsappLink } from '../features/site/use-site';
 import { ApiError, errorMessage } from '../lib/api-client';
-import { revealItem, stagger, useEntrance } from '../lib/motion';
+import { formatPrice } from '../lib/money';
+import { revealItem, stagger, staggerDelay, useEntrance } from '../lib/motion';
 import { NotFoundPage } from './NotFoundPage';
 
-/** Perfil público: la sala del fotógrafo, con su portada colgada y todas sus copias. */
+const count = new Intl.NumberFormat('es-AR');
+
+/**
+ * Perfil público: la presentación del fotógrafo. Portada colgada, quién es y cómo contratarlo,
+ * sus eventos (con el precio por foto) y todas sus copias.
+ */
 export function CreatorProfilePage() {
   const { handle = '' } = useParams();
   const creator = useCreator(handle);
-  // La galería se pide en paralelo con el perfil (no recién cuando el perfil llega).
+  // La galería y los eventos se piden en paralelo con el perfil (no recién cuando llega).
   const gallery = useGallery(handle);
+  const albums = useAlbums();
+  const site = useSite().data;
+
+  const events = useMemo(
+    () => (albums.data?.items ?? []).filter((album) => album.creatorHandle === handle),
+    [albums.data, handle],
+  );
 
   if (creator.isPending) return <ProfileSkeleton />;
   if (creator.error instanceof ApiError && creator.error.status === 404) return <NotFoundPage />;
@@ -32,13 +49,59 @@ export function CreatorProfilePage() {
   }
 
   const profile = creator.data.creator;
+  // El WhatsApp del sitio es el del fotógrafo de la casa: solo se ofrece en su perfil.
+  const whatsapp =
+    site?.whatsappNumber && (site.photographerHandle === null || site.photographerHandle === handle)
+      ? site.whatsappNumber
+      : null;
+  const hireLink = whatsapp
+    ? whatsappLink(
+        whatsapp,
+        `Hola ${profile.displayName}! Quiero consultar por la cobertura de un evento.`,
+      )
+    : null;
+
   return (
     <>
       <title>{`${profile.displayName} (@${profile.handle})`}</title>
-      <Cover profile={profile} />
-      <Container className="mt-14 space-y-10">
+      <Cover profile={profile} eventCount={events.length} hireLink={hireLink} />
+
+      {events.length > 0 && (
+        <Container className="mt-16 space-y-10">
+          <span id="eventos" className="block scroll-mt-24" />
+          <Reveal>
+            <SectionHeading
+              aside={
+                <span className="tabular-nums">
+                  {events.length === 1 ? '1 evento' : `${count.format(events.length)} eventos`}
+                </span>
+              }
+            >
+              Eventos
+            </SectionHeading>
+          </Reveal>
+          <ul aria-label="Eventos" className="grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
+            {events.map((album, index) => (
+              <li key={album.id}>
+                <AlbumCard album={album} delay={staggerDelay(index % 3, 0.08)} />
+                <EventPrice album={album} />
+              </li>
+            ))}
+          </ul>
+        </Container>
+      )}
+
+      <Container className="mt-20 space-y-10">
         <Reveal>
-          <SectionHeading aside={<Legend />}>Fotos</SectionHeading>
+          <SectionHeading
+            aside={
+              <span className="tabular-nums">
+                {profile.imageCount === 1 ? '1 foto' : `${count.format(profile.imageCount)} fotos`}
+              </span>
+            }
+          >
+            Fotos
+          </SectionHeading>
         </Reveal>
         <GallerySection
           gallery={gallery}
@@ -47,11 +110,24 @@ export function CreatorProfilePage() {
           emptyText="Cuando el fotógrafo publique fotos, van a aparecer acá."
         />
       </Container>
+
+      {hireLink && <HireBand name={profile.displayName} href={hireLink} />}
     </>
   );
 }
 
-const count = new Intl.NumberFormat('es-AR');
+/** Debajo de la cartela del evento: cuánto sale cada foto. */
+function EventPrice({ album }: { album: PublicAlbum }) {
+  if (album.priceCents === null || album.imageCount === 0) return null;
+  return (
+    <p className="mt-2 text-sm text-ink-soft">
+      <span className="font-semibold text-ink tabular-nums">
+        {formatPrice(album.priceCents, album.currency)}
+      </span>{' '}
+      por foto
+    </p>
+  );
+}
 
 /**
  * Mientras carga el perfil: la misma geometría que la tapa y la grilla, así el pie de página
@@ -66,12 +142,13 @@ function ProfileSkeleton() {
             <div className="aspect-[2/1] max-h-[46vh] w-full animate-pulse bg-paper-sunken sm:aspect-[3/1]" />
           </div>
         </Container>
-        <Container className="pt-8 pb-8 sm:pt-10">
+        <Container className="pt-8 pb-10 sm:pt-10">
           <div className="h-[clamp(2.25rem,5.5vw,4rem)] w-2/3 max-w-xl bg-paper-sunken" />
           <div className="mt-3 h-6 w-48 bg-paper-sunken" />
+          <div className="mt-6 h-11 w-56 bg-paper-sunken" />
         </Container>
       </div>
-      <Container className="mt-10 space-y-6">
+      <Container className="mt-16 space-y-6">
         <div className="h-14 border-b border-line" />
         <PhotoGridSkeleton />
       </Container>
@@ -79,15 +156,23 @@ function ProfileSkeleton() {
   );
 }
 
-function Cover({ profile }: { profile: PublicCreator }) {
+function Cover({
+  profile,
+  eventCount,
+  hireLink,
+}: {
+  profile: PublicCreator;
+  eventCount: number;
+  hireLink: string | null;
+}) {
   const initial = useEntrance();
   return (
     <header className="border-b border-rule bg-wall">
       {profile.coverUrl && <ParallaxCover src={profile.coverUrl} />}
-      <div>
-        {/* La tapa se arma en orden: avatar, nombre, datos y bio. */}
-        <m.div variants={stagger(0.08)} initial={initial} animate="visible">
-          <Container className="flex flex-col gap-6 pt-8 pb-8 sm:flex-row sm:items-end sm:gap-8 sm:pt-10">
+      {/* La tapa se arma en orden: avatar, nombre, datos, bio y cómo contratar. */}
+      <m.div variants={stagger(0.08)} initial={initial} animate="visible">
+        <Container className="grid gap-8 pt-8 pb-10 sm:pt-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end lg:gap-14">
+          <div className="flex min-w-0 flex-col gap-6 sm:flex-row sm:items-end sm:gap-8">
             {profile.avatarUrl && (
               <m.img
                 variants={revealItem}
@@ -96,10 +181,13 @@ function Cover({ profile }: { profile: PublicCreator }) {
                 className="size-24 shrink-0 border border-line bg-paper-raised object-cover p-1 shadow-[0_12px_24px_-16px_oklch(0_0_0/0.5)] sm:size-32 sm:p-1.5"
               />
             )}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold tracking-[0.14em] text-ink-muted uppercase">
+                Fotógrafo
+              </p>
               {/* El nombre se pinta de entrada, sin animar: suele ser el elemento más grande de
                   la carga (LCP). Después entran los datos y la bio. */}
-              <h1 className="text-[clamp(2.25rem,5.5vw,4rem)] display break-words">
+              <h1 className="mt-2 text-[clamp(2.25rem,5.5vw,4rem)] display break-words">
                 {profile.displayName}
               </h1>
               <m.p
@@ -115,19 +203,45 @@ function Cover({ profile }: { profile: PublicCreator }) {
                   />{' '}
                   {profile.imageCount === 1 ? 'foto' : 'fotos'}
                 </span>
+                {eventCount > 0 && (
+                  <span>
+                    <span className="text-ink tabular-nums">{count.format(eventCount)}</span>{' '}
+                    {eventCount === 1 ? 'evento' : 'eventos'}
+                  </span>
+                )}
               </m.p>
             </div>
+          </div>
+          <m.div variants={revealItem} className="min-w-0 space-y-6">
             {profile.bio && (
-              <m.p
-                variants={revealItem}
-                className="max-w-prose min-w-0 [overflow-wrap:anywhere] whitespace-pre-line text-ink-soft sm:max-w-sm sm:shrink sm:text-right"
-              >
+              <p className="max-w-prose [overflow-wrap:anywhere] whitespace-pre-line text-ink-soft">
                 {profile.bio}
-              </m.p>
+              </p>
             )}
-          </Container>
-        </m.div>
-      </div>
+            {(hireLink !== null || eventCount > 0) && (
+              <div className="flex flex-wrap gap-3">
+                {hireLink && (
+                  <a
+                    href={hireLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={buttonClasses('primary', 'md')}
+                  >
+                    <MessageCircle aria-hidden className="size-4" />
+                    Contratar cobertura
+                  </a>
+                )}
+                {eventCount > 0 && (
+                  <a href="#eventos" className={buttonClasses('outline', 'md')}>
+                    <ArrowDown aria-hidden className="size-4" />
+                    Buscar mis fotos
+                  </a>
+                )}
+              </div>
+            )}
+          </m.div>
+        </Container>
+      </m.div>
     </header>
   );
 }
@@ -162,19 +276,30 @@ function ParallaxCover({ src }: { src: string }) {
   );
 }
 
-/** Referencias de las cartelas: qué significa cada marca. */
-function Legend() {
+/** Cierre de la página: el pedido de cobertura, para quien llegó hasta el final. */
+function HireBand({ name, href }: { name: string; href: string }) {
   return (
-    <ul aria-label="Referencias" className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <li className="flex items-center gap-2">
-        <AccessMark access="free" priceCoins={null} size="sm" /> se ve completa
-      </li>
-      <li className="flex items-center gap-2">
-        <AccessMark access="locked" priceCoins={25} size="sm" /> precio para desbloquear
-      </li>
-      <li className="flex items-center gap-2">
-        <AccessMark access="unlocked" priceCoins={null} size="sm" /> ya la tenés
-      </li>
-    </ul>
+    <section aria-labelledby="contratar" className="mt-24 border-t border-rule bg-wall">
+      <Container className="flex flex-col gap-8 py-16 sm:py-20 lg:flex-row lg:items-end lg:justify-between">
+        <Reveal className="max-w-2xl">
+          <h2 id="contratar" className="text-[clamp(2rem,4.5vw,3.25rem)] display">
+            ¿Tenés un evento?
+          </h2>
+          <p className="mt-4 text-ink-soft">
+            Escribile a {name} por WhatsApp con la fecha y el lugar. Te responde con disponibilidad
+            y presupuesto, y después del evento las fotos se publican acá.
+          </p>
+        </Reveal>
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonClasses('primary', 'lg', 'self-start lg:self-auto')}
+        >
+          <MessageCircle aria-hidden className="size-5" />
+          Contratar cobertura
+        </a>
+      </Container>
+    </section>
   );
 }
