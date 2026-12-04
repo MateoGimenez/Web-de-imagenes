@@ -86,3 +86,26 @@ export const unlockResponseSchema = z.object({
   alreadyUnlocked: z.boolean(),
 });
 export type UnlockResponse = z.infer<typeof unlockResponseSchema>;
+
+/** Máximo de fotos por carrito (un solo cobro). */
+export const MAX_CART_PHOTOS = 50;
+
+/** Carrito: desbloquear varias fotos en un solo cobro (todas o ninguna). */
+export const unlockBatchInputSchema = z.object({
+  imageIds: z.array(z.uuid()).min(1).max(MAX_CART_PHOTOS),
+});
+export type UnlockBatchInput = z.infer<typeof unlockBatchInputSchema>;
+
+export const unlockBatchResponseSchema = z.object({
+  /** Fotos que se cobraron en este pedido. */
+  unlocked: z.array(z.uuid()),
+  /** Fotos que ya tenías: no se cobraron. */
+  alreadyUnlocked: z.array(z.uuid()),
+  /** Fotos que no se pudieron desbloquear (gratis, propias o retiradas): no se cobraron. */
+  skipped: z.array(z.uuid()),
+  /** Total cobrado. */
+  chargedCoins: coinAmountSchema,
+  /** Saldo después del cobro. */
+  balanceCoins: coinAmountSchema,
+});
+export type UnlockBatchResponse = z.infer<typeof unlockBatchResponseSchema>;

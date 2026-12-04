@@ -83,3 +83,10 @@ export async function expectLedgerConsistent(email: string): Promise<void> {
   }
   expect(wallet.balanceCoins).toBe(running);
 }
+
+export function unlockBatch(user: LoggedIn, imageIds: string[]) {
+  return user.agent
+    .post('/api/images/unlock-batch')
+    .set('X-CSRF-Token', user.csrfToken)
+    .send({ imageIds });
+}

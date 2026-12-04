@@ -1,4 +1,4 @@
-import type { ImageStatus, UnlockResponse } from '@app/shared';
+import type { ImageStatus, UnlockBatchResponse, UnlockResponse } from '@app/shared';
 import type { CoinsConfig } from '../../config/app-config.js';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { badRequest, HttpError } from '../../lib/http-error.js';
@@ -29,6 +29,16 @@ interface UnlockTarget {
 }
 
 const notFound = () => new HttpError(404, 'NOT_FOUND', 'Imagen no encontrada');
+
+/** En el carrito, estas fotos se saltean (sin cobrar) en vez de cancelar la compra. */
+const SKIPPABLE = new Set(['NOT_FOUND', 'IMAGE_IS_FREE', 'CANNOT_UNLOCK_OWN']);
+
+const insufficient = (missing: number, photos: number) =>
+  new HttpError(
+    402,
+    'INSUFFICIENT_COINS',
+    `Te faltan ${String(missing)} coins para desbloquear ${photos === 1 ? 'la foto' : `las ${String(photos)} fotos`}`,
+  );
 
 /**
  * Lee la imagen con FOR SHARE: mientras dura el desbloqueo el creador no puede cambiarle
@@ -117,11 +127,87 @@ export function createUnlockService({ prisma, config }: UnlockServiceDeps) {
     return result;
   }
 
+  /**
+   * Carrito: desbloquea varias fotos en UNA transacción. Si el saldo no alcanza para todas no se
+   * cobra ninguna (402 con lo que falta). Las que ya eran tuyas no se cobran; las gratis, propias o
+   * retiradas se saltean. Cada foto pasa por el mismo camino que el desbloqueo individual.
+   */
+  async function unlockManyInTransaction(
+    tx: Tx,
+    viewer: AuthUser,
+    imageIds: readonly string[],
+  ): Promise<UnlockBatchResponse> {
+    const ids = [...new Set(imageIds)];
+
+    // Cuánto costaría el carrito: así, si no alcanza, el mensaje dice cuánto falta en total.
+    const [owed, wallet] = await Promise.all([
+      tx.image.findMany({
+        where: {
+          id: { in: ids },
+          isPaid: true,
+          priceCoins: { not: null },
+          creator: { userId: { not: viewer.id } },
+          unlocks: { none: { userId: viewer.id } },
+        },
+        select: { priceCoins: true },
+      }),
+      tx.wallet.findUnique({ where: { userId: viewer.id }, select: { balanceCoins: true } }),
+    ]);
+    const total = owed.reduce((sum, image) => sum + (image.priceCoins ?? 0), 0);
+    const balance = wallet?.balanceCoins ?? 0;
+    if (balance < total) throw insufficient(total - balance, owed.length);
+
+    const result: UnlockBatchResponse = {
+      unlocked: [],
+      alreadyUnlocked: [],
+      skipped: [],
+      chargedCoins: 0,
+      balanceCoins: balance,
+    };
+    for (const imageId of ids) {
+      try {
+        const one = await unlockInTransaction(tx, viewer, imageId);
+        (one.alreadyUnlocked ? result.alreadyUnlocked : result.unlocked).push(imageId);
+        result.chargedCoins += one.chargedCoins;
+        result.balanceCoins = one.balanceCoins;
+      } catch (error) {
+        // Estos errores saltan antes de escribir nada: la transacción sigue sana.
+        if (error instanceof HttpError && SKIPPABLE.has(error.code)) {
+          result.skipped.push(imageId);
+          continue;
+        }
+        // Otro pedido gastó coins en el medio: no se cobra nada.
+        if (error instanceof HttpError && error.code === 'INSUFFICIENT_COINS') {
+          throw insufficient(1, owed.length);
+        }
+        throw error;
+      }
+    }
+    return result;
+  }
+
   function alreadyUnlocked(imageId: string, balanceCoins: number): UnlockResult {
     return { imageId, chargedCoins: 0, balanceCoins, alreadyUnlocked: true, created: false };
   }
 
   return {
+    async unlockMany(viewer: AuthUser, imageIds: readonly string[]): Promise<UnlockBatchResponse> {
+      try {
+        return await prisma.$transaction((tx) => unlockManyInTransaction(tx, viewer, imageIds), {
+          maxWait: 5_000,
+          timeout: 20_000,
+        });
+      } catch (error) {
+        // Dos pedidos del mismo carrito a la vez: el UNIQUE frena el segundo, que no cobra nada.
+        if (!isUniqueViolation(error)) throw error;
+        throw new HttpError(
+          409,
+          'CONFLICT',
+          'Ya se está procesando esta compra. Revisá "Mis fotos".',
+        );
+      }
+    },
+
     async unlock(viewer: AuthUser, imageId: string): Promise<UnlockResult> {
       try {
         return await prisma.$transaction((tx) => unlockInTransaction(tx, viewer, imageId), {

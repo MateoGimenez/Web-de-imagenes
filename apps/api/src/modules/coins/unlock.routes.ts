@@ -1,4 +1,4 @@
-import type { UnlockResponse } from '@app/shared';
+import { type UnlockBatchResponse, type UnlockResponse, unlockBatchInputSchema } from '@app/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 import { HttpError } from '../../lib/http-error.js';
@@ -11,7 +11,10 @@ export interface UnlockRoutesDeps {
   limits: RateLimiters;
 }
 
-/** POST /api/images/:id/unlock — desbloquea una imagen pagando con coins. */
+/**
+ * POST /api/images/:id/unlock — desbloquea una imagen pagando con coins.
+ * POST /api/images/unlock-batch — el carrito: varias fotos en un solo cobro.
+ */
 export function unlockRouter({ unlocks, limits }: UnlockRoutesDeps): Router {
   const router = Router();
 
@@ -28,6 +31,20 @@ export function unlockRouter({ unlocks, limits }: UnlockRoutesDeps): Router {
       // 201 = se cobró y se creó el desbloqueo; 200 = ya estaba desbloqueada (no se cobró).
       res
         .status(created ? 201 : 200)
+        .set('Cache-Control', 'no-store')
+        .json(body);
+    },
+  );
+
+  router.post(
+    '/unlock-batch',
+    requireVerifiedEmail,
+    limits.byUser('unlockPerUser'),
+    async (req, res) => {
+      const { imageIds } = unlockBatchInputSchema.parse(req.body);
+      const body: UnlockBatchResponse = await unlocks.unlockMany(getAuth(req).user, imageIds);
+      res
+        .status(body.unlocked.length > 0 ? 201 : 200)
         .set('Cache-Control', 'no-store')
         .json(body);
     },
