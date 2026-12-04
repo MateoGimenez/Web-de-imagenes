@@ -1,0 +1,35 @@
+import { MessageCircle } from 'lucide-react';
+import { m } from 'motion/react';
+import { useLocation } from 'react-router';
+import { DURATION, transition, useEntrance } from '../../lib/motion';
+import { useSite, whatsappLink } from './use-site';
+
+/**
+ * Botón flotante de consultas por WhatsApp, en todas las pantallas. No aparece si no hay
+ * número configurado, ni en el visor de fotos (?foto=), donde taparía la foto.
+ * Verde de WhatsApp para que se reconozca de un vistazo.
+ */
+export function WhatsAppButton() {
+  const site = useSite().data;
+  const { search } = useLocation();
+  const initial = useEntrance();
+  if (!site?.whatsappNumber || new URLSearchParams(search).has('foto')) return null;
+
+  return (
+    <m.a
+      href={whatsappLink(site.whatsappNumber, 'Hola! Tengo una consulta sobre las fotos.')}
+      target="_blank"
+      rel="noreferrer"
+      initial={initial === false ? false : { opacity: 0, y: 16, scale: 0.9 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={transition(DURATION.slow, 0.6)}
+      whileHover={{ y: -2 }}
+      whileTap={{ scale: 0.95 }}
+      className="fixed right-4 bottom-4 z-40 flex h-14 items-center gap-2.5 rounded-full bg-[#25d366] pr-5 pl-4 font-semibold text-[#0b1f14] shadow-[0_10px_30px_-8px_rgb(37_211_102/0.55)] sm:right-6 sm:bottom-6"
+    >
+      <MessageCircle aria-hidden className="size-6" />
+      <span className="max-sm:sr-only">Consultas</span>
+      <span className="sr-only"> por WhatsApp (se abre en otra pestaña)</span>
+    </m.a>
+  );
+}

@@ -10,6 +10,7 @@ import {
   adminReportPageSchema,
   adminUserListSchema,
   adminUserResponseSchema,
+  coinPurchaseResponseSchema,
   type CoinPurchaseStatus,
   type ImageStatus,
   type ModerateImageInput,
@@ -87,6 +88,13 @@ export const adminApi = {
   purchases: (filters: PurchaseFilters, cursor?: string) =>
     apiRequest(`/admin/purchases${queryString({ ...filters, cursor })}`, {
       schema: adminPurchasePageSchema,
+    }),
+
+  /** Transferencia: confirmar que la plata llegó (acredita las coins) o que no llegó. */
+  settleTransfer: (purchaseId: string, decision: 'approve' | 'reject') =>
+    apiRequest(`/admin/purchases/${id(purchaseId)}/${decision}`, {
+      method: 'POST',
+      schema: coinPurchaseResponseSchema,
     }),
 
   packages: () => apiRequest('/admin/packages', { schema: adminPackageListSchema }),

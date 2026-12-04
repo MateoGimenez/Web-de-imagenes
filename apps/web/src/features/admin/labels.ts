@@ -64,6 +64,8 @@ const ACTION_LABELS: Record<string, string> = {
   'wallet.adjust': 'Ajustó coins',
   'package.create': 'Creó un paquete',
   'package.update': 'Editó un paquete',
+  'purchase.approve': 'Aprobó una transferencia',
+  'purchase.reject': 'Rechazó una transferencia',
 };
 
 /** Texto de una acción del registro. Si es una acción nueva, se muestra el código tal cual. */

@@ -6,11 +6,12 @@ import { Button } from '../../components/ui/Button';
 import { SelectField, TextField } from '../../components/ui/Field';
 import { EmptyState, ErrorState } from '../../components/ui/States';
 import { errorMessage } from '../../lib/api-client';
+import { purchaseCode } from '../payments/purchase-code';
 import { formatCoins, formatMoney } from '../wallet/format';
 import type { PurchaseFilters } from './admin-api';
 import { Chip, FilterBar, LoadMore, SheetSkeleton } from './AdminKit';
 import { formatDateTime, PURCHASE_STATUS } from './labels';
-import { useAdminPurchases } from './use-admin';
+import { useAdminPurchases, useSettleTransfer } from './use-admin';
 
 type StatusFilter = CoinPurchaseStatus | PurchaseReview | 'ALL';
 
@@ -123,7 +124,7 @@ export function PurchasesSection() {
         </EmptyState>
       ) : (
         <>
-          <ul className="border-t-[3px] border-ink" aria-busy={purchases.isPlaceholderData}>
+          <ul className="border-t border-line" aria-busy={purchases.isPlaceholderData}>
             {items.map((purchase) => (
               <PurchaseRow key={purchase.id} purchase={purchase} />
             ))}
@@ -136,10 +137,12 @@ export function PurchasesSection() {
         </>
       )}
       <p className="text-sm text-ink-soft">
-        Las compras solo se acreditan cuando la pasarela confirma el pago. “Sin recuperar”: coins de
-        una devolución o contracargo que el usuario ya había gastado. Una devolución parcial no
-        quita coins, y si se gana un contracargo las coins no vuelven solas: en los dos casos se
-        corrige con un ajuste desde la ficha del usuario.
+        Por transferencia: buscá el código de la compra en el concepto de la transferencia (o en el
+        mensaje de WhatsApp) y aprobala cuando veas la plata en tu cuenta; las coins se acreditan en
+        el momento. Con tarjeta, las compras se acreditan cuando la pasarela confirma el pago. “Sin
+        recuperar”: coins de una devolución o contracargo que el usuario ya había gastado. Una
+        devolución parcial no quita coins, y si se gana un contracargo las coins no vuelven solas:
+        en los dos casos se corrige con un ajuste desde la ficha del usuario.
       </p>
     </section>
   );
@@ -148,7 +151,7 @@ export function PurchasesSection() {
 function PurchaseRow({ purchase }: { purchase: AdminPurchase }) {
   const [, setSearchParams] = useSearchParams();
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 border-b-2 border-rule py-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:items-center">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 border-b border-rule py-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:items-center">
       <span className="text-sm text-ink-soft tabular-nums max-sm:col-span-2">
         {formatDateTime(purchase.createdAt)}
       </span>
@@ -164,9 +167,14 @@ function PurchaseRow({ purchase }: { purchase: AdminPurchase }) {
         </button>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
           <Chip {...PURCHASE_STATUS[purchase.status]} />
+          {purchase.provider === 'transfer' && (
+            <span>
+              Código <strong className="text-neon tabular-nums">{purchaseCode(purchase.id)}</strong>
+            </span>
+          )}
           <span>
-            {purchase.provider}
-            {purchase.providerPaymentId && (
+            {purchase.provider === 'transfer' ? 'transferencia' : purchase.provider}
+            {purchase.providerPaymentId && purchase.provider !== 'transfer' && (
               <code className="ml-1 text-xs break-all">{purchase.providerPaymentId}</code>
             )}
           </span>
@@ -193,6 +201,50 @@ function PurchaseRow({ purchase }: { purchase: AdminPurchase }) {
           {formatMoney(purchase.priceCents, purchase.currency)}
         </span>
       </span>
+      {purchase.provider === 'transfer' &&
+        purchase.status !== 'PAID' &&
+        purchase.status !== 'REFUNDED' && <TransferActions purchase={purchase} />}
     </li>
+  );
+}
+
+/**
+ * Aprobar o rechazar una transferencia. Aprobar acredita las coins (dos clics no acreditan dos
+ * veces: la API es idempotente). Una rechazada se puede aprobar después si la plata llega tarde.
+ */
+function TransferActions({ purchase }: { purchase: AdminPurchase }) {
+  const settle = useSettleTransfer();
+  const busy = settle.isPending;
+  return (
+    <span className="col-span-full flex flex-wrap items-center gap-2 pt-1">
+      <Button
+        size="sm"
+        pending={busy && settle.variables.decision === 'approve'}
+        disabled={busy}
+        onClick={() => {
+          settle.mutate({ purchaseId: purchase.id, decision: 'approve' });
+        }}
+      >
+        Llegó la transferencia: acreditar {formatCoins(purchase.coins)}
+      </Button>
+      {purchase.status === 'PENDING' && (
+        <Button
+          size="sm"
+          variant="ghost"
+          pending={busy && settle.variables.decision === 'reject'}
+          disabled={busy}
+          onClick={() => {
+            settle.mutate({ purchaseId: purchase.id, decision: 'reject' });
+          }}
+        >
+          No llegó
+        </Button>
+      )}
+      {settle.isError && (
+        <span role="alert" className="text-sm font-semibold text-danger">
+          {errorMessage(settle.error)}
+        </span>
+      )}
+    </span>
   );
 }

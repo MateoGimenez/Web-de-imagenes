@@ -4,6 +4,7 @@ import { PageLoading } from './components/ui/States';
 import { RequireAdmin } from './features/auth/RequireAdmin';
 import { RequireAuth } from './features/auth/RequireAuth';
 import { RootLayout } from './layouts/RootLayout';
+import { AlbumPage } from './pages/AlbumPage';
 import { CreatorProfilePage } from './pages/CreatorProfilePage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -50,6 +51,8 @@ export const router = createBrowserRouter([
         ...lazyPage(async () => (await import('./pages/auth/ResetPasswordPage')).ResetPasswordPage),
       },
       { path: 'c/:handle', element: <CreatorProfilePage /> },
+      // Cada evento es una entrada pública (se comparte su enlace): se carga síncrono.
+      { path: 'eventos/:slug', element: <AlbumPage /> },
       {
         element: <RequireAuth />,
         children: [
@@ -74,6 +77,12 @@ export const router = createBrowserRouter([
           {
             path: 'pagos/prueba/:purchaseId',
             ...lazyPage(async () => (await import('./pages/MockCheckoutPage')).MockCheckoutPage),
+          },
+          {
+            path: 'pagos/transferencia/:purchaseId',
+            ...lazyPage(
+              async () => (await import('./pages/TransferCheckoutPage')).TransferCheckoutPage,
+            ),
           },
           {
             path: 'pagos/resultado/:purchaseId',

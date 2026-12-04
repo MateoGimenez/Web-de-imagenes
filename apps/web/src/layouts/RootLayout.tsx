@@ -8,6 +8,7 @@ import { BRAND_NAME } from '../config/brand';
 import { useMe } from '../features/auth/use-auth';
 import { formatCoins } from '../features/wallet/format';
 import { useWallet } from '../features/wallet/use-wallet';
+import { WhatsAppButton } from '../features/site/WhatsAppButton';
 import { DURATION, pageEnter, transition, useEntrance } from '../lib/motion';
 import { UserMenu } from './UserMenu';
 
@@ -18,7 +19,7 @@ export function RootLayout() {
     <div className="flex min-h-dvh flex-col">
       <a
         href="#contenido"
-        className="sr-only z-50 bg-ticket px-4 py-2 font-semibold focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-50 bg-ticket px-4 py-2 font-semibold text-night focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         Saltar al contenido
       </a>
@@ -35,6 +36,7 @@ export function RootLayout() {
         </m.div>
       </main>
       <Footer />
+      <WhatsAppButton />
       <ScrollRestoration />
     </div>
   );
@@ -56,25 +58,24 @@ function Masthead() {
       initial={entering === false ? false : { y: '-100%', opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={transition(DURATION.base)}
-      className="sticky top-0 z-30 border-b-[3px] border-ink bg-paper"
+      // Translúcido con desenfoque: al bajar, las fotos pasan por detrás sin tapar la navegación.
+      className="sticky top-0 z-30 border-b border-rule bg-paper/80 backdrop-blur-md"
     >
       <Container className="flex h-16 items-center gap-6">
-        {/* Al bajar, la marca se achica como el encabezado de una página interior del programa. */}
+        {/* Al bajar, la marca se achica y el encabezado se aquieta. */}
         <m.span
           className="block origin-left"
           animate={{ scale: compact ? 0.78 : 1 }}
           transition={transition(DURATION.base)}
         >
-          <Link to="/" className="block text-[2rem] display leading-none tracking-tight">
+          <Link to="/" className="flex items-center gap-2 text-2xl display leading-none">
+            <span aria-hidden className="size-2.5 rounded-full bg-neon" />
             {BRAND_NAME}
           </Link>
         </m.span>
         <nav aria-label="Principal" className="hidden sm:block">
-          <NavLink
-            to="/#fotografos"
-            className="text-sm font-semibold underline-offset-[6px] hover:underline"
-          >
-            Fotógrafos
+          <NavLink to="/#eventos" className="text-sm font-semibold text-ink-soft hover:text-neon">
+            Eventos
           </NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
@@ -110,7 +111,7 @@ function AccountArea() {
     <>
       <Link
         to="/billetera"
-        className="flex h-9 items-center gap-2 bg-ticket px-4 text-lg numeral ticket-notch hover:bg-ticket-deep"
+        className="flex h-9 items-center gap-2 rounded-full bg-ticket px-4 text-base numeral text-night hover:bg-ticket-deep"
       >
         <span className="sr-only">Saldo:</span>
         {wallet.data ? formatCoins(wallet.data.wallet.balanceCoins) : '— coins'}
@@ -123,25 +124,26 @@ function AccountArea() {
 function Footer() {
   const year = new Date().getFullYear();
   return (
-    <footer className="mt-24 border-t-[3px] border-ink">
+    <footer className="mt-24 border-t border-line">
       <Container className="flex flex-wrap items-end justify-between gap-6 py-8">
         <div>
-          <p className="text-4xl display">{BRAND_NAME}</p>
+          <p className="text-3xl display">{BRAND_NAME}</p>
           <p className="mt-2 max-w-md text-sm text-ink-soft">
-            Las fotos de pago se ven con marca de agua hasta que las desbloqueás con coins.
+            Las fotos se ven con marca de agua hasta que las desbloqueás con coins. Las coins se
+            cargan por transferencia.
           </p>
         </div>
         <nav
           aria-label="Pie de página"
           className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold"
         >
-          <Link to="/#fotografos" className="hover:underline">
-            Fotógrafos
+          <Link to="/#eventos" className="hover:text-neon">
+            Eventos
           </Link>
-          <Link to="/mis-fotos" className="hover:underline">
+          <Link to="/mis-fotos" className="hover:text-neon">
             Mis fotos
           </Link>
-          <Link to="/billetera" className="hover:underline">
+          <Link to="/billetera" className="hover:text-neon">
             Billetera
           </Link>
           <span className="text-ink-muted">© {year}</span>

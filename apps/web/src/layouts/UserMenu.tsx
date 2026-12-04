@@ -4,19 +4,23 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useToast } from '../components/ui/toast-context';
 import { useLogout } from '../features/auth/use-auth';
+import { useSite } from '../features/site/use-site';
 
 interface MenuLink {
   to: string;
   label: string;
 }
 
-function menuLinks(user: SessionUser): MenuLink[] {
+function menuLinks(user: SessionUser, creatorSignupOpen: boolean): MenuLink[] {
   return [
     { to: '/mis-fotos', label: 'Mis fotos' },
     { to: '/billetera', label: 'Billetera' },
-    user.creatorHandle
-      ? { to: '/creador', label: 'Panel de fotógrafo' }
-      : { to: '/cuenta#fotografo', label: 'Soy fotógrafo' },
+    // Un solo fotógrafo: el panel lo ve él (o el admin que todavía no activó su perfil).
+    ...(user.creatorHandle
+      ? [{ to: '/creador', label: 'Panel de fotógrafo' }]
+      : user.role === 'ADMIN' || creatorSignupOpen
+        ? [{ to: '/cuenta#fotografo', label: 'Activar perfil de fotógrafo' }]
+        : []),
     { to: '/cuenta', label: 'Mi cuenta' },
     ...(user.role === 'ADMIN' ? [{ to: '/admin', label: 'Administración' }] : []),
   ];
@@ -25,6 +29,7 @@ function menuLinks(user: SessionUser): MenuLink[] {
 /** Menú desplegable del usuario (escritorio y celular). Cierra con Esc o tocando afuera. */
 export function UserMenu({ user }: { user: SessionUser }) {
   const [open, setOpen] = useState(false);
+  const site = useSite().data;
   const menuId = useId();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -80,20 +85,20 @@ export function UserMenu({ user }: { user: SessionUser }) {
       {open && (
         <div
           id={menuId}
-          className="absolute top-full right-0 z-40 mt-2 w-64 animate-toast-in border-2 border-ink bg-paper shadow-[0_16px_40px_-12px_oklch(0.2_0.03_262/0.35)]"
+          className="absolute top-full right-0 z-40 mt-2 w-64 animate-toast-in border border-line bg-paper shadow-[0_16px_40px_-12px_oklch(0.2_0.03_262/0.35)]"
         >
-          <p className="truncate border-b-2 border-ink px-4 py-3 text-sm text-ink-soft">
+          <p className="truncate border-b border-line px-4 py-3 text-sm text-ink-soft">
             {user.email}
           </p>
           <ul className="py-1">
-            {menuLinks(user).map((link) => (
+            {menuLinks(user, site?.creatorSignupOpen ?? false).map((link) => (
               <li key={link.to}>
                 <Link
                   to={link.to}
                   onClick={() => {
                     setOpen(false);
                   }}
-                  className="block px-4 py-2.5 font-semibold hover:bg-ticket focus-visible:bg-ticket"
+                  className="block px-4 py-2.5 font-semibold hover:bg-ticket hover:text-night focus-visible:bg-ticket focus-visible:text-night"
                 >
                   {link.label}
                 </Link>
@@ -111,7 +116,7 @@ export function UserMenu({ user }: { user: SessionUser }) {
                 },
               });
             }}
-            className="block w-full border-t-2 border-ink px-4 py-3 text-left font-semibold hover:bg-paper-sunken disabled:opacity-50"
+            className="block w-full border-t border-line px-4 py-3 text-left font-semibold hover:bg-paper-sunken disabled:opacity-50"
           >
             Salir
           </button>

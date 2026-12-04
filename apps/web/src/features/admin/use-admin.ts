@@ -142,6 +142,20 @@ export function useAdminPurchases(filters: PurchaseFilters) {
   });
 }
 
+export function useSettleTransfer() {
+  const invalidate = useInvalidateAdmin();
+  return useMutation({
+    mutationFn: ({
+      purchaseId,
+      decision,
+    }: {
+      purchaseId: string;
+      decision: 'approve' | 'reject';
+    }) => adminApi.settleTransfer(purchaseId, decision),
+    onSuccess: invalidate,
+  });
+}
+
 export function useAdminPackages() {
   return useQuery({ queryKey: [...ADMIN, 'packages'], queryFn: adminApi.packages });
 }
