@@ -72,7 +72,7 @@ export function UserMenu({ user }: { user: SessionUser }) {
       >
         <span
           aria-hidden
-          className="grid size-9 place-items-center bg-ink text-xl numeral text-paper"
+          className="grid size-9 place-items-center bg-ink text-base font-semibold text-paper-raised"
         >
           {initial}
         </span>
@@ -85,7 +85,7 @@ export function UserMenu({ user }: { user: SessionUser }) {
       {open && (
         <div
           id={menuId}
-          className="absolute top-full right-0 z-40 mt-2 w-64 animate-toast-in border border-line bg-paper shadow-[0_16px_40px_-12px_oklch(0.2_0.03_262/0.35)]"
+          className="absolute top-full right-0 z-40 mt-2 w-64 animate-toast-in border border-line bg-paper-raised shadow-[0_18px_40px_-18px_oklch(0_0_0/0.35)]"
         >
           <p className="truncate border-b border-line px-4 py-3 text-sm text-ink-soft">
             {user.email}
@@ -98,7 +98,7 @@ export function UserMenu({ user }: { user: SessionUser }) {
                   onClick={() => {
                     setOpen(false);
                   }}
-                  className="block px-4 py-2.5 font-semibold hover:bg-ticket hover:text-night focus-visible:bg-ticket focus-visible:text-night"
+                  className="block px-4 py-2.5 font-semibold hover:bg-paper-sunken focus-visible:bg-paper-sunken"
                 >
                   {link.label}
                 </Link>

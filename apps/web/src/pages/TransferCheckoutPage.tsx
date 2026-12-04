@@ -1,7 +1,7 @@
 import type { CoinPurchase, TransferDetails } from '@app/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, MessageCircle } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useParams } from 'react-router';
 import { buttonClasses } from '../components/ui/button-styles';
 import { Notice } from '../components/ui/Notice';
@@ -111,35 +111,40 @@ function PendingTransfer({
   return (
     <>
       <ol className="space-y-3 text-ink-soft">
-        <li>
-          <span className="font-semibold text-ink">1.</span> Transferí{' '}
-          <strong className="text-ink">exactamente {amount}</strong> a esta cuenta.
-        </li>
-        <li>
-          <span className="font-semibold text-ink">2.</span> En el concepto o motivo poné el código{' '}
-          <strong className="text-neon">{code}</strong>.
-        </li>
-        <li>
-          <span className="font-semibold text-ink">3.</span> Cuando el fotógrafo vea la
-          transferencia, las coins aparecen solas en tu billetera.
-        </li>
+        <Step n={1}>
+          Transferí <strong className="font-semibold text-ink">exactamente {amount}</strong> a esta
+          cuenta.
+        </Step>
+        <Step n={2}>
+          En el concepto o motivo poné el código{' '}
+          <strong className="border-b-2 border-ink font-bold text-ink tabular-nums">{code}</strong>.
+        </Step>
+        <Step n={3}>
+          Cuando el fotógrafo vea la transferencia, las coins aparecen solas en tu billetera.
+        </Step>
       </ol>
 
-      <dl className="divide-y divide-rule overflow-hidden rounded-card border border-line bg-paper-raised">
+      <dl className="divide-y divide-rule border-y border-line">
         <CopyRow label="Monto" value={amount} copyValue={String(purchase.priceCents / 100)} />
         {transfer.alias && <CopyRow label="Alias" value={transfer.alias} />}
         {transfer.cbu && <CopyRow label="CBU / CVU" value={transfer.cbu} />}
         {transfer.holder && <CopyRow label="Titular" value={transfer.holder} />}
         {transfer.bank && <CopyRow label="Banco" value={transfer.bank} />}
         {transfer.cuit && <CopyRow label="CUIT" value={transfer.cuit} />}
-        <CopyRow label="Código" value={code} />
+        <CopyRow label="Código de la compra" value={code} strong />
       </dl>
 
       <WhatsAppNotice purchase={purchase} number={whatsappNumber} />
 
-      <p role="status" className="flex items-center gap-3 text-sm text-ink-soft">
-        <Spinner className="size-4" /> Esperando la confirmación. Podés cerrar esta página: las
-        coins se acreditan igual.
+      <p
+        role="status"
+        className="flex items-start gap-3 border-t border-rule pt-5 text-sm leading-relaxed text-ink-soft"
+      >
+        <Spinner className="mt-0.5 size-4 shrink-0" />
+        <span>
+          <span className="font-semibold text-ink">Esperando la confirmación.</span> Esta página se
+          actualiza sola; si la cerrás, las coins se acreditan igual.
+        </span>
       </p>
     </>
   );
@@ -170,10 +175,13 @@ function CopyRow({
   label,
   value,
   copyValue,
+  strong = false,
 }: {
   label: string;
   value: string;
   copyValue?: string;
+  /** El dato que más importa (el código): más grande. */
+  strong?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
@@ -188,17 +196,19 @@ function CopyRow({
     }
   }
   return (
-    <div className="flex items-center justify-between gap-4 px-4 py-3">
+    <div className="flex items-center justify-between gap-4 py-3">
       <div className="min-w-0">
-        <dt className="text-xs font-semibold tracking-wide text-ink-muted uppercase">{label}</dt>
-        <dd className="mt-0.5 font-semibold [overflow-wrap:anywhere] tabular-nums select-all">
+        <dt className="label-caps text-ink-muted">{label}</dt>
+        <dd
+          className={`mt-1 [overflow-wrap:anywhere] select-all ${strong ? 'text-2xl numeral' : 'font-semibold tabular-nums'}`}
+        >
           {value}
         </dd>
       </div>
       <button
         type="button"
         onClick={() => void copy()}
-        className="grid size-10 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-paper-sunken hover:text-neon"
+        className="grid size-10 shrink-0 place-items-center border border-transparent text-ink-soft hover:border-line hover:bg-paper hover:text-ink"
       >
         {copied ? (
           <Check aria-hidden className="size-5 text-ok" />
@@ -211,5 +221,15 @@ function CopyRow({
         {copied ? `${label} copiado` : ''}
       </span>
     </div>
+  );
+}
+
+/** Paso numerado: el número en su columna, como las cartelas de una lista de obras. */
+function Step({ n, children }: { n: number; children: ReactNode }) {
+  return (
+    <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2">
+      <span className="font-semibold text-ink tabular-nums">{n}.</span>
+      <span>{children}</span>
+    </li>
   );
 }

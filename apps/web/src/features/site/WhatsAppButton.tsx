@@ -25,7 +25,7 @@ export function WhatsAppButton() {
       transition={transition(DURATION.slow, 0.6)}
       whileHover={{ y: -2 }}
       whileTap={{ scale: 0.95 }}
-      className="fixed right-4 bottom-4 z-40 flex h-14 items-center gap-2.5 rounded-full bg-[#25d366] pr-5 pl-4 font-semibold text-[#0b1f14] shadow-[0_10px_30px_-8px_rgb(37_211_102/0.55)] sm:right-6 sm:bottom-6"
+      className="fixed right-4 bottom-4 z-40 flex h-13 items-center gap-2.5 bg-[#25d366] pr-5 pl-4 font-semibold text-[#0b1f14] shadow-[0_12px_28px_-12px_oklch(0_0_0/0.45)] hover:bg-[#20bd5a] max-sm:pr-4 sm:right-6 sm:bottom-6"
     >
       <MessageCircle aria-hidden className="size-6" />
       <span className="max-sm:sr-only">Consultas</span>

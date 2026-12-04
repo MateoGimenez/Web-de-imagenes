@@ -73,7 +73,7 @@ function SessionRow({ session }: { session: SessionInfo }) {
         <p className="font-semibold">
           {device}
           {session.current && (
-            <span className="ml-2 rounded-full bg-club px-2 py-0.5 align-middle text-xs font-semibold text-white">
+            <span className="ml-2 border border-ink px-1.5 py-0.5 align-middle text-xs font-semibold">
               Este dispositivo
             </span>
           )}

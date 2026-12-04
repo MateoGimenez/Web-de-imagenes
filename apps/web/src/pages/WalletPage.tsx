@@ -32,26 +32,28 @@ export function WalletPage() {
   return (
     <>
       <title>Billetera</title>
-      <section className="relative isolate overflow-hidden border-b border-rule bg-aurora">
-        <div aria-hidden className="absolute inset-0 -z-10 bg-tech-grid" />
-        <Container className="flex flex-wrap items-end justify-between gap-6 pt-14 pb-10 sm:pt-20">
-          <h1 className="text-[clamp(2.4rem,7vw,4.75rem)] display">Billetera</h1>
-          <p className="flex items-baseline gap-3">
-            <span className="font-semibold text-ink-soft">Tu saldo</span>
-            {wallet.data ? (
-              <CountUp
-                id="saldo"
-                value={wallet.data.wallet.balanceCoins}
-                format={(n) => amount.format(n)}
-                className="text-[clamp(3.5rem,10vw,6.5rem)] numeral text-neon"
-              />
-            ) : (
-              <span className="text-[clamp(3.5rem,10vw,6.5rem)] numeral text-neon">—</span>
-            )}
-            <span className="text-xl numeral text-ink-soft uppercase">
-              {wallet.data?.wallet.balanceCoins === 1 ? 'coin' : 'coins'}
-            </span>
-          </p>
+      <section className="relative isolate overflow-hidden border-b border-rule bg-wall">
+        <Container className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6 pt-14 pb-10 sm:pt-20">
+          <h1 className="text-[clamp(2.25rem,5.5vw,4rem)] display">Billetera</h1>
+          {/* El saldo como la cifra de una cartela: grande, grafito, con su unidad al lado. */}
+          <div className="border-l border-line pl-6">
+            <p className="label-caps text-ink-muted">Tu saldo</p>
+            <p className="mt-2 flex items-baseline gap-2.5">
+              {wallet.data ? (
+                <CountUp
+                  id="saldo"
+                  value={wallet.data.wallet.balanceCoins}
+                  format={(n) => amount.format(n)}
+                  className="text-[clamp(3.25rem,9vw,5.5rem)] numeral"
+                />
+              ) : (
+                <span className="text-[clamp(3.25rem,9vw,5.5rem)] numeral">—</span>
+              )}
+              <span className="text-xl font-semibold text-ink-soft">
+                {wallet.data?.wallet.balanceCoins === 1 ? 'coin' : 'coins'}
+              </span>
+            </p>
+          </div>
         </Container>
       </section>
       <Container className="mt-10 space-y-16">
@@ -59,7 +61,7 @@ export function WalletPage() {
           <ErrorState message={errorMessage(wallet.error)} onRetry={() => void wallet.refetch()} />
         )}
         <section className="space-y-6">
-          <SectionHeading aside="Pagás en la pasarela; las coins se acreditan cuando se confirma el pago.">
+          <SectionHeading aside="Las coins se acreditan cuando se confirma el pago.">
             Cargar coins
           </SectionHeading>
           {verified ? <Packages /> : <VerifyFirst />}
@@ -113,31 +115,33 @@ function Packages() {
   return (
     <>
       {purchase.isError && <Notice tone="error">{errorMessage(purchase.error)}</Notice>}
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Lista de precios impresa, como la de una muestra: una fila por paquete. */}
+      <ul className="border-t border-ink">
         {items.map((pack) => (
-          <li key={pack.id}>
-            <div className="flex h-full flex-col bg-ticket px-7 pt-5 pb-6 text-night ticket-notch [--notch:14px]">
-              <p className="text-6xl numeral">{amountOf(pack.coins)}</p>
-              <p className="text-xl numeral uppercase">{pack.coins === 1 ? 'coin' : 'coins'}</p>
-              <div className="mt-6 flex items-center justify-between gap-3 border-t border-dashed border-night/30 pt-4">
-                <span className="text-lg font-bold tabular-nums">
-                  {formatMoney(pack.priceCents, pack.currency)}
-                </span>
-                <Button
-                  variant="ink"
-                  className="bg-night! text-ink! hover:bg-club!"
-                  pending={purchase.isPending && purchase.variables === pack.id}
-                  disabled={purchase.isPending}
-                  onClick={() => {
-                    clearReturnTo();
-                    purchase.mutate(pack.id);
-                  }}
-                  aria-label={`Comprar ${formatCoins(pack.coins)} por ${formatMoney(pack.priceCents, pack.currency)}`}
-                >
-                  Comprar
-                </Button>
-              </div>
-            </div>
+          <li
+            key={pack.id}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 border-b border-line py-5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto_auto]"
+          >
+            <p className="font-semibold">{pack.name}</p>
+            <p className="flex items-baseline gap-2 max-sm:order-first max-sm:col-span-2">
+              <span className="text-4xl numeral">{amountOf(pack.coins)}</span>
+              <span className="text-ink-soft">{pack.coins === 1 ? 'coin' : 'coins'}</span>
+            </p>
+            <p className="text-lg font-semibold tabular-nums sm:text-right">
+              {formatMoney(pack.priceCents, pack.currency)}
+            </p>
+            <Button
+              pending={purchase.isPending && purchase.variables === pack.id}
+              disabled={purchase.isPending}
+              onClick={() => {
+                clearReturnTo();
+                purchase.mutate(pack.id);
+              }}
+              aria-label={`Comprar ${formatCoins(pack.coins)} por ${formatMoney(pack.priceCents, pack.currency)}`}
+              className="max-sm:col-span-2 max-sm:w-full"
+            >
+              Comprar
+            </Button>
           </li>
         ))}
       </ul>
@@ -174,7 +178,7 @@ function History() {
           Movimientos de tu billetera, del más nuevo al más viejo
         </caption>
         <thead className="hidden sm:table-header-group">
-          <tr className="border-b border-line label-caps text-ink-soft">
+          <tr className="border-b border-ink label-caps text-ink-muted">
             <th scope="col" className="py-2 pr-4 font-semibold">
               Fecha
             </th>
@@ -219,7 +223,7 @@ function HistoryRow({ tx }: { tx: CoinTransaction }) {
       </td>
       <td className="font-semibold sm:py-3 sm:pr-4">{transactionLabel(tx)}</td>
       <td
-        className={`text-right text-2xl numeral sm:py-3 sm:pr-4 ${positive ? 'text-ok' : 'text-ink'}`}
+        className={`text-right text-xl numeral sm:py-3 sm:pr-4 ${positive ? 'text-ok' : 'text-ink'}`}
       >
         {formatMovement(tx.amount)}
       </td>

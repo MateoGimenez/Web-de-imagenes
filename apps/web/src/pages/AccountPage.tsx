@@ -99,7 +99,7 @@ function Row({ label, value }: { label: string; value: string }) {
 function ResendVerification() {
   const resend = useResendVerification();
   return (
-    <div className="space-y-3 bg-club-soft p-4">
+    <div className="space-y-3 border border-line bg-paper-sunken p-4">
       <p className="font-medium">
         Confirmá tu email para comprar coins, desbloquear fotos o ser fotógrafo.
       </p>

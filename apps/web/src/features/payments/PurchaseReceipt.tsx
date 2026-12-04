@@ -5,7 +5,13 @@ import { Container } from '../../components/ui/Layout';
 import { clearReturnTo, peekReturnTo } from '../../lib/return-to';
 import { formatMoney } from '../wallet/format';
 
-/** Comprobante de una compra de coins: la "entrada" grande con el paquete y el monto. */
+const amount = new Intl.NumberFormat('es-AR');
+
+/**
+ * Comprobante de una compra de coins: una hoja blanca impresa, con filete fino y la sombra
+ * suave de un papel apoyado sobre la pared. Arriba el paquete y el total; abajo, lo que hay
+ * que hacer (instrucciones, estado, enlaces).
+ */
 export function PurchaseReceipt({
   purchase,
   title,
@@ -17,18 +23,26 @@ export function PurchaseReceipt({
 }) {
   return (
     <Container className="py-12 sm:py-16">
-      <div className="mx-auto max-w-lg">
-        <h1 className="text-5xl display sm:text-6xl">{title}</h1>
-        <div className="mt-6 bg-ticket px-8 pt-6 pb-7 text-night ticket-notch [--notch:16px]">
-          <p className="text-7xl numeral">
-            {new Intl.NumberFormat('es-AR').format(purchase.coins)}
-          </p>
-          <p className="text-2xl numeral uppercase">{purchase.coins === 1 ? 'coin' : 'coins'}</p>
-          <p className="mt-5 border-t border-dashed border-night/30 pt-4 text-xl font-bold tabular-nums">
-            {formatMoney(purchase.priceCents, purchase.currency)}
-          </p>
-        </div>
-        <div className="mt-6 space-y-5">{children}</div>
+      <div className="mx-auto max-w-xl">
+        <h1 className="text-[clamp(2.25rem,5vw,3.25rem)] display">{title}</h1>
+        <article className="mt-8 border border-line bg-paper-raised shadow-[0_22px_44px_-28px_oklch(0_0_0/0.4)]">
+          <dl className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-6 gap-y-1 border-b border-rule px-6 pt-6 pb-5 sm:px-8">
+            <dt className="label-caps text-ink-muted">Carga de coins</dt>
+            <dt className="text-right label-caps text-ink-muted">Total</dt>
+            <dd className="flex items-baseline gap-2">
+              <span className="text-[clamp(3rem,9vw,4.25rem)] numeral">
+                {amount.format(purchase.coins)}
+              </span>
+              <span className="text-lg font-semibold text-ink-soft">
+                {purchase.coins === 1 ? 'coin' : 'coins'}
+              </span>
+            </dd>
+            <dd className="text-right text-[clamp(1.5rem,4vw,2rem)] numeral">
+              {formatMoney(purchase.priceCents, purchase.currency)}
+            </dd>
+          </dl>
+          <div className="space-y-6 px-6 py-6 sm:px-8 sm:py-7">{children}</div>
+        </article>
       </div>
     </Container>
   );
