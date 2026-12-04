@@ -150,8 +150,12 @@ export function PurchasesSection() {
 
 function PurchaseRow({ purchase }: { purchase: AdminPurchase }) {
   const [, setSearchParams] = useSearchParams();
+  // Una transferencia que espera revisión se destaca: es lo único que el fotógrafo tiene que hacer.
+  const awaiting = purchase.provider === 'transfer' && purchase.status === 'PENDING';
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 border-b border-rule py-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:items-center">
+    <li
+      className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 border-b border-rule py-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:items-center ${awaiting ? 'border border-ink/40 bg-paper-sunken px-3' : ''}`}
+    >
       <span className="text-sm text-ink-soft tabular-nums max-sm:col-span-2">
         {formatDateTime(purchase.createdAt)}
       </span>
@@ -161,7 +165,7 @@ function PurchaseRow({ purchase }: { purchase: AdminPurchase }) {
           onClick={() => {
             setSearchParams({ seccion: 'usuarios', usuario: purchase.user.id });
           }}
-          className="block max-w-full truncate text-left font-bold underline-offset-2 hover:underline"
+          className="block max-w-full truncate text-left font-semibold underline-offset-4 hover:underline"
         >
           {purchase.user.email}
         </button>
@@ -169,7 +173,10 @@ function PurchaseRow({ purchase }: { purchase: AdminPurchase }) {
           <Chip {...PURCHASE_STATUS[purchase.status]} />
           {purchase.provider === 'transfer' && (
             <span>
-              Código <strong className="text-neon tabular-nums">{purchaseCode(purchase.id)}</strong>
+              Código{' '}
+              <strong className="font-bold tracking-wide text-ink tabular-nums">
+                {purchaseCode(purchase.id)}
+              </strong>
             </span>
           )}
           <span>
@@ -196,7 +203,7 @@ function PurchaseRow({ purchase }: { purchase: AdminPurchase }) {
         </span>
       </span>
       <span className="text-right">
-        <span className="block font-bold tabular-nums">{formatCoins(purchase.coins)}</span>
+        <span className="block font-semibold tabular-nums">{formatCoins(purchase.coins)}</span>
         <span className="text-sm text-ink-soft tabular-nums">
           {formatMoney(purchase.priceCents, purchase.currency)}
         </span>

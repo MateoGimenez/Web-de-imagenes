@@ -47,7 +47,7 @@ export function UploadPanel() {
 
   return (
     <section aria-labelledby="subir" className="space-y-4">
-      <h2 id="subir" className="text-xl font-bold">
+      <h2 id="subir" className="text-[1.35rem] display">
         Subir una foto
       </h2>
       {chosen ? (
@@ -94,15 +94,18 @@ function DropZone({
           setDragging(false);
         }}
         onDrop={onDrop}
-        className={`flex cursor-pointer flex-col items-center justify-center gap-3 border border-dashed px-6 py-12 text-center has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-club ${dragging ? 'border-club bg-club-soft' : 'border-line hover:bg-paper-sunken'}`}
+        className={`flex cursor-pointer flex-col items-center justify-center gap-3 border border-dashed px-6 py-12 text-center has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink ${dragging ? 'border-ink bg-paper-sunken' : 'border-ink/45 bg-paper-raised hover:border-ink hover:bg-paper-sunken'}`}
       >
         <ImageUp aria-hidden className="size-10" strokeWidth={1.5} />
-        <span className="text-3xl display sm:text-4xl">
+        <span className="text-2xl display sm:text-3xl">
           {dragging ? 'Soltala acá' : 'Arrastrá una foto acá'}
         </span>
         <span className="text-ink-soft">
-          o <span className="font-semibold text-neon underline">elegí un archivo</span> · JPG, PNG o
-          WebP, hasta {MAX_UPLOAD_MB} MB
+          o{' '}
+          <span className="font-semibold text-ink underline underline-offset-4">
+            elegí un archivo
+          </span>{' '}
+          · JPG, PNG o WebP, hasta {MAX_UPLOAD_MB} MB
         </span>
         <input
           id={inputId}
@@ -171,13 +174,13 @@ function UploadForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="grid gap-6 rounded-card border border-line bg-paper-raised p-4 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
+      className="grid gap-6 border border-line bg-paper-raised p-4 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
     >
       <figure className="space-y-2">
         <img
           src={preview}
           alt="Vista previa de la foto elegida"
-          className="max-h-80 w-full rounded-xl bg-paper-sunken object-contain"
+          className="max-h-80 w-full border border-line bg-paper-sunken object-contain p-1.5"
         />
         <figcaption className="flex items-center justify-between gap-3 text-sm text-ink-soft">
           <span className="truncate">{file.name}</span>

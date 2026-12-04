@@ -38,7 +38,7 @@ export function OverviewSection() {
       )}
 
       <section aria-labelledby="actividad" className="space-y-2">
-        <h2 id="actividad" className="text-xl font-bold">
+        <h2 id="actividad" className="text-[1.35rem] display">
           Actividad
         </h2>
         <dl className="grid grid-cols-2 border-y border-line lg:grid-cols-4">
@@ -50,7 +50,7 @@ export function OverviewSection() {
       </section>
 
       <section aria-labelledby="plata" className="space-y-2">
-        <h2 id="plata" className="text-xl font-bold">
+        <h2 id="plata" className="text-[1.35rem] display">
           Coins y ventas
         </h2>
         <dl className="grid grid-cols-2 border-y border-line lg:grid-cols-4">
@@ -119,7 +119,7 @@ function Figure({
       <dt className="text-sm font-semibold text-ink-soft">{label}</dt>
       <dd className={`mt-1 flex items-baseline gap-1.5 ${danger ? 'text-danger' : ''}`}>
         <span className="text-4xl numeral sm:text-5xl">{value}</span>
-        {unit && <span className="text-lg numeral uppercase">{unit}</span>}
+        {unit && <span className="text-base font-semibold text-ink-soft">{unit}</span>}
       </dd>
     </div>
   );

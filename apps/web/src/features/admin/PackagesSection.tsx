@@ -27,7 +27,7 @@ export function PackagesSection() {
   return (
     <section aria-labelledby="paquetes" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="paquetes" className="text-xl font-bold">
+        <h2 id="paquetes" className="text-[1.35rem] display">
           Paquetes de coins
         </h2>
         <Button
@@ -59,7 +59,7 @@ export function PackagesSection() {
               className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-rule py-3 sm:grid-cols-[minmax(0,1fr)_10rem_10rem_auto]"
             >
               <span className="min-w-0">
-                <span className="block truncate font-bold">{pack.name}</span>
+                <span className="block truncate font-semibold">{pack.name}</span>
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
                   {pack.isActive ? (
                     <Chip label="A la venta" className="bg-ok-soft text-ok" />

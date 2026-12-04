@@ -126,7 +126,7 @@ function ImageRow({ image, onModerate }: { image: AdminImage; onModerate: () => 
         <span className="aspect-[3/2] w-full bg-paper-sunken" />
       )}
       <div className="min-w-0 space-y-1.5">
-        <p className="truncate font-bold">{image.title}</p>
+        <p className="truncate font-semibold">{image.title}</p>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-soft">
           <Chip {...IMAGE_STATUS[image.status]} />
           {image.openReports > 0 && (

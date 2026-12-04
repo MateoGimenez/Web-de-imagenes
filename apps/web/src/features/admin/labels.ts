@@ -13,23 +13,23 @@ interface Chip {
 }
 
 export const IMAGE_STATUS: Record<ImageStatus, Chip> = {
-  PUBLISHED: { label: 'Publicada', className: 'bg-ok-soft text-ok' },
-  HIDDEN: { label: 'Oculta', className: 'bg-paper-sunken text-ink-soft' },
-  PROCESSING: { label: 'Procesando', className: 'bg-club-soft text-club-deep' },
-  REMOVED: { label: 'Retirada', className: 'bg-danger-soft text-danger' },
+  PUBLISHED: { label: 'Publicada', className: 'border-ok/45 text-ok' },
+  HIDDEN: { label: 'Oculta', className: 'border-line text-ink-soft' },
+  PROCESSING: { label: 'Procesando', className: 'border-ink text-ink' },
+  REMOVED: { label: 'Retirada', className: 'border-danger/50 text-danger' },
 };
 
 export const PURCHASE_STATUS: Record<CoinPurchaseStatus, Chip> = {
-  PENDING: { label: 'Pendiente', className: 'bg-club-soft text-club-deep' },
-  PAID: { label: 'Acreditada', className: 'bg-ok-soft text-ok' },
-  FAILED: { label: 'Fallida', className: 'bg-paper-sunken text-ink-soft' },
-  REFUNDED: { label: 'Devuelta', className: 'bg-danger-soft text-danger' },
+  PENDING: { label: 'Pendiente', className: 'border-ink text-ink' },
+  PAID: { label: 'Acreditada', className: 'border-ok/45 text-ok' },
+  FAILED: { label: 'Fallida', className: 'border-line text-ink-soft' },
+  REFUNDED: { label: 'Devuelta', className: 'border-danger/50 text-danger' },
 };
 
 export const REPORT_STATUS: Record<ReportStatus, Chip> = {
-  OPEN: { label: 'Abierta', className: 'bg-club-soft text-club-deep' },
-  RESOLVED: { label: 'Foto retirada', className: 'bg-danger-soft text-danger' },
-  DISMISSED: { label: 'Descartada', className: 'bg-paper-sunken text-ink-soft' },
+  OPEN: { label: 'Abierta', className: 'border-ink text-ink' },
+  RESOLVED: { label: 'Foto retirada', className: 'border-danger/50 text-danger' },
+  DISMISSED: { label: 'Descartada', className: 'border-line text-ink-soft' },
 };
 
 export const REPORT_REASON_LABELS: Record<ReportReason, string> = {

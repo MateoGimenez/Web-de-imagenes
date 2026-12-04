@@ -39,7 +39,7 @@ export function ProfileEditor({ handle }: { handle: string }) {
 function ImagesEditor({ profile }: { profile: PublicCreator }) {
   return (
     <section aria-labelledby="imagenes-perfil" className="space-y-4">
-      <h2 id="imagenes-perfil" className="text-xl font-bold">
+      <h2 id="imagenes-perfil" className="text-[1.35rem] display">
         Portada y avatar
       </h2>
       <div className="grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -80,12 +80,12 @@ function ImagePicker({
     <div className="space-y-2">
       <p className="font-semibold">{label}</p>
       <div
-        className={`relative overflow-hidden bg-club ${kind === 'cover' ? 'aspect-[3/1]' : 'aspect-square max-w-48'}`}
+        className={`relative overflow-hidden border border-line bg-paper-sunken ${kind === 'cover' ? 'aspect-[3/1]' : 'aspect-square max-w-48'}`}
       >
         {currentUrl ? (
           <img src={currentUrl} alt={`${label} actual`} className="size-full object-cover" />
         ) : (
-          <span className="absolute inset-0 grid place-items-center text-2xl display text-club-ink">
+          <span className="absolute inset-0 grid place-items-center text-xl display text-ink-muted">
             Sin {label.toLowerCase()}
           </span>
         )}
@@ -160,7 +160,7 @@ function DetailsForm({ profile }: { profile: PublicCreator }) {
 
   return (
     <section aria-labelledby="datos-perfil" className="space-y-4">
-      <h2 id="datos-perfil" className="text-xl font-bold">
+      <h2 id="datos-perfil" className="text-[1.35rem] display">
         Nombre y descripción
       </h2>
       <form onSubmit={handleSubmit} noValidate className="max-w-xl space-y-5">

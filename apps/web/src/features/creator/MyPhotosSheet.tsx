@@ -15,10 +15,10 @@ import { buildImageUpdate } from './image-edit';
 import { useMyAlbums } from '../albums/use-albums';
 
 const STATUS: Record<ImageStatus, { label: string; className: string }> = {
-  PUBLISHED: { label: 'Publicada', className: 'bg-ok-soft text-ok' },
-  HIDDEN: { label: 'Oculta', className: 'bg-paper-sunken text-ink-soft' },
-  PROCESSING: { label: 'Procesando', className: 'bg-club-soft text-club-deep' },
-  REMOVED: { label: 'Retirada por moderación', className: 'bg-danger-soft text-danger' },
+  PUBLISHED: { label: 'Publicada', className: 'border-ok/45 text-ok' },
+  HIDDEN: { label: 'Oculta', className: 'border-line text-ink-soft' },
+  PROCESSING: { label: 'Procesando', className: 'border-ink text-ink' },
+  REMOVED: { label: 'Retirada por moderación', className: 'border-danger/50 text-danger' },
 };
 
 const DESCRIPTION_MAX = 2000;
@@ -52,7 +52,7 @@ export function MyPhotosSheet() {
   return (
     <section aria-labelledby="mis-fotos" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="mis-fotos" className="text-xl font-bold">
+        <h2 id="mis-fotos" className="text-[1.35rem] display">
           Tus fotos
         </h2>
         <p className="text-sm text-ink-soft tabular-nums">
@@ -115,9 +115,11 @@ function SheetRow({
         className={`aspect-[3/2] w-full object-cover ${hidden ? 'opacity-50 grayscale' : ''}`}
       />
       <div className="min-w-0 space-y-1.5">
-        <p className="truncate font-bold">{image.title}</p>
+        <p className="truncate font-semibold">{image.title}</p>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-soft">
-          <span className={`px-2 py-0.5 text-xs font-bold ${status.className}`}>
+          <span
+            className={`inline-flex h-5 items-center border bg-paper-raised px-1.5 text-xs font-semibold ${status.className}`}
+          >
             {status.label}
           </span>
           {image.isPaid ? (

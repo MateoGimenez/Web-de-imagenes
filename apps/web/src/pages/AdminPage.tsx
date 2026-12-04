@@ -84,11 +84,11 @@ export function AdminPage() {
               onClick={() => {
                 select(t);
               }}
-              className="-mb-[3px] flex shrink-0 items-center gap-2 border-b-[6px] border-transparent pt-2 pb-2.5 text-lg font-bold whitespace-nowrap text-ink-soft hover:text-ink aria-selected:border-club aria-selected:text-ink"
+              className="-mb-px flex shrink-0 items-center gap-2 border-b-2 border-transparent pt-2 pb-3 text-base font-semibold whitespace-nowrap text-ink-soft hover:text-ink aria-selected:border-ink aria-selected:text-ink"
             >
               {t.label}
               {t.id === 'denuncias' && openReports > 0 && (
-                <span className="rounded-full bg-danger px-2 text-sm text-night tabular-nums">
+                <span className="inline-flex h-5 min-w-5 items-center justify-center border border-danger/50 px-1 text-xs font-semibold text-danger tabular-nums">
                   {openReports}
                   <span className="sr-only"> sin revisar</span>
                 </span>

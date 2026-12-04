@@ -6,10 +6,14 @@ import { TextArea } from '../../components/ui/Field';
 import { Notice } from '../../components/ui/Notice';
 import { errorMessage } from '../../lib/api-client';
 
-/** Estado corto dentro de una fila de planilla. */
+/** Estado corto dentro de una fila de planilla: una etiqueta de inventario con filete fino. */
 export function Chip({ label, className }: { label: string; className: string }) {
   return (
-    <span className={`px-2 py-0.5 text-xs font-bold whitespace-nowrap ${className}`}>{label}</span>
+    <span
+      className={`inline-flex h-5 items-center border bg-paper-raised px-1.5 text-xs font-semibold whitespace-nowrap ${className}`}
+    >
+      {label}
+    </span>
   );
 }
 

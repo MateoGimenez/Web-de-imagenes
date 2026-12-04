@@ -18,13 +18,13 @@ export function AlbumsPanel() {
   return (
     <div className="space-y-10">
       <section aria-labelledby="nuevo-evento" className="space-y-4">
-        <h2 id="nuevo-evento" className="text-2xl display">
+        <h2 id="nuevo-evento" className="text-[1.6rem] display">
           Nuevo evento
         </h2>
         <CreateAlbumForm />
       </section>
       <section aria-labelledby="mis-eventos" className="space-y-4">
-        <h2 id="mis-eventos" className="text-2xl display">
+        <h2 id="mis-eventos" className="text-[1.6rem] display">
           Mis eventos
         </h2>
         {albums.isPending ? (
@@ -36,7 +36,7 @@ export function AlbumsPanel() {
             Creá uno por cada partido o fecha; después, al subir fotos, elegís a qué evento van.
           </EmptyState>
         ) : (
-          <ul className="divide-y divide-rule overflow-hidden rounded-card border border-line">
+          <ul className="divide-y divide-rule border-y border-line">
             {albums.data.items.map((album) => (
               <AlbumRow key={album.id} album={album} />
             ))}
@@ -78,7 +78,7 @@ function CreateAlbumForm() {
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="grid gap-5 rounded-card border border-line bg-paper-raised p-4 sm:p-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+      className="grid gap-5 border border-line bg-paper-raised p-4 sm:p-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
     >
       <TextField
         name="title"
@@ -127,8 +127,8 @@ function AlbumRow({ album }: { album: CreatorAlbum }) {
 
   const error = update.error ?? remove.error;
   return (
-    <li className="flex flex-wrap items-center gap-4 bg-paper-raised p-3 sm:p-4">
-      <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-paper-sunken text-ink-muted">
+    <li className="flex flex-wrap items-center gap-4 py-3 sm:py-4">
+      <span className="grid h-16 w-20 shrink-0 place-items-center overflow-hidden border border-line bg-paper-raised p-1 text-ink-muted shadow-[0_2px_6px_-3px_oklch(0_0_0/0.25)]">
         {album.coverUrl ? (
           <img src={album.coverUrl} alt="" className="size-full object-cover" />
         ) : (
@@ -136,13 +136,17 @@ function AlbumRow({ album }: { album: CreatorAlbum }) {
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-bold">{album.title}</span>
+        <span className="block truncate font-semibold">{album.title}</span>
         <span className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-ink-soft">
           {album.eventDate && <span>{formatEventDate(album.eventDate)}</span>}
           <span className="tabular-nums">
             {album.imageCount} {album.imageCount === 1 ? 'foto' : 'fotos'}
           </span>
-          {!album.isVisible && <span className="font-semibold text-danger">Oculto</span>}
+          {!album.isVisible && (
+            <span className="inline-flex h-5 items-center border border-line bg-paper-raised px-1.5 text-xs font-semibold text-ink">
+              Oculto: no aparece en la web
+            </span>
+          )}
         </span>
         {error && (
           <span role="alert" className="mt-1 block text-sm font-semibold text-danger">
@@ -153,7 +157,7 @@ function AlbumRow({ album }: { album: CreatorAlbum }) {
       <span className="flex flex-wrap gap-1">
         <Link
           to={`/eventos/${album.slug}`}
-          className="grid size-10 place-items-center rounded-full text-ink-soft hover:bg-paper-sunken hover:text-neon"
+          className="grid size-10 place-items-center text-ink-soft hover:bg-paper-sunken hover:text-ink"
         >
           <ExternalLink aria-hidden className="size-5" />
           <span className="sr-only">Ver “{album.title}”</span>

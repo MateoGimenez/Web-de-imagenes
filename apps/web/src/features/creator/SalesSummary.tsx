@@ -58,9 +58,9 @@ function Figure({
 }) {
   return (
     <div
-      className={`border-rule px-4 py-4 not-first:border-l max-lg:nth-3:border-l-0 max-lg:nth-[n+3]:border-t ${highlight ? 'bg-club text-white' : ''}`}
+      className={`border-rule px-4 py-4 not-first:border-l max-lg:nth-3:border-l-0 max-lg:nth-[n+3]:border-t ${highlight ? 'bg-paper-raised shadow-[inset_0_-2px_0_var(--color-ink)]' : ''}`}
     >
-      <dt className={`text-sm font-semibold ${highlight ? 'text-club-ink' : 'text-ink-soft'}`}>
+      <dt className={`text-sm font-semibold ${highlight ? 'text-ink' : 'text-ink-soft'}`}>
         {label}
       </dt>
       <dd className="mt-1 flex items-baseline gap-1.5">
@@ -75,7 +75,7 @@ function Figure({
             className="text-5xl numeral"
           />
         )}
-        {unit && <span className="text-lg numeral uppercase">{unit}</span>}
+        {unit && <span className="text-base font-semibold text-ink-soft">{unit}</span>}
       </dd>
     </div>
   );

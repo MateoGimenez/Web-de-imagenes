@@ -19,7 +19,7 @@ export function ActionsSection() {
   return (
     <section aria-labelledby="registro" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="registro" className="text-xl font-bold">
+        <h2 id="registro" className="text-[1.35rem] display">
           Registro de acciones
         </h2>
         <p className="text-sm text-ink-soft">
@@ -60,7 +60,7 @@ export function ActionList({ items, empty }: { items: AdminAction[] | undefined;
             {formatDateTime(action.createdAt)}
           </span>
           <span className="min-w-0 space-y-0.5">
-            <span className="block font-bold">{actionLabel(action.action)}</span>
+            <span className="block font-semibold">{actionLabel(action.action)}</span>
             <span className="block text-sm text-ink-soft">
               {TARGET_LABELS[action.targetType] ?? action.targetType}{' '}
               <code className="text-xs">{action.targetId.slice(0, 8)}</code>

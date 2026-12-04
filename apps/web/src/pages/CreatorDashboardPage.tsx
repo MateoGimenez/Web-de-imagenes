@@ -84,7 +84,7 @@ export function CreatorDashboardPage() {
               onClick={() => {
                 select(t.id);
               }}
-              className="-mb-px border-b-2 border-transparent pt-2 pb-2.5 text-lg font-bold text-ink-soft hover:text-ink aria-selected:border-neon aria-selected:text-ink"
+              className="-mb-px border-b-2 border-transparent pt-2 pb-3 text-base font-semibold text-ink-soft hover:text-ink aria-selected:border-ink aria-selected:text-ink"
             >
               {t.label}
             </button>

@@ -54,7 +54,7 @@ export function UserDetail({ userId, onBack }: { userId: string; onBack: () => v
         {back}
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-line pb-4">
           <div className="min-w-0 space-y-1">
-            <h2 className="text-xl font-bold break-all">{user.email}</h2>
+            <h2 className="text-[1.35rem] display break-all">{user.email}</h2>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
               <span>{ROLE_LABELS[user.role]}</span>
               <span>{user.emailVerified ? 'Email verificado' : 'Email sin verificar'}</span>
@@ -67,7 +67,7 @@ export function UserDetail({ userId, onBack }: { userId: string; onBack: () => v
           <p className="flex items-baseline gap-2">
             <span className="text-sm font-semibold text-ink-soft">Saldo</span>
             <span className="text-5xl numeral tabular-nums">{user.balanceCoins}</span>
-            <span className="text-lg numeral uppercase">coins</span>
+            <span className="text-base font-semibold text-ink-soft">coins</span>
           </p>
         </div>
       </div>
@@ -131,7 +131,7 @@ function AdjustmentForm({ user }: { user: AdminUser }) {
 
   return (
     <section aria-labelledby="ajuste" className="space-y-4">
-      <h3 id="ajuste" className="text-xl font-bold">
+      <h3 id="ajuste" className="text-[1.35rem] display">
         Ajustar coins
       </h3>
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
@@ -181,7 +181,7 @@ function CreatorStatus({ creator }: { creator: NonNullable<AdminUser['creator']>
 
   return (
     <section aria-labelledby="fotografo" className="space-y-4">
-      <h3 id="fotografo" className="text-xl font-bold">
+      <h3 id="fotografo" className="text-[1.35rem] display">
         Perfil de fotógrafo
       </h3>
       <div className="space-y-3 border-y border-line py-4">
@@ -255,7 +255,7 @@ function Transactions({ userId }: { userId: string }) {
 
   return (
     <section aria-labelledby="movimientos" className="space-y-3">
-      <h3 id="movimientos" className="text-xl font-bold">
+      <h3 id="movimientos" className="text-[1.35rem] display">
         Movimientos
       </h3>
       {txs.isPending ? (
@@ -303,7 +303,7 @@ function UserActions({ userId, creatorId }: { userId: string; creatorId: string 
   const actions = useAdminActions(creatorId ? [userId, creatorId] : [userId]);
   return (
     <section aria-labelledby="historial" className="space-y-3">
-      <h3 id="historial" className="text-xl font-bold">
+      <h3 id="historial" className="text-[1.35rem] display">
         Acciones del equipo sobre esta cuenta
       </h3>
       {actions.isError ? (

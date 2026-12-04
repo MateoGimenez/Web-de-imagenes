@@ -121,7 +121,7 @@ function UserRow({ user, onSelect }: { user: AdminUser; onSelect: () => void }) 
         className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-1 py-3 text-left hover:bg-paper-sunken"
       >
         <span className="min-w-0">
-          <span className="block truncate font-bold">{user.email}</span>
+          <span className="block truncate font-semibold">{user.email}</span>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
             <span>{ROLE_LABELS[user.role]}</span>
             {user.creator && <span>@{user.creator.handle}</span>}
