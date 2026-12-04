@@ -88,6 +88,22 @@ export function useSimulatePayment(id: string) {
   });
 }
 
+/** Desbloquea las fotos del carrito. Después se recargan el saldo y las galerías. */
+export function useUnlockBatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: walletApi.unlockBatch,
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: WALLET_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['creators'] }),
+        queryClient.invalidateQueries({ queryKey: ['albums'] }),
+        queryClient.invalidateQueries({ queryKey: ['images'] }),
+        queryClient.invalidateQueries({ queryKey: ['unlocks'] }),
+      ]),
+  });
+}
+
 /** Desbloquea una imagen. Después se recargan el saldo y las galerías (cambia `access`). */
 export function useUnlockImage() {
   const queryClient = useQueryClient();

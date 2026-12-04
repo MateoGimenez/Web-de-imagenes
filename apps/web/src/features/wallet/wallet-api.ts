@@ -4,6 +4,7 @@ import {
   createPurchaseResponseSchema,
   type SimulatePaymentInput,
   transactionPageSchema,
+  unlockBatchResponseSchema,
   unlockResponseSchema,
   walletResponseSchema,
 } from '@app/shared';
@@ -44,5 +45,13 @@ export const walletApi = {
     apiRequest(`/images/${encodeURIComponent(imageId)}/unlock`, {
       method: 'POST',
       schema: unlockResponseSchema,
+    }),
+
+  /** Carrito: varias fotos en un solo cobro (todas o ninguna). */
+  unlockBatch: (imageIds: readonly string[]) =>
+    apiRequest('/images/unlock-batch', {
+      method: 'POST',
+      body: { imageIds },
+      schema: unlockBatchResponseSchema,
     }),
 };

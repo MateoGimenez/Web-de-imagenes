@@ -12,6 +12,7 @@ import { useWallet } from '../features/wallet/use-wallet';
 import { useSite, whatsappLink } from '../features/site/use-site';
 import { WhatsAppButton } from '../features/site/WhatsAppButton';
 import { DURATION, pageEnter, transition, useEntrance } from '../lib/motion';
+import { CartIsland } from '../features/cart/CartIsland';
 import { UserMenu } from './UserMenu';
 
 export function RootLayout() {
@@ -39,6 +40,7 @@ export function RootLayout() {
       </main>
       <Footer />
       <WhatsAppButton />
+      <CartIsland />
       <ScrollRestoration />
     </div>
   );

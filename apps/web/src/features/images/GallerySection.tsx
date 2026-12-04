@@ -10,6 +10,7 @@ import { ApiError, errorMessage } from '../../lib/api-client';
 import { type UnlockTarget, UnlockDialog } from '../unlock/UnlockDialog';
 import { formatCoins } from '../wallet/format';
 import { photoNumber } from './numbering';
+import { cart } from '../cart/cart-store';
 import { type GridItem, PhotoGrid, PhotoGridSkeleton } from './PhotoGrid';
 import { PhotoViewer, type ViewerItem } from './PhotoViewer';
 import { useImage } from './use-images';
@@ -90,6 +91,7 @@ export function GallerySection({
       <PhotoGrid
         label={label}
         items={items}
+        selectable
         onOpen={(index) => {
           const item = items[index];
           if (item) openPhoto(item.image.id);
@@ -155,6 +157,7 @@ export function GallerySection({
         onUnlocked={(imageId, balance, alreadyUnlocked) => {
           setUnlockTarget(null);
           setCelebrateId(imageId);
+          cart.remove(imageId);
           toast({
             message: alreadyUnlocked
               ? 'Ya tenías esta foto. No se te cobró de nuevo.'

@@ -12,6 +12,7 @@ import { formatPhotoNumber } from './numbering';
 import { canOpenOriginal } from './price';
 import { ReportDialog } from './ReportDialog';
 import { useOpenOriginal, useOriginalUrl } from './use-images';
+import { CartTextToggle } from '../cart/CartToggle';
 import { shouldPrefetchMore, stepIndex, swipeDirection } from './viewer-nav';
 
 export interface ViewerItem {
@@ -293,6 +294,9 @@ function ViewerFooter({
               <Flag aria-hidden className="size-4" />
               Denunciar
             </button>
+          )}
+          {locked && onUnlock && image.priceCoins !== null && (
+            <CartTextToggle image={image} number={item.number} />
           )}
           {locked && onUnlock ? (
             <Button

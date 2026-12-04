@@ -1,7 +1,7 @@
 ---
 version: 1
-slug: "src"
-primary_target: "src"
+slug: 'src'
+primary_target: 'src'
 related_targets: []
 ---
 

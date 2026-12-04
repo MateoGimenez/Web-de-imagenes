@@ -215,7 +215,17 @@ function Row({
 }
 
 /** Compra de coins sin perder la foto: se guarda la ruta para volver después del pago. */
-function BuyCoins({ missing, returnPath }: { missing: number; returnPath: string }) {
+export function BuyCoins({
+  missing,
+  returnPath,
+  heading = 'Cargá coins y volvé a esta foto',
+  shortLabel = 'no te alcanza para esta foto',
+}: {
+  missing: number;
+  returnPath: string;
+  heading?: string;
+  shortLabel?: string;
+}) {
   const packages = useCoinPackages();
   const purchase = useStartPurchase();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -234,7 +244,7 @@ function BuyCoins({ missing, returnPath }: { missing: number; returnPath: string
 
   return (
     <div className="space-y-3">
-      <h3 className="text-lg font-bold">Cargá coins y volvé a esta foto</h3>
+      <h3 className="text-lg font-bold">{heading}</h3>
       {purchase.isError && <Notice tone="error">{errorMessage(purchase.error)}</Notice>}
       <ul className="space-y-2">
         {options.map(({ pack, covers, recommended }) => (
@@ -253,7 +263,7 @@ function BuyCoins({ missing, returnPath }: { missing: number; returnPath: string
                 <span className="block text-2xl numeral">{formatCoins(pack.coins)}</span>
                 <span className="text-sm text-ink-soft">
                   {recommended ? 'Recomendado · ' : ''}
-                  {covers ? 'te alcanza' : 'no te alcanza para esta foto'}
+                  {covers ? 'te alcanza' : shortLabel}
                 </span>
               </span>
               <span className="font-bold tabular-nums">

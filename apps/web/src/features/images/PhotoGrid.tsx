@@ -6,6 +6,8 @@ import { staggerDelay } from '../../lib/motion';
 import { useGridColumns } from '../../lib/use-grid-columns';
 import { formatPhotoNumber } from './numbering';
 import { accessLabel } from './price';
+import { canAddToCart, useInCart } from '../cart/cart-store';
+import { CartCornerToggle } from '../cart/CartToggle';
 
 export interface GridItem {
   image: PublicImage;
@@ -23,10 +25,13 @@ export function PhotoGrid({
   items,
   onOpen,
   label,
+  selectable = false,
 }: {
   items: GridItem[];
   onOpen: (index: number) => void;
   label: string;
+  /** Muestra el botón para sumar cada foto bloqueada al carrito. */
+  selectable?: boolean;
 }) {
   // Mismos cortes que la grilla: 2 columnas, 3 desde md y 4 desde xl.
   const columns = useGridColumns(
@@ -45,6 +50,7 @@ export function PhotoGrid({
           <PhotoTile
             item={item}
             priority={index < columns}
+            selectable={selectable}
             onOpen={() => {
               onOpen(index);
             }}
@@ -59,16 +65,21 @@ function PhotoTile({
   item,
   onOpen,
   priority,
+  selectable,
 }: {
   item: GridItem;
+  selectable: boolean;
   onOpen: () => void;
   /** Primera fila: la miniatura se pide sin esperar a que se acerque. */
   priority: boolean;
 }) {
   const { image, number, caption } = item;
   const numberText = number === null ? '' : `Nº ${formatPhotoNumber(number)}`;
+  const withToggle = selectable && canAddToCart(image);
+  const inCart = useInCart(image.id);
   return (
-    <div>
+    <div className="relative">
+      {withToggle && <CartCornerToggle image={image} number={number} />}
       <button
         type="button"
         onClick={onOpen}
@@ -76,7 +87,9 @@ function PhotoTile({
         className="group block w-full text-left focus-visible:outline-offset-4"
       >
         {/* La copia: marco blanco con paspartú, colgada con la sombra suave de la luz de riel. */}
-        <span className="block border border-line bg-paper-raised p-1.5 shadow-[0_14px_26px_-18px_oklch(0_0_0/0.45)] transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-expo)] group-hover:-translate-y-1 group-hover:shadow-[0_26px_40px_-22px_oklch(0_0_0/0.5)] group-active:translate-y-0 sm:p-2.5">
+        <span
+          className={`block border bg-paper-raised p-1.5 shadow-[0_14px_26px_-18px_oklch(0_0_0/0.45)] transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-expo)] group-hover:-translate-y-1 group-hover:shadow-[0_26px_40px_-22px_oklch(0_0_0/0.5)] group-active:translate-y-0 sm:p-2.5 ${inCart ? 'border-ink ring-1 ring-ink' : 'border-line'}`}
+        >
           <span className="relative block aspect-[3/2] overflow-hidden bg-paper-sunken">
             <img
               src={image.thumbUrl}
