@@ -26,7 +26,7 @@ export const createImageFieldsSchema = z
     albumId: z
       .union([z.literal(''), z.uuid()])
       .optional()
-      .transform((value) => value || undefined),
+      .transform((value) => (value === '' ? undefined : value)),
     isPaid: z.stringbool().default(false),
     priceCoins: z.coerce
       .number({ error: 'El precio tiene que ser un número' })
