@@ -1,11 +1,20 @@
-import type { Transition, Variants } from 'motion/react';
+import { type Transition, type Variants, useReducedMotion } from 'motion/react';
 
 /**
  * Lenguaje de movimiento del "programa de partido": cortes secos de imprenta.
  * Todo entra decelerando (nunca rebota) y solo se animan `transform` y `opacity`.
  * Con `prefers-reduced-motion`, <MotionConfig reducedMotion="user"> (en main.tsx) quita los
- * desplazamientos y deja solo los fundidos.
+ * desplazamientos, y `useEntrance()` hace que las entradas arranquen ya en su lugar y visibles
+ * (sin fundidos ni demoras escalonadas).
  */
+
+/**
+ * Valor de `initial` para las entradas: "hidden" normalmente, `false` con reduced motion (el
+ * elemento se pinta directo en su estado final). `false` se hereda a los hijos con variantes.
+ */
+export function useEntrance(): 'hidden' | false {
+  return useReducedMotion() ? false : 'hidden';
+}
 
 /** Desaceleración exponencial: llega firme, sin rebote. Igual a --ease-out-expo del CSS. */
 export const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -75,16 +84,6 @@ export const revealItemAt = (delay: number): Variants => ({
   hidden: { opacity: 0, y: 16 },
   visible: { opacity: 1, y: 0, transition: transition(DURATION.base, delay) },
 });
-
-/**
- * Línea de titular que sube desde abajo de su renglón, como las letras de un marcador
- * (el renglón lleva `overflow-hidden`, así que solo se mueve con transform).
- * No se usa en el titular del inicio: es el elemento LCP y ocultarlo retrasaba la carga.
- */
-export const headlineLine: Variants = {
-  hidden: { y: '105%' },
-  visible: { y: 0, transition: transition(DURATION.focal) },
-};
 
 /** Cambio de pantalla: entrada corta (sin salida, para no demorar la navegación). */
 export const pageEnter = {

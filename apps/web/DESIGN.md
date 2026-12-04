@@ -237,7 +237,7 @@ Pantalla completa sobre noche: Nº gigante "de 14" arriba a la izquierda, la fot
 
 Cortes secos de imprenta: todo entra decelerando (`cubic-bezier(0.16, 1, 0.3, 1)`), nunca rebota, y solo se animan `transform` y `opacity`. Variantes, duraciones y easings viven en `src/lib/motion.ts`; los componentes reutilizables, en `src/components/motion/` (`Reveal`, `StaggerList`/`StaggerItem`, `CountUp`, `ScrollProgress`). Biblioteca: `motion` (Framer Motion).
 
-- **Momento focal:** el titular de cada tapa (hero del inicio, nombre del fotógrafo) sube renglón por renglón desde abajo de su propio renglón, como las letras de un marcador (600 ms); después entran texto, botones y la planilla en escalón.
+- **Momento focal:** el titular de cada tapa (hero del inicio, nombre del fotógrafo) se pinta de entrada, quieto: es el elemento más grande de la carga y animarlo retrasaba el LCP. El movimiento lo llevan el texto, los botones y la planilla del inicio, que marca sus tres filas en escalón como un marcador. Con reduced motion todo aparece directo en su lugar, sin fundidos.
 - **Encabezado:** entra deslizándose al cargar; al bajar más de 24 px la marca se achica al 78 % (transform, sin cambiar el alto). El progreso de lectura es un filete azul de 3 px que se completa sobre el filete de tinta del encabezado.
 - **Scroll:** secciones y listas aparecen una sola vez al entrar en pantalla; las fotos de la formación se escalonan dentro de su fila (tope de 300 ms acumulados). La portada del fotógrafo tiene un parallax sutil (18 %).
 - **Cifras:** saldo, ventas y cantidad de fotos cuentan hasta su valor como un marcador; el lector de pantalla recibe solo el valor final.

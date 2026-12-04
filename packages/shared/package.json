@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Tipos, constantes y esquemas Zod compartidos entre la web y la API.",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },

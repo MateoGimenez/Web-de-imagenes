@@ -17,7 +17,7 @@ import { useCreator, useGallery, useImage } from '../features/images/use-images'
 import { type UnlockTarget, UnlockDialog } from '../features/unlock/UnlockDialog';
 import { formatCoins } from '../features/wallet/format';
 import { ApiError, errorMessage } from '../lib/api-client';
-import { headlineLine, revealItem, stagger } from '../lib/motion';
+import { revealItem, stagger, useEntrance } from '../lib/motion';
 import { NotFoundPage } from './NotFoundPage';
 
 /** Perfil público: la "tapa del programa" y la formación de fotos. */
@@ -77,12 +77,13 @@ function ProfileSkeleton() {
 }
 
 function Cover({ profile }: { profile: PublicCreator }) {
+  const initial = useEntrance();
   return (
     <header>
       {profile.coverUrl && <ParallaxCover src={profile.coverUrl} />}
       <div className="bg-club text-white">
         {/* La tapa del programa se arma en orden: avatar, nombre, datos y bio. */}
-        <m.div variants={stagger(0.08)} initial="hidden" animate="visible">
+        <m.div variants={stagger(0.08)} initial={initial} animate="visible">
           <Container className="flex flex-col gap-6 pt-8 pb-8 sm:flex-row sm:items-end sm:gap-8 sm:pt-10">
             {profile.avatarUrl && (
               <m.img
@@ -93,15 +94,10 @@ function Cover({ profile }: { profile: PublicCreator }) {
               />
             )}
             <div className="min-w-0 flex-1">
+              {/* El nombre se pinta de entrada, sin animar: suele ser el elemento más grande de
+                  la carga (LCP). Después entran los datos y la bio. */}
               <h1 className="text-[clamp(3.25rem,10vw,6rem)] display break-words">
-                {/* El renglón recorta el nombre mientras sube: el relleno arriba y abajo (compensado
-                    con márgenes negativos) deja lugar a tildes y descendentes, que la interlínea
-                    0.88 del display deja afuera. */}
-                <span className="-my-[0.14em] block overflow-hidden py-[0.14em]">
-                  <m.span className="block" variants={headlineLine}>
-                    {profile.displayName}
-                  </m.span>
-                </span>
+                {profile.displayName}
               </h1>
               <m.p
                 variants={revealItem}

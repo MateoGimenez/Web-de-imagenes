@@ -2,7 +2,7 @@ import type { PublicImage } from '@app/shared';
 import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { AccessMark } from '../../components/ui/Ticket';
-import { IN_VIEW_ONCE, revealItemAt, staggerDelay } from '../../lib/motion';
+import { IN_VIEW_ONCE, revealItemAt, staggerDelay, useEntrance } from '../../lib/motion';
 import { useGridColumns } from '../../lib/use-grid-columns';
 import { formatPhotoNumber } from './numbering';
 import { accessLabel } from './price';
@@ -25,6 +25,7 @@ export function PhotoGrid({
   onOpen: (index: number) => void;
   label: string;
 }) {
+  const initial = useEntrance();
   // Mismos cortes que la grilla: 2 columnas, 3 desde md y 4 desde xl.
   const columns = useGridColumns(
     [
@@ -44,12 +45,13 @@ export function PhotoGrid({
         <m.li
           key={item.image.id}
           variants={revealItemAt(staggerDelay(index % columns, 0.06))}
-          initial="hidden"
+          initial={initial}
           whileInView="visible"
           viewport={IN_VIEW_ONCE}
         >
           <PhotoTile
             item={item}
+            priority={index < columns}
             onOpen={() => {
               onOpen(index);
             }}
@@ -60,7 +62,16 @@ export function PhotoGrid({
   );
 }
 
-function PhotoTile({ item, onOpen }: { item: GridItem; onOpen: () => void }) {
+function PhotoTile({
+  item,
+  onOpen,
+  priority,
+}: {
+  item: GridItem;
+  onOpen: () => void;
+  /** Primera fila: la miniatura se pide sin esperar a que se acerque. */
+  priority: boolean;
+}) {
   const { image, number, caption } = item;
   const numberText = number === null ? '' : `Nº ${formatPhotoNumber(number)}`;
   return (
@@ -75,7 +86,8 @@ function PhotoTile({ item, onOpen }: { item: GridItem; onOpen: () => void }) {
           <img
             src={image.thumbUrl}
             alt=""
-            loading="lazy"
+            // La primera fila se pide enseguida (en celular puede ser el LCP); el resto, al acercarse.
+            loading={priority ? 'eager' : 'lazy'}
             decoding="async"
             className="size-full object-cover transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]"
           />

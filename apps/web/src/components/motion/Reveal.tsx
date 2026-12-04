@@ -1,6 +1,6 @@
 import { m } from 'motion/react';
 import type { ReactNode } from 'react';
-import { IN_VIEW_ONCE, reveal, revealItemAt, staggerDelay } from '../../lib/motion';
+import { IN_VIEW_ONCE, reveal, revealItemAt, staggerDelay, useEntrance } from '../../lib/motion';
 
 /** Bloque que aparece (sube y se funde) la primera vez que entra en pantalla. */
 export function Reveal({
@@ -13,11 +13,12 @@ export function Reveal({
   as?: 'div' | 'section';
 }) {
   const Tag = as === 'section' ? m.section : m.div;
+  const initial = useEntrance();
   return (
     <Tag
       className={className}
       variants={reveal}
-      initial="hidden"
+      initial={initial}
       whileInView="visible"
       viewport={IN_VIEW_ONCE}
     >
@@ -44,11 +45,12 @@ export function StaggerItem({
   columns?: number;
   step?: number;
 }) {
+  const initial = useEntrance();
   return (
     <m.li
       className={className}
       variants={revealItemAt(staggerDelay(index % columns, step))}
-      initial="hidden"
+      initial={initial}
       whileInView="visible"
       viewport={IN_VIEW_ONCE}
     >

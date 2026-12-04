@@ -8,11 +8,12 @@ import { BRAND_NAME } from '../config/brand';
 import { useMe } from '../features/auth/use-auth';
 import { formatCoins } from '../features/wallet/format';
 import { useWallet } from '../features/wallet/use-wallet';
-import { DURATION, pageEnter, transition } from '../lib/motion';
+import { DURATION, pageEnter, transition, useEntrance } from '../lib/motion';
 import { UserMenu } from './UserMenu';
 
 export function RootLayout() {
   const { pathname } = useLocation();
+  const entering = useEntrance();
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -25,7 +26,11 @@ export function RootLayout() {
       {/* tabIndex -1: el enlace "Saltar al contenido" le pasa el foco al destino. */}
       <main id="contenido" tabIndex={-1} className="flex-1 outline-none">
         {/* Cada pantalla entra con un fundido corto; cambiar solo ?foto= no la vuelve a animar. */}
-        <m.div key={pathname} {...pageEnter}>
+        <m.div
+          key={pathname}
+          {...pageEnter}
+          initial={entering === false ? false : pageEnter.initial}
+        >
           <Outlet />
         </m.div>
       </main>
@@ -39,6 +44,7 @@ export function RootLayout() {
 const COMPACT_AFTER_PX = 24;
 
 function Masthead() {
+  const entering = useEntrance();
   const { scrollY } = useScroll();
   const [compact, setCompact] = useState(false);
   useMotionValueEvent(scrollY, 'change', (y) => {
@@ -47,7 +53,7 @@ function Masthead() {
 
   return (
     <m.header
-      initial={{ y: '-100%', opacity: 0 }}
+      initial={entering === false ? false : { y: '-100%', opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={transition(DURATION.base)}
       className="sticky top-0 z-30 border-b-[3px] border-ink bg-paper"

@@ -12,7 +12,7 @@ import { BRAND_NAME } from '../config/brand';
 import { useMe } from '../features/auth/use-auth';
 import { useCreators } from '../features/images/use-images';
 import { errorMessage } from '../lib/api-client';
-import { pressable, revealItem, stagger } from '../lib/motion';
+import { pressable, revealItem, stagger, useEntrance } from '../lib/motion';
 import { useGridColumns } from '../lib/use-grid-columns';
 
 export function HomePage() {
@@ -50,13 +50,14 @@ function Hero() {
     : user
       ? '/cuenta#fotografo'
       : '/registro';
+  const initial = useEntrance();
 
   return (
     <section className="bg-club text-white">
       {/* El titular se pinta de entrada (es el elemento más grande de la carga: animarlo
           retrasaba el LCP). Después entran el texto, los botones y la planilla, que marca sus
           tres filas como un marcador. */}
-      <m.div variants={stagger(0.08, 0.05)} initial="hidden" animate="visible">
+      <m.div variants={stagger(0.08, 0.05)} initial={initial} animate="visible">
         <Container className="grid gap-10 pt-12 pb-14 sm:pt-16 lg:grid-cols-[1.4fr_1fr] lg:items-end lg:pb-20">
           <div>
             <h1 className="text-[clamp(3.5rem,11vw,6rem)] display">
@@ -94,7 +95,7 @@ function ScoreSheet() {
   return (
     <m.div aria-hidden variants={revealItem} className="border-[3px] border-white bg-club-deep p-5">
       <p className="text-lg font-bold">Así se marca cada foto</p>
-      <m.ul variants={stagger(0.08)} className="mt-3 divide-y-2 divide-white/25">
+      <m.ul variants={stagger(0.05)} className="mt-3 divide-y-2 divide-white/25">
         <m.li variants={revealItem} className="flex items-center justify-between py-3">
           <span className="text-5xl numeral">
             <span className="align-top text-lg">Nº</span>03
