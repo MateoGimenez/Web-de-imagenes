@@ -89,14 +89,14 @@ function PhotoTile({
           </span>
         </span>
         {/* La cartela: número de inventario, título y estado. */}
-        <span className="mt-3 flex items-start justify-between gap-3">
+        <span className="mt-3 flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-3">
           <span className="min-w-0">
             {number !== null && (
               <span className="block text-xs font-semibold text-ink-muted tabular-nums">
                 {numberText}
               </span>
             )}
-            <span className="block truncate text-sm font-medium decoration-1 underline-offset-4 group-hover:underline">
+            <span className="line-clamp-2 block text-sm font-medium decoration-1 underline-offset-4 group-hover:underline">
               {image.title}
             </span>
           </span>

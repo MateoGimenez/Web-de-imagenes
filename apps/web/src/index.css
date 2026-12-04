@@ -12,33 +12,33 @@
   --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
 
   /* Pared, copia (blanco puro) y cemento. */
-  --color-paper: oklch(0.966 0.002 95);
-  --color-paper-raised: oklch(0.995 0.001 95);
-  --color-paper-sunken: oklch(0.928 0.003 95);
+  --color-paper: oklch(0.966 0.002 250);
+  --color-paper-raised: oklch(0.995 0.001 250);
+  --color-paper-sunken: oklch(0.928 0.003 250);
   /* Tinta grafito y sus grises (AA sobre pared y cemento). */
-  --color-ink: oklch(0.21 0.006 95);
-  --color-ink-soft: oklch(0.4 0.006 95);
-  --color-ink-muted: oklch(0.5 0.006 95);
-  --color-rule: oklch(0.895 0.003 95);
-  --color-line: oklch(0.82 0.004 95);
+  --color-ink: oklch(0.21 0.004 250);
+  --color-ink-soft: oklch(0.4 0.004 250);
+  --color-ink-muted: oklch(0.5 0.004 250);
+  --color-rule: oklch(0.895 0.003 250);
+  --color-line: oklch(0.82 0.004 250);
 
   /* Acción: grafito. */
-  --color-club: oklch(0.21 0.006 95);
-  --color-club-deep: oklch(0.11 0.004 95);
-  --color-club-soft: oklch(0.928 0.003 95);
-  --color-club-ink: oklch(0.86 0.004 95);
+  --color-club: oklch(0.21 0.004 250);
+  --color-club-deep: oklch(0.11 0.004 250);
+  --color-club-soft: oklch(0.928 0.003 250);
+  --color-club-ink: oklch(0.86 0.004 250);
 
   /* Énfasis (antes neón): tinta plena. */
-  --color-neon: oklch(0.21 0.006 95);
-  --color-neon-deep: oklch(0.11 0.004 95);
+  --color-neon: oklch(0.21 0.004 250);
+  --color-neon-deep: oklch(0.11 0.004 250);
 
   /* Cartela: papel blanco con texto grafito. */
-  --color-ticket: oklch(0.995 0.001 95);
-  --color-ticket-deep: oklch(0.928 0.003 95);
+  --color-ticket: oklch(0.995 0.001 250);
+  --color-ticket-deep: oklch(0.928 0.003 250);
 
   /* Negro de sala oscura (visor) y texto sobre cartela. */
-  --color-night: oklch(0.15 0.004 95);
-  --color-night-soft: oklch(0.24 0.005 95);
+  --color-night: oklch(0.15 0.004 250);
+  --color-night-soft: oklch(0.24 0.004 250);
 
   /* El punto rojo de "vendida": el único rojo, con un solo significado (ya la tenés). */
   --color-sold: oklch(0.56 0.21 27);
@@ -139,7 +139,7 @@
 
   input,
   textarea {
-    caret-color: var(--color-sold);
+    caret-color: var(--color-ink);
   }
 
   h1,
@@ -168,13 +168,13 @@
 @utility bg-wall {
   background:
     radial-gradient(70rem 26rem at 50% -14%, oklch(1 0 0 / 0.95), transparent 72%),
-    linear-gradient(180deg, var(--color-paper) 0%, oklch(0.948 0.003 95) 100%);
+    linear-gradient(180deg, var(--color-paper) 0%, oklch(0.948 0.003 250) 100%);
 }
 /* Alias del fondo viejo: las cabeceras que lo usaban pasan a la luz de sala. */
 @utility bg-aurora {
   background:
     radial-gradient(70rem 26rem at 50% -14%, oklch(1 0 0 / 0.95), transparent 72%),
-    linear-gradient(180deg, var(--color-paper) 0%, oklch(0.948 0.003 95) 100%);
+    linear-gradient(180deg, var(--color-paper) 0%, oklch(0.948 0.003 250) 100%);
 }
 /* La grilla técnica no existe en la galería: se deja vacía hasta quitar sus usos. */
 @utility bg-tech-grid {

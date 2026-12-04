@@ -7,7 +7,7 @@ import { useSite, whatsappLink } from './use-site';
 /**
  * Botón flotante de consultas por WhatsApp, en todas las pantallas. No aparece si no hay
  * número configurado, ni en el visor de fotos (?foto=), donde taparía la foto.
- * Verde de WhatsApp para que se reconozca de un vistazo.
+ * Grafito como el resto de las acciones: el único color fuerte de la galería es el punto rojo.
  */
 export function WhatsAppButton() {
   const site = useSite().data;
@@ -25,10 +25,10 @@ export function WhatsAppButton() {
       transition={transition(DURATION.slow, 0.6)}
       whileHover={{ y: -2 }}
       whileTap={{ scale: 0.95 }}
-      className="fixed right-4 bottom-4 z-40 flex h-13 items-center gap-2.5 bg-[#25d366] pr-5 pl-4 font-semibold text-[#0b1f14] shadow-[0_12px_28px_-12px_oklch(0_0_0/0.45)] hover:bg-[#20bd5a] max-sm:pr-4 sm:right-6 sm:bottom-6"
+      className="fixed right-4 bottom-4 z-40 flex h-12 items-center gap-2 bg-club px-3.5 text-sm font-semibold text-paper-raised shadow-[0_12px_28px_-14px_oklch(0_0_0/0.5)] hover:bg-club-deep sm:right-6 sm:bottom-6"
     >
-      <MessageCircle aria-hidden className="size-6" />
-      <span className="max-sm:sr-only">Consultas</span>
+      <MessageCircle aria-hidden className="size-5" />
+      <span className="max-lg:sr-only">Consultas</span>
       <span className="sr-only"> por WhatsApp (se abre en otra pestaña)</span>
     </m.a>
   );

@@ -38,10 +38,10 @@ const PRINT_MAX_H = 1.3;
 const MAT = 0.09;
 
 /** Colores de la sala (three no lee variables CSS): pared, cemento, grafito del riel. */
-const WALL = new Color('#ebeae6');
-const FLOOR = new Color('#d6d4cf');
-const CEILING = new Color('#f4f4f2');
-const RAIL = new Color('#2b2b28');
+const WALL = new Color('#e6e8eb');
+const FLOOR = new Color('#c9ccd0');
+const CEILING = new Color('#f2f3f5');
+const RAIL = new Color('#2a2c2f');
 const FRAME = new Color('#fbfbfa');
 
 /**
@@ -111,7 +111,7 @@ function Room({ length }: { length: number }) {
       {/* Pared de enfrente, más lejos y más oscura: da profundidad sin competir. */}
       <mesh position={[-3.4, 2, midZ]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[length, 4]} />
-        <meshBasicMaterial color={new Color('#e2e1dc')} />
+        <meshBasicMaterial color={new Color('#d9dce0')} />
       </mesh>
       <mesh position={[0, 0, midZ]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[12, length]} />
@@ -120,7 +120,7 @@ function Room({ length }: { length: number }) {
       {/* Zócalo: una línea gris donde la pared toca el piso. */}
       <mesh position={[WALL_X - 0.01, 0.05, midZ]} rotation={[0, -Math.PI / 2, 0]}>
         <planeGeometry args={[length, 0.1]} />
-        <meshBasicMaterial color={new Color('#c9c7c1')} />
+        <meshBasicMaterial color={new Color('#bcc0c5')} />
       </mesh>
       <mesh position={[0, 3.6, midZ]} rotation={[Math.PI / 2, 0, 0]}>
         <planeGeometry args={[12, length]} />
@@ -204,7 +204,7 @@ function cartelaTexture(title: string, meta: string): CanvasTexture | null {
   if (!ctx) return null;
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, 512, 320);
-  ctx.fillStyle = '#2b2b28';
+  ctx.fillStyle = '#2a2c2f';
   ctx.font = '600 44px "Archivo Variable", system-ui, sans-serif';
   const words = title.split(' ');
   const lines: string[] = [];
@@ -220,7 +220,7 @@ function cartelaTexture(title: string, meta: string): CanvasTexture | null {
   lines.slice(0, 3).forEach((l, i) => {
     ctx.fillText(l, 36, 78 + i * 54);
   });
-  ctx.fillStyle = '#6b6a66';
+  ctx.fillStyle = '#62666b';
   ctx.font = '500 32px "Archivo Variable", system-ui, sans-serif';
   ctx.fillText(meta, 36, 278);
   const texture = new CanvasTexture(canvas);
@@ -271,9 +271,9 @@ function Print({
   useFrame(() => {
     const focus = (photo.current?.parent?.userData.focus as number | undefined) ?? 0;
     const photoMat = photo.current?.material as MeshBasicMaterial | undefined;
-    if (photoMat) photoMat.color.setScalar(0.72 + 0.28 * focus);
+    if (photoMat) photoMat.color.setScalar(0.48 + 0.52 * focus);
     const poolMat = pool.current?.material as MeshBasicMaterial | undefined;
-    if (poolMat) poolMat.opacity = 0.25 + 0.75 * focus;
+    if (poolMat) poolMat.opacity = 0.05 + 0.95 * focus;
   });
 
   const clickable = print.href !== null;
@@ -285,7 +285,7 @@ function Print({
       userData={{ focus: 0, index }}
     >
       <mesh ref={pool} geometry={unitPlane} position={[0, 0.55, -0.015]} scale={[w * 2.4, 2.6, 1]}>
-        <meshBasicMaterial map={poolTexture} transparent depthWrite={false} opacity={0.25} />
+        <meshBasicMaterial map={poolTexture} transparent depthWrite={false} opacity={0.05} />
       </mesh>
       <mesh
         geometry={unitPlane}
@@ -313,7 +313,7 @@ function Print({
           {texture ? (
             <meshBasicMaterial map={texture} toneMapped={false} />
           ) : (
-            <meshBasicMaterial color={new Color('#cfcdc8')} />
+            <meshBasicMaterial color={new Color('#cdd0d4')} />
           )}
         </mesh>
       </group>

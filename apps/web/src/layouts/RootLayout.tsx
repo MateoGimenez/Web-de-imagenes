@@ -27,7 +27,7 @@ export function RootLayout() {
       </a>
       <Masthead />
       {/* tabIndex -1: el enlace "Saltar al contenido" le pasa el foco al destino. */}
-      <main id="contenido" tabIndex={-1} className="flex-1 outline-none">
+      <main id="contenido" tabIndex={-1} className="flex-1 pb-8 outline-none">
         {/* Cada pantalla entra con un fundido corto; cambiar solo ?foto= no la vuelve a animar. */}
         <m.div
           key={pathname}
@@ -79,7 +79,9 @@ function Masthead() {
         >
           <Link to="/" className="flex items-baseline gap-2 text-[1.45rem] display leading-none">
             {BRAND_NAME}
-            <span className="text-sm font-medium tracking-normal text-ink-muted">fotografía</span>
+            <span className="text-sm font-medium tracking-normal text-ink-muted max-sm:hidden">
+              fotografía
+            </span>
           </Link>
         </m.span>
         <nav aria-label="Principal" className="hidden items-center gap-6 md:flex">
@@ -97,6 +99,17 @@ function Masthead() {
           <AccountArea />
         </div>
       </Container>
+      {/* En celular, las salas van en una segunda fila (en escritorio están junto a la marca). */}
+      <nav
+        aria-label="Principal"
+        className="flex h-10 items-center gap-5 overflow-x-auto border-t border-rule px-4 text-sm font-semibold whitespace-nowrap text-ink-soft md:hidden"
+      >
+        {NAV.map((item) => (
+          <NavLink key={item.to} to={item.to} className="hover:text-ink hover:underline">
+            {item.label}
+          </NavLink>
+        ))}
+      </nav>
       <ScrollProgress />
     </m.header>
   );
@@ -141,11 +154,11 @@ function Footer() {
   const year = new Date().getFullYear();
   const site = useSite().data;
   return (
-    <footer className="mt-28 bg-night text-paper">
+    <footer className="mt-28 border-t border-line bg-paper-sunken text-ink">
       <Container className="grid gap-10 py-14 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div>
           <p className="text-3xl display">{BRAND_NAME}</p>
-          <p className="mt-3 max-w-md text-sm leading-relaxed text-paper/70">
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-soft">
             Fotografía de partidos, torneos y eventos. Las fotos se ven con marca de agua hasta que
             las desbloqueás con coins; las coins se cargan por transferencia.
           </p>
@@ -154,7 +167,7 @@ function Footer() {
               href={whatsappLink(site.whatsappNumber, 'Hola! Quiero consultar por una cobertura.')}
               target="_blank"
               rel="noreferrer"
-              className="mt-6 inline-flex items-center gap-2 border-b border-paper/40 pb-1 text-sm font-semibold hover:border-paper"
+              className="mt-6 inline-flex items-center gap-2 border-b border-ink/40 pb-1 text-sm font-semibold hover:border-ink"
             >
               Contratar una cobertura por WhatsApp
               <ArrowUpRight aria-hidden className="size-4" />
@@ -176,7 +189,7 @@ function Footer() {
           </Link>
         </nav>
       </Container>
-      <Container className="border-t border-paper/15 py-5 text-xs text-paper/60">
+      <Container className="border-t border-line py-5 text-xs text-ink-muted">
         © {year} {BRAND_NAME}
       </Container>
     </footer>

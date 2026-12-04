@@ -117,7 +117,7 @@ function GalleryHero() {
 
   return (
     <section ref={track} aria-labelledby="muestra-titulo" style={{ height }} className="relative">
-      <div className="sticky top-16 h-[calc(100svh-4rem)] min-h-[34rem] overflow-hidden bg-paper">
+      <div className="sticky top-26 h-[calc(100svh-6.5rem)] min-h-[34rem] overflow-hidden bg-paper md:top-16 md:h-[calc(100svh-4rem)]">
         <div className="absolute inset-0">
           <SceneBoundary>
             <Suspense fallback={<WallFallback />}>
@@ -134,7 +134,7 @@ function GalleryHero() {
         {/* Velo de pared detrás del texto: legible sobre cualquier copia. */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,var(--color-paper)_40%,transparent_72%)] lg:bg-[linear-gradient(90deg,var(--color-paper)_30%,oklch(0.966_0.002_95/0.6)_44%,transparent_60%)]"
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,var(--color-paper)_46%,transparent_62%)] lg:bg-[linear-gradient(90deg,var(--color-paper)_30%,oklch(0.966_0.002_250/0.6)_44%,transparent_60%)]"
         />
         <Container className="pointer-events-none relative flex h-full flex-col justify-between py-8 sm:py-12">
           <HeroCopy />
@@ -274,7 +274,7 @@ function FocusCartela({ print, index, total }: { print: WallPrint; index: number
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: DURATION.base, ease: EASE_OUT }}
-      className="pointer-events-auto ml-auto w-[min(100%,20rem)] border border-line bg-paper-raised p-4 shadow-[0_14px_30px_-22px_oklch(0_0_0/0.6)]"
+      className="pointer-events-auto ml-auto w-[min(78%,20rem)] border border-line bg-paper-raised p-3 shadow-[0_14px_30px_-22px_oklch(0_0_0/0.6)] sm:p-4"
     >
       <p className="text-xs text-ink-muted tabular-nums">
         {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
@@ -313,7 +313,7 @@ function WalkHint({ progress, total }: { progress: MotionValue<number>; total: n
 
 /** Mientras baja three.js: la pared vacía, sin saltos de layout. */
 function WallFallback() {
-  return <div className="size-full bg-[linear-gradient(90deg,var(--color-paper),#e6e5e1)]" />;
+  return <div className="size-full bg-[linear-gradient(90deg,var(--color-paper),#e6e8eb)]" />;
 }
 
 /** Sin WebGL (o si falla), la sala queda como pared lisa: el texto y la cartela siguen. */
@@ -334,7 +334,9 @@ function Events() {
   const items = albums.data?.items ?? [];
   // Cuelga grande el evento más nuevo que ya tiene portada; uno sin fotos no puede ser la obra principal.
   const first = items.find((album) => album.coverUrl) ?? items[0];
-  const rest = items.filter((album) => album !== first);
+  const others = items.filter((album) => album !== first);
+  // El segundo cuelga al lado del principal, debajo del texto de sala; el resto, en la pared.
+  const [second, ...rest] = others;
 
   return (
     <section id="eventos" aria-labelledby="eventos-titulo" className="mt-24 scroll-mt-20 sm:mt-32">
@@ -368,12 +370,15 @@ function Events() {
         ) : (
           <>
             {/* El más nuevo cuelga solo y más grande: el calendario es la profundidad. */}
-            <div className="grid items-end gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+            <div className="grid items-start gap-x-12 gap-y-14 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
               <AlbumCard album={first} feature priority />
-              <p className="max-w-sm text-ink-soft lg:pb-28">
-                El último evento con fotos. Entrá, buscá tus fotos y desbloqueá las que quieras en
-                calidad original.
-              </p>
+              <div className="flex flex-col gap-12">
+                <p className="max-w-sm text-lg leading-relaxed text-ink-soft">
+                  El último evento con fotos. Entrá, buscá tus fotos y desbloqueá las que quieras en
+                  calidad original.
+                </p>
+                {second && <AlbumCard album={second} delay={0.12} />}
+              </div>
             </div>
             {rest.length > 0 && (
               <ul className="grid gap-x-10 gap-y-16 sm:grid-cols-2 xl:grid-cols-3">
