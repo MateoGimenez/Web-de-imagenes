@@ -14,7 +14,7 @@ import { ApiError, errorMessage } from '../lib/api-client';
 import { revealItem, stagger, useEntrance } from '../lib/motion';
 import { NotFoundPage } from './NotFoundPage';
 
-/** Perfil público: la "tapa del programa" y la formación de fotos. */
+/** Perfil público: la sala del fotógrafo, con su portada colgada y todas sus copias. */
 export function CreatorProfilePage() {
   const { handle = '' } = useParams();
   const creator = useCreator(handle);
@@ -36,7 +36,7 @@ export function CreatorProfilePage() {
     <>
       <title>{`${profile.displayName} (@${profile.handle})`}</title>
       <Cover profile={profile} />
-      <Container className="mt-10 space-y-6">
+      <Container className="mt-14 space-y-10">
         <Reveal>
           <SectionHeading aside={<Legend />}>Fotos</SectionHeading>
         </Reveal>
@@ -60,10 +60,14 @@ const count = new Intl.NumberFormat('es-AR');
 function ProfileSkeleton() {
   return (
     <div role="status" aria-label="Cargando perfil">
-      <div className="aspect-[2/1] max-h-[46vh] w-full animate-pulse bg-paper-sunken sm:aspect-[3/1]" />
-      <div className="border-b border-rule bg-aurora">
+      <div className="border-b border-rule bg-wall">
+        <Container className="pt-8 sm:pt-10">
+          <div className="border border-line bg-paper-raised p-2 sm:p-3">
+            <div className="aspect-[2/1] max-h-[46vh] w-full animate-pulse bg-paper-sunken sm:aspect-[3/1]" />
+          </div>
+        </Container>
         <Container className="pt-8 pb-8 sm:pt-10">
-          <div className="h-[clamp(3.25rem,10vw,6rem)] w-2/3 max-w-xl bg-paper-sunken" />
+          <div className="h-[clamp(2.25rem,5.5vw,4rem)] w-2/3 max-w-xl bg-paper-sunken" />
           <div className="mt-3 h-6 w-48 bg-paper-sunken" />
         </Container>
       </div>
@@ -78,9 +82,9 @@ function ProfileSkeleton() {
 function Cover({ profile }: { profile: PublicCreator }) {
   const initial = useEntrance();
   return (
-    <header>
+    <header className="border-b border-rule bg-wall">
       {profile.coverUrl && <ParallaxCover src={profile.coverUrl} />}
-      <div className="border-b border-rule bg-aurora">
+      <div>
         {/* La tapa se arma en orden: avatar, nombre, datos y bio. */}
         <m.div variants={stagger(0.08)} initial={initial} animate="visible">
           <Container className="flex flex-col gap-6 pt-8 pb-8 sm:flex-row sm:items-end sm:gap-8 sm:pt-10">
@@ -89,13 +93,13 @@ function Cover({ profile }: { profile: PublicCreator }) {
                 variants={revealItem}
                 src={profile.avatarUrl}
                 alt=""
-                className={`relative size-24 shrink-0 rounded-full border-2 border-neon object-cover sm:size-32 ${profile.coverUrl ? '-mt-20 sm:-mt-24' : ''}`}
+                className="size-24 shrink-0 border border-line bg-paper-raised object-cover p-1 shadow-[0_12px_24px_-16px_oklch(0_0_0/0.5)] sm:size-32 sm:p-1.5"
               />
             )}
             <div className="min-w-0 flex-1">
               {/* El nombre se pinta de entrada, sin animar: suele ser el elemento más grande de
                   la carga (LCP). Después entran los datos y la bio. */}
-              <h1 className="text-[clamp(2.4rem,7vw,4.75rem)] display break-words">
+              <h1 className="text-[clamp(2.25rem,5.5vw,4rem)] display break-words">
                 {profile.displayName}
               </h1>
               <m.p
@@ -107,7 +111,7 @@ function Cover({ profile }: { profile: PublicCreator }) {
                   <CountUp
                     value={profile.imageCount}
                     format={(n) => count.format(n)}
-                    className="text-xl numeral text-neon"
+                    className="text-ink tabular-nums"
                   />{' '}
                   {profile.imageCount === 1 ? 'foto' : 'fotos'}
                 </span>
@@ -129,8 +133,8 @@ function Cover({ profile }: { profile: PublicCreator }) {
 }
 
 /**
- * Portada con parallax sutil: la foto baja más lento que la página al scrollear.
- * Está agrandada un poco para que el desplazamiento nunca deje ver el borde.
+ * Portada colgada como copia enmarcada, con parallax sutil adentro del marco: la foto baja más
+ * lento que la página al scrollear (agrandada un poco para no mostrar el borde).
  */
 function ParallaxCover({ src }: { src: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -138,23 +142,27 @@ function ParallaxCover({ src }: { src: string }) {
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
   const y = useTransform(scrollYProgress, [0, 1], ['0%', '18%']);
   return (
-    <div
-      ref={ref}
-      className="aspect-[2/1] max-h-[46vh] w-full overflow-hidden bg-paper-sunken sm:aspect-[3/1]"
-    >
-      <m.img
-        src={src}
-        alt=""
-        // Es el elemento más grande de la carga del perfil (LCP): se pide primero.
-        fetchPriority="high"
-        style={reduced ? {} : { y, scale: 1.12 }}
-        className="size-full origin-top object-cover"
-      />
-    </div>
+    <Container className="pt-8 sm:pt-10">
+      <div className="border border-line bg-paper-raised p-2 shadow-[0_30px_50px_-32px_oklch(0_0_0/0.5)] sm:p-3">
+        <div
+          ref={ref}
+          className="aspect-[2/1] max-h-[46vh] w-full overflow-hidden bg-paper-sunken sm:aspect-[3/1]"
+        >
+          <m.img
+            src={src}
+            alt=""
+            // Es el elemento más grande de la carga del perfil (LCP): se pide primero.
+            fetchPriority="high"
+            style={reduced ? {} : { y, scale: 1.12 }}
+            className="size-full origin-top object-cover"
+          />
+        </div>
+      </div>
+    </Container>
   );
 }
 
-/** Referencias del programa: qué significa cada marca. */
+/** Referencias de las cartelas: qué significa cada marca. */
 function Legend() {
   return (
     <ul aria-label="Referencias" className="flex flex-wrap items-center gap-x-4 gap-y-2">

@@ -22,7 +22,7 @@ export function RouteErrorPage() {
     <div className="min-h-dvh bg-paper text-ink">
       <header className="border-b border-line">
         <Container className="flex h-16 items-center">
-          <Link to="/" className="text-[2rem] display leading-none tracking-tight">
+          <Link to="/" className="text-[1.45rem] display leading-none">
             {BRAND_NAME}
           </Link>
         </Container>
@@ -36,10 +36,12 @@ function BrokenPage() {
   return (
     <Container className="py-16 sm:py-24">
       <title>Algo salió mal</title>
-      <p aria-hidden className="text-[clamp(4.5rem,18vw,10rem)] numeral leading-none text-neon">
+      <p aria-hidden className="text-[clamp(3.5rem,12vw,7rem)] numeral leading-none text-ink-muted">
         Suspendido
       </p>
-      <h1 className="mt-4 text-5xl display sm:text-6xl">Esta página se cortó a mitad de camino</h1>
+      <h1 className="mt-4 text-[clamp(2.25rem,5vw,3.75rem)] display">
+        Esta página se cortó a mitad de camino
+      </h1>
       <p className="mt-4 max-w-prose text-ink-soft">
         Tuvimos un error al mostrarla. Recargá la página; si sigue igual, volvé al inicio y probá de
         nuevo en un rato. Tus coins y tus fotos no se tocaron.

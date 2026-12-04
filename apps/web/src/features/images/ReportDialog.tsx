@@ -72,7 +72,7 @@ function ReportForm({
         {REPORT_REASONS.map((value) => (
           <label
             key={value}
-            className="flex cursor-pointer items-center gap-3 border border-transparent px-2 py-2 hover:bg-paper-sunken has-checked:border-line has-focus-visible:outline-3 has-focus-visible:outline-club"
+            className="flex cursor-pointer items-center gap-3 border border-transparent px-2 py-2 hover:bg-paper-sunken has-checked:border-line has-focus-visible:outline-2 has-focus-visible:outline-ink"
           >
             <input
               type="radio"
@@ -82,7 +82,7 @@ function ReportForm({
               onChange={() => {
                 setReason(value);
               }}
-              className="size-4 accent-club"
+              className="size-4 accent-ink"
             />
             <span className="font-medium">{REPORT_REASON_LABELS[value]}</span>
           </label>

@@ -7,6 +7,7 @@ import { Spinner } from '../../components/ui/Spinner';
 import { AccessMark, PriceTicket, Stamp } from '../../components/ui/Ticket';
 import { errorMessage } from '../../lib/api-client';
 import { useMe } from '../auth/use-auth';
+import { formatCoins } from '../wallet/format';
 import { formatPhotoNumber } from './numbering';
 import { canOpenOriginal } from './price';
 import { ReportDialog } from './ReportDialog';
@@ -106,13 +107,13 @@ export function PhotoViewer({
         <div className="flex h-full flex-col">
           <header className="flex items-center gap-4 border-b border-night-soft px-4 py-2 sm:px-6">
             {current.number !== null && (
-              <p className="shrink-0 text-4xl numeral sm:text-5xl">
-                <span className="mr-1 align-top text-lg">Nº</span>
+              <p className="shrink-0 text-2xl numeral sm:text-3xl">
+                <span className="mr-1 align-top text-sm text-club-ink">Nº</span>
                 {formatPhotoNumber(current.number)}
                 {total !== undefined && (
                   <>
                     {' '}
-                    <span className="ml-1 text-lg text-club-ink">de {total}</span>
+                    <span className="ml-1 text-sm font-medium text-club-ink">de {total}</span>
                   </>
                 )}
               </p>
@@ -190,7 +191,7 @@ function NavButton({
       type="button"
       onClick={disabled ? undefined : onClick}
       aria-disabled={disabled || undefined}
-      className={`absolute top-1/2 ${side === 'left' ? 'left-2 sm:left-4' : 'right-2 sm:right-4'} grid size-12 -translate-y-1/2 place-items-center bg-night/70 text-paper transition-opacity hover:bg-club aria-disabled:cursor-default aria-disabled:opacity-25 aria-disabled:hover:bg-night/70`}
+      className={`absolute top-1/2 ${side === 'left' ? 'left-2 sm:left-4' : 'right-2 sm:right-4'} grid size-12 -translate-y-1/2 place-items-center bg-night/70 text-paper transition-opacity hover:bg-paper hover:text-night aria-disabled:cursor-default aria-disabled:opacity-25 aria-disabled:hover:bg-night/70 aria-disabled:hover:text-paper`}
     >
       <Icon aria-hidden className="size-7" />
       <span className="sr-only">{side === 'left' ? 'Foto anterior' : 'Foto siguiente'}</span>
@@ -258,7 +259,8 @@ function ViewerFooter({
   const [reporting, setReporting] = useState(false);
 
   return (
-    <footer className="border-t border-night-soft px-4 py-3 sm:px-6">
+    // La cartela de la sala oscura: papel blanco con el estado, el texto y la acción.
+    <footer className="border-t border-line bg-paper-raised px-4 py-3 text-ink sm:px-6">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="relative flex min-h-12 items-center">
           {celebrate && image.access === 'unlocked' ? (
@@ -266,15 +268,15 @@ function ViewerFooter({
               <span className="absolute left-0">
                 <PriceTicket coins={image.priceCoins ?? 0} size="lg" tearing />
               </span>
-              <Stamp size="lg" tone="light" animate>
+              <Stamp size="lg" tone="club" animate>
                 Tuya
               </Stamp>
             </>
           ) : (
-            <AccessMark access={image.access} priceCoins={image.priceCoins} size="lg" onDark />
+            <AccessMark access={image.access} priceCoins={image.priceCoins} size="lg" />
           )}
         </div>
-        <p className="min-w-0 flex-1 basis-60 text-sm text-club-ink">
+        <p className="min-w-0 flex-1 basis-60 text-sm text-ink-soft">
           {locked
             ? 'Estás viendo una vista previa con marca de agua. Desbloqueala para ver y guardar el original.'
             : (image.description ?? 'Estás viendo el original en calidad completa.')}
@@ -286,7 +288,7 @@ function ViewerFooter({
               onClick={() => {
                 setReporting(true);
               }}
-              className="inline-flex h-11 items-center gap-2 px-3 text-sm font-semibold text-club-ink hover:bg-night-soft hover:text-paper"
+              className="inline-flex h-11 items-center gap-2 px-3 text-sm font-semibold text-ink-soft hover:bg-paper-sunken hover:text-ink"
             >
               <Flag aria-hidden className="size-4" />
               Denunciar
@@ -295,17 +297,15 @@ function ViewerFooter({
           {locked && onUnlock ? (
             <Button
               size="lg"
-              variant="light"
               onClick={() => {
                 onUnlock(item);
               }}
             >
-              Desbloquear
+              Desbloquear por {formatCoins(image.priceCoins ?? 0)}
             </Button>
           ) : (
             !locked && (
               <Button
-                variant="light"
                 pending={openOriginal.isPending}
                 icon={<ExternalLink aria-hidden className="size-4" />}
                 onClick={() => {
@@ -319,7 +319,7 @@ function ViewerFooter({
         </div>
       </div>
       {openOriginal.error && (
-        <p role="alert" className="mt-2 text-sm text-[oklch(0.8_0.12_27)]">
+        <p role="alert" className="mt-2 text-sm font-semibold text-danger">
           {errorMessage(openOriginal.error)}
         </p>
       )}

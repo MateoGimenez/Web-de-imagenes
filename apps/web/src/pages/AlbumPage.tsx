@@ -40,7 +40,7 @@ export function AlbumPage() {
     <>
       <title>{data.title}</title>
       <AlbumCover album={data} />
-      <Container className="mt-12 space-y-8">
+      <Container className="mt-16 space-y-10">
         <Reveal>
           <SectionHeading aside={<Legend />}>Fotos</SectionHeading>
         </Reveal>
@@ -57,97 +57,106 @@ export function AlbumPage() {
 
 const count = new Intl.NumberFormat('es-AR');
 
+/**
+ * El vinilo de entrada de la sala: título del evento, fecha y cantidad de fotos sobre la pared
+ * iluminada; a la derecha, la portada colgada como la copia principal de la muestra.
+ */
 function AlbumCover({ album }: { album: PublicAlbum }) {
   const initial = useEntrance();
   const site = useSite().data;
   return (
-    <header className="relative isolate overflow-hidden border-b border-rule">
-      {album.coverUrl && <ParallaxBackdrop src={album.coverUrl} />}
-      <Container className="relative pt-10 pb-12 sm:pt-14 sm:pb-16">
-        <Link
-          to="/#eventos"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-neon"
-        >
-          <ArrowLeft aria-hidden className="size-4" />
-          Todos los eventos
-        </Link>
-        {/* El título se pinta de entrada (LCP); los datos entran después. */}
-        <m.div variants={stagger(0.08, 0.05)} initial={initial} animate="visible">
-          <h1 className="mt-6 max-w-4xl text-[clamp(2.4rem,7vw,4.75rem)] display break-words">
-            {album.title}
-          </h1>
-          <m.ul
-            variants={revealItem}
-            className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 font-semibold text-ink-soft"
+    <header className="relative isolate overflow-hidden border-b border-rule bg-wall">
+      <Container className="grid items-center gap-10 pt-10 pb-14 sm:pt-14 md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] md:gap-14 lg:pb-20">
+        <div className="min-w-0">
+          <Link
+            to="/#eventos"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-soft underline-offset-4 hover:text-ink hover:underline"
           >
-            {album.eventDate && (
-              <li className="flex items-center gap-2">
-                <CalendarDays aria-hidden className="size-4 text-neon" />
-                {formatEventDate(album.eventDate)}
-              </li>
-            )}
-            <li className="flex items-center gap-2">
-              <Images aria-hidden className="size-4 text-neon" />
-              <span>
-                <CountUp
-                  value={album.imageCount}
-                  format={(n) => count.format(n)}
-                  className="numeral text-ink"
-                />{' '}
-                {album.imageCount === 1 ? 'foto' : 'fotos'}
-              </span>
-            </li>
-          </m.ul>
-          {album.description && (
-            <m.p
+            <ArrowLeft aria-hidden className="size-4" />
+            Todos los eventos
+          </Link>
+          {/* El título se pinta de entrada (LCP); los datos entran después. */}
+          <m.div variants={stagger(0.08, 0.05)} initial={initial} animate="visible">
+            <h1 className="mt-6 text-[clamp(2.4rem,5.6vw,4.25rem)] display [overflow-wrap:anywhere]">
+              {album.title}
+            </h1>
+            <m.ul
               variants={revealItem}
-              className="mt-5 max-w-prose [overflow-wrap:anywhere] whitespace-pre-line text-ink-soft"
+              className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-4 text-sm font-semibold text-ink-soft"
             >
-              {album.description}
-            </m.p>
-          )}
-          {site?.whatsappNumber && (
-            <m.div variants={revealItem} className="mt-7">
-              <a
-                href={whatsappLink(
-                  site.whatsappNumber,
-                  `Hola! Tengo una consulta sobre las fotos de "${album.title}".`,
-                )}
-                target="_blank"
-                rel="noreferrer"
-                className={buttonClasses('outline', 'sm')}
+              {album.eventDate && (
+                <li className="flex items-center gap-2">
+                  <CalendarDays aria-hidden className="size-4 text-ink-muted" />
+                  {formatEventDate(album.eventDate)}
+                </li>
+              )}
+              <li className="flex items-center gap-2">
+                <Images aria-hidden className="size-4 text-ink-muted" />
+                <span>
+                  <CountUp
+                    value={album.imageCount}
+                    format={(n) => count.format(n)}
+                    className="text-ink tabular-nums"
+                  />{' '}
+                  {album.imageCount === 1 ? 'foto' : 'fotos'}
+                </span>
+              </li>
+            </m.ul>
+            {album.description && (
+              <m.p
+                variants={revealItem}
+                className="mt-5 max-w-prose [overflow-wrap:anywhere] whitespace-pre-line text-ink-soft"
               >
-                <MessageCircle aria-hidden className="size-4" />
-                ¿No encontrás tu foto? Escribinos
-              </a>
-            </m.div>
-          )}
-        </m.div>
+                {album.description}
+              </m.p>
+            )}
+            {site?.whatsappNumber && (
+              <m.div variants={revealItem} className="mt-8">
+                <a
+                  href={whatsappLink(
+                    site.whatsappNumber,
+                    `Hola! Tengo una consulta sobre las fotos de "${album.title}".`,
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={buttonClasses('outline', 'md')}
+                >
+                  <MessageCircle aria-hidden className="size-4" />
+                  ¿No encontrás tu foto? Escribinos
+                </a>
+              </m.div>
+            )}
+          </m.div>
+        </div>
+        {album.coverUrl && <HungCover src={album.coverUrl} />}
       </Container>
     </header>
   );
 }
 
 /**
- * La portada del evento de fondo, oscurecida, con un parallax sutil al scrollear.
- * Es decorativa: el texto va encima sobre un velo que asegura el contraste.
+ * La portada colgada: copia con marco blanco y sombra de riel. Al scrollear sube apenas más
+ * lento que la página (está "más lejos" que el texto). Es decorativa: el título ya nombra el evento.
  */
-function ParallaxBackdrop({ src }: { src: string }) {
+function HungCover({ src }: { src: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
-  const y = useTransform(scrollYProgress, [0, 1], ['0%', '20%']);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
+  const y = useTransform(scrollYProgress, [0, 1], ['-4%', '6%']);
   return (
-    <div ref={ref} aria-hidden className="absolute inset-0 -z-10">
-      <m.img
+    <m.div
+      ref={ref}
+      aria-hidden
+      style={reduced ? {} : { y }}
+      className="border border-line bg-paper-raised p-2.5 shadow-[0_30px_50px_-30px_oklch(0_0_0/0.55)] sm:p-4"
+    >
+      <img
         src={src}
         alt=""
         fetchPriority="high"
-        style={reduced ? {} : { y, scale: 1.15 }}
-        className="size-full origin-top object-cover opacity-45"
+        className="aspect-[3/2] w-full bg-paper-sunken object-cover"
       />
-      <div className="absolute inset-0 bg-[linear-gradient(180deg,oklch(0.145_0.012_265/0.55),var(--color-paper)_92%)]" />
-    </div>
+    </m.div>
   );
 }
 
@@ -171,14 +180,20 @@ function Legend() {
 function AlbumSkeleton() {
   return (
     <div role="status" aria-label="Cargando evento">
-      <div className="border-b border-rule">
-        <Container className="pt-10 pb-12 sm:pt-14 sm:pb-16">
-          <div className="h-5 w-36 rounded bg-paper-sunken" />
-          <div className="mt-6 h-[clamp(2.4rem,7vw,4.75rem)] w-2/3 max-w-2xl rounded bg-paper-sunken" />
-          <div className="mt-5 h-6 w-64 rounded bg-paper-sunken" />
+      <div className="border-b border-rule bg-wall">
+        <Container className="grid items-center gap-10 pt-10 pb-14 sm:pt-14 md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] md:gap-14 lg:pb-20">
+          <div>
+            <div className="h-5 w-36 bg-paper-sunken" />
+            <div className="mt-6 h-[clamp(2.4rem,5.6vw,4.25rem)] w-4/5 bg-paper-sunken" />
+            <div className="mt-6 h-px bg-line" />
+            <div className="mt-4 h-5 w-56 bg-paper-sunken" />
+          </div>
+          <div className="border border-line bg-paper-raised p-2.5 sm:p-4">
+            <div className="aspect-[3/2] bg-paper-sunken" />
+          </div>
         </Container>
       </div>
-      <Container className="mt-12 space-y-8">
+      <Container className="mt-14 space-y-10">
         <div className="h-14 border-b border-line" />
         <PhotoGridSkeleton />
       </Container>

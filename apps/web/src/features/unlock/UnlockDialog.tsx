@@ -72,7 +72,11 @@ function UnlockBody({
 function PhotoSummary({ image }: { image: PublicImage }) {
   return (
     <div className="flex items-center gap-4">
-      <img src={image.thumbUrl} alt="" className="aspect-[3/2] w-28 shrink-0 object-cover" />
+      <img
+        src={image.thumbUrl}
+        alt=""
+        className="aspect-[3/2] w-28 shrink-0 border border-line bg-paper-raised object-cover p-1 shadow-[0_8px_16px_-12px_oklch(0_0_0/0.45)]"
+      />
       <div className="min-w-0">
         <p className="truncate font-semibold">{image.title}</p>
         <p className="text-sm text-ink-soft">de @{image.creatorHandle}</p>
@@ -243,7 +247,7 @@ function BuyCoins({ missing, returnPath }: { missing: number; returnPath: string
                 saveReturnTo(returnPath);
                 purchase.mutate(pack.id);
               }}
-              className={`flex w-full items-center justify-between gap-4 border px-4 py-3 text-left hover:bg-ticket hover:text-night disabled:opacity-60 ${recommended ? 'border-line bg-ticket/40' : 'border-rule'}`}
+              className={`flex w-full items-center justify-between gap-4 border px-4 py-3 text-left hover:border-ink hover:bg-paper-sunken disabled:opacity-60 ${recommended ? 'border-ink bg-paper-sunken' : 'border-line'}`}
             >
               <span>
                 <span className="block text-2xl numeral">{formatCoins(pack.coins)}</span>
