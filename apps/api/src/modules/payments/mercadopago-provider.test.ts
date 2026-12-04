@@ -199,7 +199,11 @@ describe('Mercado Pago: checkout', () => {
     await mp.createCheckout({
       orderId,
       description: '3 fotos (10 % de descuento)',
-      items: [1, 2, 3].map((n) => ({ id: randomUUID(), title: `Foto ${String(n)}`, priceCents: 100000 })),
+      items: [1, 2, 3].map((n) => ({
+        id: randomUUID(),
+        title: `Foto ${String(n)}`,
+        priceCents: 100000,
+      })),
       totalCents: 270000,
       currency: 'ARS',
       payerEmail: 'a@b.com',
@@ -210,7 +214,11 @@ describe('Mercado Pago: checkout', () => {
       items: { title: string; unit_price: number; quantity: number }[];
     };
     expect(body.items).toEqual([
-      expect.objectContaining({ title: '3 fotos (10 % de descuento)', unit_price: 2700, quantity: 1 }),
+      expect.objectContaining({
+        title: '3 fotos (10 % de descuento)',
+        unit_price: 2700,
+        quantity: 1,
+      }),
     ]);
   });
 });

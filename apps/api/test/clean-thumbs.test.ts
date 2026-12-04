@@ -63,7 +63,9 @@ async function galleryThumb(agent: Agent | ReturnType<typeof request>, handle: s
 
 async function grantUnlock(email: string, imageId: string) {
   const user = await prisma.user.findUniqueOrThrow({ where: { email } });
-  await prisma.unlock.create({ data: { userId: user.id, imageId, priceCents: 1000, currency: 'ARS' } });
+  await prisma.unlock.create({
+    data: { userId: user.id, imageId, priceCents: 1000, currency: 'ARS' },
+  });
 }
 
 describe('miniaturas limpias de fotos de pago', () => {

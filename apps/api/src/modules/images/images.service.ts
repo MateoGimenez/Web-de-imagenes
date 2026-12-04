@@ -75,7 +75,7 @@ export function createImagesService({
     const album = albumId
       ? await prisma.album.findUnique({ where: { id: albumId }, select: { priceCents: true } })
       : null;
-    if (album?.priceCents == null) {
+    if ((album?.priceCents ?? null) === null) {
       throw badRequest(
         'PRICE_REQUIRED',
         albumId

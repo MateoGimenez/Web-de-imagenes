@@ -5,8 +5,15 @@ import {
   MOCK_SIGNATURE_HEADER,
   mockPaymentPayload,
 } from '../src/modules/payments/mock-provider.js';
-import { balanceOf, createPackage, startPurchase } from './coins-helpers.js';
-import { createTestApp, generousLimits, TEST_WEBHOOK_SECRET, verifiedUser } from './helpers.js';
+import { startOrder, uploadImage } from './orders-helpers.js';
+import {
+  createTestApp,
+  generousLimits,
+  prisma,
+  TEST_WEBHOOK_SECRET,
+  verifiedCreator,
+  verifiedUser,
+} from './helpers.js';
 
 const WEBHOOK = '/api/webhooks/payments/mock';
 
@@ -18,7 +25,7 @@ describe('webhooks: rate limit para firmas inválidas', () => {
       },
     });
     const user = await verifiedUser(app, mailer);
-    const pack = await createPackage(40, 400);
+    const creator = await verifiedCreator(app, mailer);
 
     // Un aviso válido no cuenta para el límite.
     const gateway = createMockProvider({
@@ -27,8 +34,9 @@ describe('webhooks: rate limit para firmas inválidas', () => {
       toleranceSeconds: 300,
     });
     const sendValid = async () => {
-      const { purchase } = await startPurchase(user, pack.id);
-      const { rawBody, headers } = gateway.buildWebhook(mockPaymentPayload(purchase, 'approved'));
+      const imageId = await uploadImage(creator, 40000);
+      const { order } = await startOrder(user, [imageId]);
+      const { rawBody, headers } = gateway.buildWebhook(mockPaymentPayload(order, 'approved'));
       return request(app)
         .post(WEBHOOK)
         .set('Content-Type', 'application/json')
@@ -42,10 +50,10 @@ describe('webhooks: rate limit para firmas inválidas', () => {
         .post(WEBHOOK)
         .set('Content-Type', 'application/json')
         .set(MOCK_SIGNATURE_HEADER, 't=1,v1=firma-falsa')
-        .send('{"purchaseId":"x","status":"approved"}');
+        .send('{"orderId":"x","status":"approved"}');
     expect((await forged()).status).toBe(400);
     expect((await forged()).status).toBe(400);
     expect((await forged()).status).toBe(429);
-    expect(await balanceOf(user)).toBe(120);
+    expect(await prisma.unlock.count({ where: { user: { email: user.email } } })).toBe(3);
   });
 });

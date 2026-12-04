@@ -172,9 +172,14 @@ describe('crear un pedido', () => {
     expect(withPrice.status).toBe(400);
     expect((await postOrder(user, [])).status).toBe(400);
     expect((await postOrder(user, ['no-es-uuid'])).status).toBe(400);
-    expect((await postOrder(user, Array.from({ length: 51 }, () => randomUUID()))).status).toBe(
-      400,
-    );
+    expect(
+      (
+        await postOrder(
+          user,
+          Array.from({ length: 51 }, () => randomUUID()),
+        )
+      ).status,
+    ).toBe(400);
   });
 
   it('exige sesión, email confirmado y CSRF; tiene rate limit por usuario', async () => {
@@ -299,7 +304,10 @@ describe('pago del pedido (webhook)', () => {
       mockPaymentPayload({ ...order, totalCents: 1 }, 'approved'),
     );
     expect(cheaper.body.outcome).toBe('amount_mismatch');
-    const usd = await sendWebhook(app, mockPaymentPayload({ ...order, currency: 'USD' }, 'approved'));
+    const usd = await sendWebhook(
+      app,
+      mockPaymentPayload({ ...order, currency: 'USD' }, 'approved'),
+    );
     expect(usd.body.outcome).toBe('amount_mismatch');
     expect(await ownedCount(user.email)).toBe(0);
   });
@@ -381,7 +389,10 @@ describe('devoluciones', () => {
       (
         await sendWebhook(app, {
           ...mockPaymentPayload(order, 'approved'),
-          data: { ...mockPaymentPayload(order, 'approved').data, paymentId: providerPaymentId ?? '' },
+          data: {
+            ...mockPaymentPayload(order, 'approved').data,
+            paymentId: providerPaymentId ?? '',
+          },
         })
       ).body.outcome,
     ).toBe('already_reversed');
@@ -403,9 +414,9 @@ describe('devoluciones', () => {
     expect((await partial(10000)).body.outcome).toBe('already_recorded');
     expect((await partial(5000)).body.outcome).toBe('already_recorded');
     expect(await ownedCount(user.email)).toBe(1);
-    expect(
-      (await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).refundedCents,
-    ).toBe(10000);
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).refundedCents).toBe(
+      10000,
+    );
   });
 
   it('una foto comprada no se puede borrar; devuelta, sí', async () => {
@@ -489,5 +500,69 @@ describe('historial y pasarela de prueba', () => {
     const res = await simulate(user, order.id, 'rejected');
     expect(res.body.order.status).toBe('FAILED');
     expect(await ownedCount(user.email)).toBe(0);
+  });
+});
+
+describe('descuentos por cantidad (Tu web)', () => {
+  it('el dueño los guarda, se publican en /api/site y vacíos los apaga', async () => {
+    const ctx = await setup();
+    const owner = await verifiedUser(ctx.app, ctx.mailer);
+    await prisma.user.update({ where: { email: owner.email }, data: { role: 'ADMIN' } });
+    const put = (discountTiers: unknown) =>
+      owner.agent
+        .put('/api/creator/site/settings')
+        .set('X-CSRF-Token', owner.csrfToken)
+        .send({ discountTiers });
+
+    const tiers = [
+      { minPhotos: 3, percent: 10 },
+      { minPhotos: 10, percent: 20 },
+    ];
+    const saved = await put(tiers);
+    expect(saved.status).toBe(200);
+    expect(saved.body).toEqual({ discountTiers: tiers });
+    expect((await request(ctx.app).get('/api/site')).body.discountTiers).toEqual(tiers);
+
+    expect((await put([])).body).toEqual({ discountTiers: [] });
+    expect((await request(ctx.app).get('/api/site')).body.discountTiers).toEqual([]);
+  });
+
+  it('rechaza escalones inválidos sin tocar los vigentes', async () => {
+    const ctx = await setup();
+    await setTiers(ctx, [{ minPhotos: 4, percent: 5 }]);
+    const owner = await verifiedUser(ctx.app, ctx.mailer);
+    await prisma.user.update({ where: { email: owner.email }, data: { role: 'ADMIN' } });
+    const put = (body: object) =>
+      owner.agent.put('/api/creator/site/settings').set('X-CSRF-Token', owner.csrfToken).send(body);
+
+    const bad: object[] = [
+      { discountTiers: [{ minPhotos: 1, percent: 10 }] }, // desde 2 fotos
+      { discountTiers: [{ minPhotos: 2, percent: 0 }] },
+      { discountTiers: [{ minPhotos: 2, percent: 95 }] }, // máximo 90 %
+      { discountTiers: [{ minPhotos: 2, percent: 10.5 }] },
+      // Cada escalón pide más fotos y da más descuento que el anterior.
+      {
+        discountTiers: [
+          { minPhotos: 5, percent: 10 },
+          { minPhotos: 3, percent: 20 },
+        ],
+      },
+      {
+        discountTiers: [
+          { minPhotos: 3, percent: 20 },
+          { minPhotos: 5, percent: 10 },
+        ],
+      },
+      {
+        discountTiers: Array.from({ length: 6 }, (_, i) => ({ minPhotos: i + 2, percent: i + 1 })),
+      },
+      { discountTiers: [], extra: true },
+      {},
+    ];
+    for (const body of bad) expect((await put(body)).status).toBe(400);
+    expect((await request(ctx.app).get('/api/site')).body.discountTiers).toEqual([
+      { minPhotos: 4, percent: 5 },
+    ]);
+    await setTiers(ctx, []);
   });
 });

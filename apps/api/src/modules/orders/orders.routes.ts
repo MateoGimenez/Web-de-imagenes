@@ -51,7 +51,9 @@ export function ordersRouter({
   if (orders.supportsSimulation) {
     router.post('/:id/simulate', requireVerifiedEmail, async (req, res) => {
       const input = simulatePaymentInputSchema.parse(req.body);
-      res.json({ order: await orders.simulatePayment(getAuth(req).user, orderIdParam(req), input) });
+      res.json({
+        order: await orders.simulatePayment(getAuth(req).user, orderIdParam(req), input),
+      });
     });
   }
 

@@ -10,7 +10,7 @@ import {
   MOCK_SIGNATURE_HEADER,
   mockPaymentPayload,
 } from '../src/modules/payments/mock-provider.js';
-import { balanceOf, createPackage, startPurchase, uploadImage } from './coins-helpers.js';
+import { startOrder, uploadImage } from './orders-helpers.js';
 import {
   createAgent,
   createTestApp,
@@ -93,7 +93,7 @@ describe('limpieza periódica', () => {
   const maintenance = createMaintenanceService({
     prisma,
     logger: pino({ level: 'silent' }),
-    config: { intervalMinutes: 0, pendingPurchaseTtlMs: 24 * HOUR },
+    config: { intervalMinutes: 0, pendingOrderTtlMs: 24 * HOUR },
   });
 
   it('borra sesiones, tokens y contadores vencidos, y nada vigente', async () => {
@@ -116,40 +116,40 @@ describe('limpieza periódica', () => {
     expect((await user.agent.get('/api/auth/me')).body.user.email).toBe(user.email);
   });
 
-  it('una compra PENDING abandonada pasa a FAILED sin mover coins; si después llega el pago, se acredita', async () => {
+  it('un pedido PENDING abandonado pasa a FAILED sin entregar fotos; si después llega el pago, se paga', async () => {
     const { app, mailer } = createTestApp();
+    const creator = await verifiedCreator(app, mailer);
     const user = await verifiedUser(app, mailer);
-    const pack = await createPackage(70, 700);
-    const { purchase } = await startPurchase(user, pack.id);
-    const fresh = await startPurchase(user, pack.id);
-    await prisma.coinPurchase.update({
-      where: { id: purchase.id },
+    const { order } = await startOrder(user, [await uploadImage(creator, 70000)]);
+    const fresh = await startOrder(user, [await uploadImage(creator, 70000)]);
+    await prisma.order.update({
+      where: { id: order.id },
       data: { createdAt: new Date(Date.now() - 25 * HOUR) },
     });
 
-    await maintenance.runOnce();
-    const old = await prisma.coinPurchase.findUniqueOrThrow({ where: { id: purchase.id } });
+    const result = await maintenance.runOnce();
+    expect(result.abandonedOrders).toBeGreaterThanOrEqual(1);
+    const old = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
     expect(old.status).toBe('FAILED');
-    const recent = await prisma.coinPurchase.findUniqueOrThrow({
-      where: { id: fresh.purchase.id },
-    });
+    const recent = await prisma.order.findUniqueOrThrow({ where: { id: fresh.order.id } });
     expect(recent.status).toBe('PENDING');
-    expect(await balanceOf(user)).toBe(0);
+    const owned = () => prisma.unlock.count({ where: { user: { email: user.email } } });
+    expect(await owned()).toBe(0);
 
-    // El aviso de pago aprobado llega tarde: se acredita igual (una sola vez).
+    // El aviso de pago aprobado llega tarde: se paga igual (una sola vez).
     const gateway = createMockProvider({
       secret: TEST_WEBHOOK_SECRET,
       appUrl: 'http://localhost:5173',
       toleranceSeconds: 300,
     });
-    const { rawBody, headers } = gateway.buildWebhook(mockPaymentPayload(purchase, 'approved'));
+    const { rawBody, headers } = gateway.buildWebhook(mockPaymentPayload(order, 'approved'));
     const res = await request(app)
       .post('/api/webhooks/payments/mock')
       .set('Content-Type', 'application/json')
       .set(MOCK_SIGNATURE_HEADER, String(headers[MOCK_SIGNATURE_HEADER]))
       .send(rawBody.toString('utf8'));
-    expect(res.body.outcome).toBe('credited');
-    expect(await balanceOf(user)).toBe(70);
+    expect(res.body.outcome).toBe('paid');
+    expect(await owned()).toBe(1);
   });
 });
 

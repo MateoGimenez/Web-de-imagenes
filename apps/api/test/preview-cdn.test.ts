@@ -1,7 +1,7 @@
 import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
 import { createPreviewCdnService } from '../src/modules/images/preview-cdn.service.js';
-import { buyCoins, unlock, uploadImage } from './coins-helpers.js';
+import { buyPhotos, uploadImage } from './orders-helpers.js';
 import {
   CDN_BASE_URL,
   createTestApp,
@@ -55,7 +55,7 @@ describe('CDN de vistas previas', () => {
   it('copia SOLO la miniatura y la vista previa protegidas de una foto de pago', async () => {
     const t = cdnApp();
     const creator = await verifiedCreator(t.app, t.mailer);
-    const id = await uploadImage(creator, 10);
+    const id = await uploadImage(creator, 100000);
 
     const row = await imageRow(id);
     expect(row.cdnPreviews).toBe(true);
@@ -77,9 +77,8 @@ describe('CDN de vistas previas', () => {
     const t = cdnApp();
     const creator = await verifiedCreator(t.app, t.mailer);
     const buyer = await verifiedUser(t.app, t.mailer);
-    const id = await uploadImage(creator, 10);
-    await buyCoins(buyer, 50);
-    expect((await unlock(buyer, id)).status).toBe(201);
+    const id = await uploadImage(creator, 100000);
+    await buyPhotos(buyer, [id]);
 
     const res = await buyer.agent.get(`/api/images/${id}`);
     expect(res.body.image.thumbUrl).not.toContain(CDN_BASE_URL);
@@ -108,7 +107,7 @@ describe('CDN de vistas previas', () => {
   it('ocultar la saca del CDN y volver a publicarla la copia de nuevo', async () => {
     const t = cdnApp();
     const creator = await verifiedCreator(t.app, t.mailer);
-    const id = await uploadImage(creator, 10);
+    const id = await uploadImage(creator, 100000);
 
     expect((await patchImage(creator, id, { status: 'HIDDEN' })).status).toBe(200);
     expect((await imageRow(id)).cdnPreviews).toBe(false);
@@ -122,14 +121,14 @@ describe('CDN de vistas previas', () => {
   it('pasar a gratis borra las copias protegidas; pasar a pago copia las nuevas', async () => {
     const t = cdnApp();
     const creator = await verifiedCreator(t.app, t.mailer);
-    const id = await uploadImage(creator, 10);
+    const id = await uploadImage(creator, 100000);
 
     expect((await patchImage(creator, id, { isPaid: false })).status).toBe(200);
     const free = await imageRow(id);
     expect(free.cdnPreviews).toBe(false);
     expect(t.bucket.objects.size).toBe(0);
 
-    expect((await patchImage(creator, id, { isPaid: true, priceCoins: 5 })).status).toBe(200);
+    expect((await patchImage(creator, id, { isPaid: true, priceCents: 50000 })).status).toBe(200);
     const paid = await imageRow(id);
     expect(paid.cdnPreviews).toBe(true);
     expect([...t.bucket.objects.keys()].sort()).toEqual(
@@ -140,7 +139,7 @@ describe('CDN de vistas previas', () => {
   it('borrar la foto borra sus copias', async () => {
     const t = cdnApp();
     const creator = await verifiedCreator(t.app, t.mailer);
-    const id = await uploadImage(creator, 10);
+    const id = await uploadImage(creator, 100000);
     const res = await creator.agent
       .delete(`/api/creator/images/${id}`)
       .set('X-CSRF-Token', creator.csrfToken);
@@ -152,8 +151,8 @@ describe('CDN de vistas previas', () => {
     const t = cdnApp();
     const admin = await adminOf(t);
     const creator = await verifiedCreator(t.app, t.mailer);
-    const removed = await uploadImage(creator, 10);
-    const other = await uploadImage(creator, 10);
+    const removed = await uploadImage(creator, 100000);
+    const other = await uploadImage(creator, 100000);
     expect(t.bucket.objects.size).toBe(4);
 
     const res = await post(admin, `/api/admin/images/${removed}/moderation`, {
@@ -188,7 +187,7 @@ describe('CDN de vistas previas', () => {
     const t = cdnApp();
     const creator = await verifiedCreator(t.app, t.mailer);
     t.bucket.failNext = 1;
-    const id = await uploadImage(creator, 10);
+    const id = await uploadImage(creator, 100000);
     expect((await imageRow(id)).cdnPreviews).toBe(false);
 
     const creatorId = await creatorIdOf(creator.handle);
@@ -212,8 +211,8 @@ describe('CDN de vistas previas', () => {
   it('avanza de a tandas: una foto que falla siempre no tapa a las demás', async () => {
     const t = cdnApp();
     const creator = await verifiedCreator(t.app, t.mailer);
-    const broken = await uploadImage(creator, 10);
-    const ok = await uploadImage(creator, 10);
+    const broken = await uploadImage(creator, 100000);
+    const ok = await uploadImage(creator, 100000);
     // Las dos quedan sin copiar; a la primera le falta el archivo privado.
     await prisma.image.updateMany({
       where: { id: { in: [broken, ok] } },
@@ -235,7 +234,7 @@ describe('CDN de vistas previas', () => {
   it('sin URL pública (CDN apagándose) no publica nada y vacía el bucket', async () => {
     const on = cdnApp();
     const creator = await verifiedCreator(on.app, on.mailer);
-    const id = await uploadImage(creator, 10);
+    const id = await uploadImage(creator, 100000);
     expect(on.bucket.objects.size).toBe(2);
 
     // Misma base y mismo bucket, pero sin CDN_PREVIEWS_PUBLIC_URL.
@@ -255,7 +254,7 @@ describe('CDN de vistas previas', () => {
   it('sin CDN configurado todo sigue con URLs firmadas', async () => {
     const { app, mailer } = createTestApp();
     const creator = await verifiedCreator(app, mailer);
-    const id = await uploadImage(creator, 10);
+    const id = await uploadImage(creator, 100000);
     expect((await imageRow(id)).cdnPreviews).toBe(false);
     const res = await (await verifiedUser(app, mailer)).agent.get(`/api/images/${id}`);
     expect(res.body.image.previewUrl).toContain('sig=');

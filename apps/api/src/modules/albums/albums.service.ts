@@ -191,7 +191,10 @@ export function createAlbumsService({ prisma, urls, currency }: AlbumsServiceDep
           throw badRequest('COVER_NOT_IN_ALBUM', 'La portada tiene que ser una foto del álbum');
       }
       // Sin precio de evento, las fotos de pago que lo usaban no se podrían comprar.
-      if (input.priceCents === null && (await prisma.image.count({ where: unpricedPaid(albumId) }))) {
+      if (
+        input.priceCents === null &&
+        (await prisma.image.count({ where: unpricedPaid(albumId) }))
+      ) {
         throw conflict(
           'PRICE_IN_USE',
           'Hay fotos de pago de este evento que usan su precio: ponéles precio propio antes de quitarlo',
@@ -231,7 +234,7 @@ export function createAlbumsService({ prisma, urls, currency }: AlbumsServiceDep
       await prisma.$transaction(async (tx) => {
         const [album] = await tx.$queryRaw<{ priceCents: number | null }[]>`
           SELECT price_cents AS "priceCents" FROM albums WHERE id = ${albumId}::uuid FOR UPDATE`;
-        if (album?.priceCents != null) {
+        if (album && album.priceCents !== null) {
           await tx.image.updateMany({
             where: unpricedPaid(albumId),
             data: { priceCents: album.priceCents },

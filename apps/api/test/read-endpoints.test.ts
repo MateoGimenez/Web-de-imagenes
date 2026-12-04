@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { buyCoins, unlock, uploadImage } from './coins-helpers.js';
+import { buyPhotos, uploadImage } from './orders-helpers.js';
 import { createTestApp, prisma, verifiedCreator, verifiedUser } from './helpers.js';
 
 interface CreatorItem {
@@ -74,14 +74,15 @@ describe('GET /api/unlocks (mis fotos)', () => {
   it('devuelve solo lo que desbloqueó el usuario, con lo que pagó, incluso si después se ocultó', async () => {
     const { app, mailer } = createTestApp();
     const creator = await verifiedCreator(app, mailer);
-    const bought = await uploadImage(creator, 7);
-    const hiddenLater = await uploadImage(creator, 5);
-    const notBought = await uploadImage(creator, 3);
+    const bought = await uploadImage(creator, 70000);
+    const hiddenLater = await uploadImage(creator, 50000);
+    const notBought = await uploadImage(creator, 30000);
 
+    // Pedidos de a una foto: los descuentos por cantidad son de todo el sitio y otro archivo
+    // de tests los cambia mientras este corre.
     const buyer = await verifiedUser(app, mailer);
-    await buyCoins(buyer, 50);
-    expect((await unlock(buyer, bought)).status).toBe(201);
-    expect((await unlock(buyer, hiddenLater)).status).toBe(201);
+    const order = await buyPhotos(buyer, [bought]);
+    await buyPhotos(buyer, [hiddenLater]);
 
     // El creador oculta una y cambia el precio de la otra: lo pagado no cambia.
     await creator.agent
@@ -91,19 +92,26 @@ describe('GET /api/unlocks (mis fotos)', () => {
     await creator.agent
       .patch(`/api/creator/images/${bought}`)
       .set('X-CSRF-Token', creator.csrfToken)
-      .send({ priceCoins: 99 });
+      .send({ priceCents: 99000 });
 
     const res = await buyer.agent.get('/api/unlocks');
     expect(res.status).toBe(200);
     const items = res.body.items as {
-      paidCoins: number;
-      image: { id: string; access: string; priceCoins: number };
+      paidCents: number;
+      currency: string;
+      orderId: string | null;
+      image: { id: string; access: string; priceCents: number };
     }[];
     expect(items.map((i) => i.image.id).sort()).toEqual([bought, hiddenLater].sort());
     expect(items.map((i) => i.image.id)).not.toContain(notBought);
     expect(items.every((i) => i.image.access === 'unlocked')).toBe(true);
     const boughtItem = items.find((i) => i.image.id === bought);
-    expect(boughtItem).toMatchObject({ paidCoins: 7, image: { priceCoins: 99 } });
+    expect(boughtItem).toMatchObject({
+      paidCents: 70000,
+      currency: 'ARS',
+      orderId: order.id,
+      image: { priceCents: 99000 },
+    });
     // Nunca expone la clave del original.
     expect(JSON.stringify(res.body)).not.toContain('originals/');
 
@@ -115,10 +123,9 @@ describe('GET /api/unlocks (mis fotos)', () => {
   it('excluye las imágenes retiradas por moderación', async () => {
     const { app, mailer } = createTestApp();
     const creator = await verifiedCreator(app, mailer);
-    const imageId = await uploadImage(creator, 2);
+    const imageId = await uploadImage(creator, 20000);
     const buyer = await verifiedUser(app, mailer);
-    await buyCoins(buyer, 10);
-    await unlock(buyer, imageId);
+    await buyPhotos(buyer, [imageId]);
     await prisma.image.update({ where: { id: imageId }, data: { status: 'REMOVED' } });
 
     expect((await buyer.agent.get('/api/unlocks')).body.items).toEqual([]);
@@ -132,37 +139,49 @@ describe('GET /api/creator/stats (resumen de ventas)', () => {
     expect((await user.agent.get('/api/creator/stats')).status).toBe(403);
   });
 
-  it('suma ventas, comisión y neto a partir de los desbloqueos', async () => {
-    const { app, mailer } = createTestApp(); // comisión de test: 20 %
+  it('suma fotos vendidas, pedidos y lo cobrado a partir de los pedidos pagados', async () => {
+    const { app, mailer } = createTestApp();
     const creator = await verifiedCreator(app, mailer);
     const empty = await creator.agent.get('/api/creator/stats');
     expect(empty.body.stats).toEqual({
       salesCount: 0,
-      grossCoins: 0,
-      feeCoins: 0,
-      netCoins: 0,
-      feePercent: 20,
+      ordersCount: 0,
+      revenueCents: 0,
+      last30DaysCents: 0,
+      currency: 'ARS',
     });
 
-    const a = await uploadImage(creator, 10); // comisión 2
-    const b = await uploadImage(creator, 7); // comisión 1 (redondeo hacia abajo)
+    const a = await uploadImage(creator, 100000);
+    const b = await uploadImage(creator, 70000);
     const buyer1 = await verifiedUser(app, mailer);
     const buyer2 = await verifiedUser(app, mailer);
-    await buyCoins(buyer1, 50);
-    await buyCoins(buyer2, 50);
-    await unlock(buyer1, a);
-    await unlock(buyer1, b);
-    await unlock(buyer2, a);
-    await unlock(buyer2, a); // repetido: no es una venta nueva
+    await buyPhotos(buyer1, [a]);
+    await buyPhotos(buyer1, [b]);
+    await buyPhotos(buyer2, [a]);
+    // Ya es suya: no hay nada para cobrar ni es una venta nueva.
+    const again = await buyer2.agent
+      .post('/api/orders')
+      .set('X-CSRF-Token', buyer2.csrfToken)
+      .send({ imageIds: [a] });
+    expect(again.status).toBe(409);
+
+    // Un pedido viejo cuenta en el total pero no en los últimos 30 días.
+    const old = await prisma.unlock.findFirstOrThrow({
+      where: { imageId: b, user: { email: buyer1.email } },
+    });
+    await prisma.unlock.update({
+      where: { id: old.id },
+      data: { createdAt: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000) },
+    });
 
     const res = await creator.agent.get('/api/creator/stats');
     expect(res.status).toBe(200);
     expect(res.body.stats).toEqual({
       salesCount: 3,
-      grossCoins: 27,
-      feeCoins: 5,
-      netCoins: 22,
-      feePercent: 20,
+      ordersCount: 3,
+      revenueCents: 270000,
+      last30DaysCents: 200000,
+      currency: 'ARS',
     });
   });
 });
