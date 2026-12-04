@@ -9,6 +9,7 @@ import { useToast } from '../components/ui/toast-context';
 import { PasswordSection } from '../features/account/PasswordSection';
 import { SessionsSection } from '../features/account/SessionsSection';
 import { useActivateCreator, useMe, useResendVerification } from '../features/auth/use-auth';
+import { useSite } from '../features/site/use-site';
 import { errorMessage } from '../lib/api-client';
 import { type FieldErrors, parseForm } from '../lib/forms';
 
@@ -22,6 +23,7 @@ export function AccountPage() {
   const { data } = useMe();
   const user = data?.user;
   const location = useLocation();
+  const site = useSite().data;
 
   useEffect(() => {
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -52,28 +54,32 @@ export function AccountPage() {
             </ButtonLink>
           </div>
         </section>
-        <section id="fotografo" className="scroll-mt-24 space-y-4">
-          <SectionHeading>Perfil de fotógrafo</SectionHeading>
-          {user.creatorHandle ? (
-            <div className="space-y-4">
-              <p className="text-ink-soft">
-                Tu perfil está activo. Subí fotos, poné precios y mirá tus ventas desde el panel.
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <ButtonLink to="/creador">Ir al panel</ButtonLink>
-                <ButtonLink to={`/c/${user.creatorHandle}`} variant="outline">
-                  Ver mi perfil público
-                </ButtonLink>
+        {/* El sitio es de un solo fotógrafo: esta sección solo la ve el admin (o quien ya tiene
+            perfil). Los clientes no tienen nada que activar. */}
+        {(user.creatorHandle !== null || user.role === 'ADMIN' || site?.creatorSignupOpen) && (
+          <section id="fotografo" className="scroll-mt-24 space-y-4">
+            <SectionHeading>Perfil de fotógrafo</SectionHeading>
+            {user.creatorHandle ? (
+              <div className="space-y-4">
+                <p className="text-ink-soft">
+                  Tu perfil está activo. Subí fotos, poné precios y mirá tus ventas desde el panel.
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <ButtonLink to="/creador">Ir al panel</ButtonLink>
+                  <ButtonLink to={`/c/${user.creatorHandle}`} variant="outline">
+                    Ver mi perfil público
+                  </ButtonLink>
+                </div>
               </div>
-            </div>
-          ) : user.emailVerified ? (
-            <ActivateCreatorForm />
-          ) : (
-            <p className="text-ink-soft">
-              Confirmá tu email para activar tu perfil de fotógrafo y empezar a publicar.
-            </p>
-          )}
-        </section>
+            ) : user.emailVerified ? (
+              <ActivateCreatorForm />
+            ) : (
+              <p className="text-ink-soft">
+                Confirmá tu email para activar tu perfil de fotógrafo y empezar a publicar.
+              </p>
+            )}
+          </section>
+        )}
         <PasswordSection />
         <SessionsSection />
       </Container>

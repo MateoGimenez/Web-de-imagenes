@@ -4,6 +4,7 @@ import { ButtonLink } from '../components/ui/Button';
 import { Container, PageBand } from '../components/ui/Layout';
 import { EmptyState } from '../components/ui/States';
 import { useMe } from '../features/auth/use-auth';
+import { AlbumsPanel } from '../features/creator/AlbumsPanel';
 import { MyPhotosSheet } from '../features/creator/MyPhotosSheet';
 import { ProfileEditor } from '../features/creator/ProfileEditor';
 import { SalesSummary } from '../features/creator/SalesSummary';
@@ -11,6 +12,7 @@ import { UploadPanel } from '../features/creator/UploadPanel';
 
 const TABS = [
   { id: 'fotos', label: 'Fotos y ventas' },
+  { id: 'eventos', label: 'Eventos' },
   { id: 'perfil', label: 'Perfil' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
@@ -20,7 +22,7 @@ export function CreatorDashboardPage() {
   const { data } = useMe();
   const handle = data?.user?.creatorHandle;
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab: TabId = searchParams.get('seccion') === 'perfil' ? 'perfil' : 'fotos';
+  const tab: TabId = TABS.find((t) => t.id === searchParams.get('seccion'))?.id ?? 'fotos';
   const baseId = useId();
 
   if (!handle) {
@@ -44,7 +46,9 @@ export function CreatorDashboardPage() {
 
   function onTabKey(event: KeyboardEvent) {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-    const next = tab === 'fotos' ? 'perfil' : 'fotos';
+    const index = TABS.findIndex((t) => t.id === tab);
+    const step = event.key === 'ArrowRight' ? 1 : -1;
+    const next = TABS[(index + step + TABS.length) % TABS.length]?.id ?? 'fotos';
     select(next);
     document.getElementById(`${baseId}-${next}-tab`)?.focus();
   }
@@ -56,10 +60,7 @@ export function CreatorDashboardPage() {
         title="Panel"
         meta={<span className="font-semibold">@{handle}</span>}
         actions={
-          <ButtonLink
-            to={`/c/${handle}`}
-            className="border-2 border-white bg-transparent text-white hover:bg-white hover:text-club"
-          >
+          <ButtonLink to={`/c/${handle}`} variant="outline">
             Ver mi perfil público
           </ButtonLink>
         }
@@ -68,7 +69,7 @@ export function CreatorDashboardPage() {
         <div
           role="tablist"
           aria-label="Secciones del panel"
-          className="flex gap-6 border-b-[3px] border-ink"
+          className="flex gap-6 border-b border-line"
         >
           {TABS.map((t) => (
             <button
@@ -83,7 +84,7 @@ export function CreatorDashboardPage() {
               onClick={() => {
                 select(t.id);
               }}
-              className="-mb-[3px] border-b-[6px] border-transparent pt-2 pb-2.5 text-lg font-bold text-ink-soft hover:text-ink aria-selected:border-club aria-selected:text-ink"
+              className="-mb-px border-b-2 border-transparent pt-2 pb-2.5 text-lg font-bold text-ink-soft hover:text-ink aria-selected:border-neon aria-selected:text-ink"
             >
               {t.label}
             </button>
@@ -95,15 +96,15 @@ export function CreatorDashboardPage() {
           aria-labelledby={`${baseId}-${tab}-tab`}
           className="mt-8 space-y-12"
         >
-          {tab === 'fotos' ? (
+          {tab === 'fotos' && (
             <>
               <SalesSummary />
               <UploadPanel />
               <MyPhotosSheet />
             </>
-          ) : (
-            <ProfileEditor handle={handle} />
           )}
+          {tab === 'eventos' && <AlbumsPanel />}
+          {tab === 'perfil' && <ProfileEditor handle={handle} />}
         </div>
       </Container>
     </>

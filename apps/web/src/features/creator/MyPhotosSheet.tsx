@@ -3,7 +3,7 @@ import { Eye, EyeOff, ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import { type SubmitEvent, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
-import { Segmented, TextArea, TextField } from '../../components/ui/Field';
+import { Segmented, SelectField, TextArea, TextField } from '../../components/ui/Field';
 import { Notice } from '../../components/ui/Notice';
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States';
 import { PriceTicket } from '../../components/ui/Ticket';
@@ -12,6 +12,7 @@ import { errorMessage } from '../../lib/api-client';
 import type { FieldErrors } from '../../lib/forms';
 import { useDeleteImage, useMyImages, useOpenOriginal, useUpdateImage } from '../images/use-images';
 import { buildImageUpdate } from './image-edit';
+import { useMyAlbums } from '../albums/use-albums';
 
 const STATUS: Record<ImageStatus, { label: string; className: string }> = {
   PUBLISHED: { label: 'Publicada', className: 'bg-ok-soft text-ok' },
@@ -58,7 +59,7 @@ export function MyPhotosSheet() {
           {items.length} en total · {published} publicadas
         </p>
       </div>
-      <ul className="border-t-[3px] border-ink">
+      <ul className="border-t border-line">
         {items.map((image) => (
           <SheetRow
             key={image.id}
@@ -106,7 +107,7 @@ function SheetRow({
   const error = update.error ?? original.error;
 
   return (
-    <li className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-4 gap-y-3 border-b-2 border-rule py-4 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-center">
+    <li className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-4 gap-y-3 border-b border-rule py-4 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-center">
       <img
         src={image.thumbUrl}
         alt=""
@@ -219,6 +220,8 @@ function EditForm({ image, onClose }: { image: CreatorImage; onClose: () => void
   const toast = useToast();
   const [pricing, setPricing] = useState<'free' | 'paid'>(image.isPaid ? 'paid' : 'free');
   const [description, setDescription] = useState(image.description ?? '');
+  const albums = useMyAlbums().data?.items ?? [];
+  const [albumId, setAlbumId] = useState(image.albumId ?? '');
   const [errors, setErrors] = useState<FieldErrors>({});
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -232,6 +235,8 @@ function EditForm({ image, onClose }: { image: CreatorImage; onClose: () => void
     });
     setErrors(result.ok ? {} : result.errors);
     if (!result.ok) return;
+    // Cambio de evento: va junto con el resto de la edición.
+    if (albumId !== (image.albumId ?? '')) result.input.albumId = albumId || null;
     if (Object.keys(result.input).length === 0) {
       onClose();
       return;
@@ -263,6 +268,16 @@ function EditForm({ image, onClose }: { image: CreatorImage; onClose: () => void
         defaultValue={image.title}
         maxLength={120}
         error={errors.title}
+      />
+      <SelectField
+        name="albumId"
+        label="Evento"
+        value={albumId}
+        options={[
+          ...albums.map((a) => ({ value: a.id, label: a.title })),
+          { value: '', label: 'Sin evento' },
+        ]}
+        onChange={setAlbumId}
       />
       <TextArea
         name="description"

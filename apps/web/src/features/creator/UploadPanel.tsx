@@ -2,11 +2,12 @@ import { createImageFieldsSchema } from '@app/shared';
 import { ImageUp } from 'lucide-react';
 import { type DragEvent, type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
-import { Segmented, TextArea, TextField } from '../../components/ui/Field';
+import { Segmented, SelectField, TextArea, TextField } from '../../components/ui/Field';
 import { Notice } from '../../components/ui/Notice';
 import { useToast } from '../../components/ui/toast-context';
 import { errorMessage } from '../../lib/api-client';
 import { type FieldErrors, parseValues } from '../../lib/forms';
+import { useMyAlbums } from '../albums/use-albums';
 import { useUploadImage } from '../images/use-images';
 import { MAX_UPLOAD_MB, titleFromFilename, validateImageFile } from './upload-file';
 
@@ -18,6 +19,8 @@ const PRICING_OPTIONS = [
 
 /** Subir una foto: arrastrar y soltar (o elegir), vista previa, título, precio y publicar. */
 export function UploadPanel() {
+  // Los eventos se piden de entrada: cuando se elige un archivo, el selector ya los tiene.
+  useMyAlbums();
   const [chosen, setChosen] = useState<{ file: File; preview: string } | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
 
@@ -91,14 +94,14 @@ function DropZone({
           setDragging(false);
         }}
         onDrop={onDrop}
-        className={`flex cursor-pointer flex-col items-center justify-center gap-3 border-[3px] border-dashed px-6 py-12 text-center has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-club ${dragging ? 'border-club bg-club-soft' : 'border-ink hover:bg-paper-sunken'}`}
+        className={`flex cursor-pointer flex-col items-center justify-center gap-3 border border-dashed px-6 py-12 text-center has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-club ${dragging ? 'border-club bg-club-soft' : 'border-line hover:bg-paper-sunken'}`}
       >
         <ImageUp aria-hidden className="size-10" strokeWidth={1.5} />
         <span className="text-3xl display sm:text-4xl">
           {dragging ? 'Soltala acá' : 'Arrastrá una foto acá'}
         </span>
         <span className="text-ink-soft">
-          o <span className="font-semibold text-club underline">elegí un archivo</span> · JPG, PNG o
+          o <span className="font-semibold text-neon underline">elegí un archivo</span> · JPG, PNG o
           WebP, hasta {MAX_UPLOAD_MB} MB
         </span>
         <input
@@ -117,6 +120,9 @@ function DropZone({
   );
 }
 
+/** El último evento elegido queda seleccionado para la próxima foto (se suben en tandas). */
+let lastAlbumId = '';
+
 function UploadForm({
   file,
   preview,
@@ -129,6 +135,14 @@ function UploadForm({
   const upload = useUploadImage();
   const toast = useToast();
   const [pricing, setPricing] = useState<Pricing>('free');
+  const albums = useMyAlbums().data?.items ?? [];
+  const [albumId, setAlbumId] = useState(() =>
+    albums.some((a) => a.id === lastAlbumId) ? lastAlbumId : (albums[0]?.id ?? ''),
+  );
+  const albumOptions = [
+    ...albums.map((a) => ({ value: a.id, label: a.title })),
+    { value: '', label: 'Sin evento' },
+  ];
   const [errors, setErrors] = useState<FieldErrors>({});
   const sizeMb = (file.size / (1024 * 1024)).toFixed(1).replace('.', ',');
 
@@ -144,6 +158,7 @@ function UploadForm({
     if (!parsed.ok) return;
 
     form.set('file', file);
+    lastAlbumId = albumId;
     upload.mutate(form, {
       onSuccess: ({ image }) => {
         toast({ message: `“${image.title}” ya está publicada.` });
@@ -156,13 +171,13 @@ function UploadForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="grid gap-6 border-[3px] border-ink p-4 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
+      className="grid gap-6 rounded-card border border-line bg-paper-raised p-4 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
     >
       <figure className="space-y-2">
         <img
           src={preview}
           alt="Vista previa de la foto elegida"
-          className="max-h-80 w-full bg-paper-sunken object-contain"
+          className="max-h-80 w-full rounded-xl bg-paper-sunken object-contain"
         />
         <figcaption className="flex items-center justify-between gap-3 text-sm text-ink-soft">
           <span className="truncate">{file.name}</span>
@@ -176,6 +191,13 @@ function UploadForm({
           defaultValue={titleFromFilename(file.name)}
           maxLength={120}
           error={errors.title}
+        />
+        <SelectField
+          name="albumId"
+          label="Evento"
+          value={albumId}
+          options={albumOptions}
+          onChange={setAlbumId}
         />
         <TextArea
           name="description"
