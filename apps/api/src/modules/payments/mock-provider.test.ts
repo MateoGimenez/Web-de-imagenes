@@ -6,15 +6,15 @@ import { InvalidWebhookError } from './payment-provider.js';
 const NOW = 1_800_000_000;
 const options = { secret: 's'.repeat(32), appUrl: 'http://localhost:5173', toleranceSeconds: 300 };
 const provider = createMockProvider({ ...options, now: () => NOW });
-const purchase = { id: randomUUID(), priceCents: 1500, currency: 'ARS' };
+const order = { id: randomUUID(), totalCents: 1500, currency: 'ARS' };
 
 describe('MockPaymentProvider', () => {
   it('acepta un webhook bien firmado y lo traduce a un evento', async () => {
-    const payload = mockPaymentPayload(purchase, 'approved');
+    const payload = mockPaymentPayload(order, 'approved');
     const event = await provider.parseWebhook(provider.buildWebhook(payload));
     expect(event).toEqual({
       kind: 'approved',
-      purchaseId: purchase.id,
+      orderId: order.id,
       providerPaymentId: payload.data.paymentId,
       amountCents: 1500,
       currency: 'ARS',
@@ -22,7 +22,7 @@ describe('MockPaymentProvider', () => {
   });
 
   it('rechaza un cuerpo modificado después de firmar', async () => {
-    const request = provider.buildWebhook(mockPaymentPayload(purchase, 'approved'));
+    const request = provider.buildWebhook(mockPaymentPayload(order, 'approved'));
     const tampered = request.rawBody.toString().replace('1500', '999999');
     await expect(
       provider.parseWebhook({ ...request, rawBody: Buffer.from(tampered) }),
@@ -31,12 +31,12 @@ describe('MockPaymentProvider', () => {
 
   it('rechaza una firma hecha con otro secreto', async () => {
     const other = createMockProvider({ ...options, secret: 'x'.repeat(32), now: () => NOW });
-    const request = other.buildWebhook(mockPaymentPayload(purchase, 'approved'));
+    const request = other.buildWebhook(mockPaymentPayload(order, 'approved'));
     await expect(provider.parseWebhook(request)).rejects.toThrow('Firma inválida');
   });
 
   it('rechaza webhooks sin firma o vencidos', async () => {
-    const request = provider.buildWebhook(mockPaymentPayload(purchase, 'approved'));
+    const request = provider.buildWebhook(mockPaymentPayload(order, 'approved'));
     await expect(provider.parseWebhook({ ...request, headers: {} })).rejects.toThrow(
       InvalidWebhookError,
     );
@@ -60,8 +60,8 @@ describe('MockPaymentProvider', () => {
 
   it('rechaza contenido que no respeta el formato aunque esté firmado', async () => {
     const request = provider.buildWebhook({
-      ...mockPaymentPayload(purchase, 'approved'),
-      data: { ...mockPaymentPayload(purchase, 'approved').data, amountCents: 10.5 },
+      ...mockPaymentPayload(order, 'approved'),
+      data: { ...mockPaymentPayload(order, 'approved').data, amountCents: 10.5 },
     });
     expect(request.headers[MOCK_SIGNATURE_HEADER]).toBeTypeOf('string');
     await expect(provider.parseWebhook(request)).rejects.toThrow('Contenido inválido');
@@ -69,15 +69,15 @@ describe('MockPaymentProvider', () => {
 
   it('el checkout apunta a la página de prueba de la web', async () => {
     const session = await provider.createCheckout({
-      purchaseId: purchase.id,
-      description: '100 coins',
-      coins: 100,
-      priceCents: 1500,
+      orderId: order.id,
+      description: '1 foto',
+      items: [{ id: randomUUID(), title: 'Foto', priceCents: 1500 }],
+      totalCents: 1500,
       currency: 'ARS',
       payerEmail: 'a@b.com',
       returnUrl: 'http://localhost:5173/pagos/resultado/x',
       cancelUrl: 'http://localhost:5173/cuenta',
     });
-    expect(session.checkoutUrl).toBe(`http://localhost:5173/pagos/prueba/${purchase.id}`);
+    expect(session.checkoutUrl).toBe(`http://localhost:5173/pagos/prueba/${order.id}`);
   });
 });

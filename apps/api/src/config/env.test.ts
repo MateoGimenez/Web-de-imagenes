@@ -62,10 +62,7 @@ describe('loadEnv', () => {
     ).toThrow(/R2\/S3/);
   });
 
-  it('valida el rango de precios y la vida de las URLs firmadas (2 a 5 minutos)', () => {
-    expect(() => loadEnv({ ...validEnv, PRICE_MIN_COINS: '50', PRICE_MAX_COINS: '10' })).toThrow(
-      /PRICE_MAX_COINS/,
-    );
+  it('valida la vida de las URLs firmadas (2 a 5 minutos)', () => {
     expect(() => loadEnv({ ...validEnv, ORIGINAL_URL_TTL_SECONDS: '3600' })).toThrow(
       /ORIGINAL_URL_TTL_SECONDS/,
     );
@@ -85,15 +82,10 @@ describe('loadEnv', () => {
     ).toThrow(/MAIL_TRANSPORT/);
   });
 
-  it('comisión entera entre 0 y 100 (por defecto 20)', () => {
-    expect(loadEnv(validEnv).PLATFORM_FEE_PERCENT).toBe(20);
-    expect(loadEnv({ ...validEnv, PLATFORM_FEE_PERCENT: '0' }).PLATFORM_FEE_PERCENT).toBe(0);
-    expect(() => loadEnv({ ...validEnv, PLATFORM_FEE_PERCENT: '12.5' })).toThrow(
-      /PLATFORM_FEE_PERCENT/,
-    );
-    expect(() => loadEnv({ ...validEnv, PLATFORM_FEE_PERCENT: '101' })).toThrow(
-      /PLATFORM_FEE_PERCENT/,
-    );
+  it('moneda del sitio: ARS por defecto, código ISO de 3 letras', () => {
+    expect(loadEnv(validEnv).SITE_CURRENCY).toBe('ARS');
+    expect(loadEnv({ ...validEnv, SITE_CURRENCY: 'usd' }).SITE_CURRENCY).toBe('USD');
+    expect(() => loadEnv({ ...validEnv, SITE_CURRENCY: 'pesos' })).toThrow(/SITE_CURRENCY/);
   });
 
   it('la pasarela de prueba exige su secreto y está prohibida en producción', () => {
@@ -104,23 +96,11 @@ describe('loadEnv', () => {
     ).toThrow(/PAYMENT_PROVIDER/);
   });
 
-  it('Stripe exige su clave y el secreto del webhook, con el formato correcto', () => {
-    expect(() => loadEnv({ ...validEnv, PAYMENT_PROVIDER: 'stripe' })).toThrow(/STRIPE_SECRET_KEY/);
-    expect(() =>
-      loadEnv({
-        ...validEnv,
-        PAYMENT_PROVIDER: 'stripe',
-        STRIPE_SECRET_KEY: 'pk_test_publica',
-        STRIPE_WEBHOOK_SECRET: 'whsec_abc',
-      }),
-    ).toThrow(/STRIPE_SECRET_KEY/);
-    const env = loadEnv({
-      ...validEnv,
-      PAYMENT_PROVIDER: 'stripe',
-      STRIPE_SECRET_KEY: 'sk_test_abc',
-      STRIPE_WEBHOOK_SECRET: 'whsec_abc',
-    });
-    expect(env.PAYMENT_PROVIDER).toBe('stripe');
+  it('solo se aceptan Mercado Pago y la pasarela de prueba', () => {
+    expect(() => loadEnv({ ...validEnv, PAYMENT_PROVIDER: 'stripe' })).toThrow(/PAYMENT_PROVIDER/);
+    expect(() => loadEnv({ ...validEnv, PAYMENT_PROVIDER: 'transfer' })).toThrow(
+      /PAYMENT_PROVIDER/,
+    );
   });
 
   it('Mercado Pago exige access token y clave secreta de webhooks', () => {
@@ -148,9 +128,9 @@ describe('loadEnv', () => {
         S3_BUCKET: 'b',
         S3_ACCESS_KEY_ID: 'k',
         S3_SECRET_ACCESS_KEY: 's',
-        PAYMENT_PROVIDER: 'stripe',
-        STRIPE_SECRET_KEY: 'sk_live_abc',
-        STRIPE_WEBHOOK_SECRET: 'whsec_abc',
+        PAYMENT_PROVIDER: 'mercadopago',
+        MERCADOPAGO_ACCESS_TOKEN: 'APP_USR-1234-abcd',
+        MERCADOPAGO_WEBHOOK_SECRET: 'z'.repeat(16),
         PAYMENT_WEBHOOK_BASE_URL: 'http://ejemplo.com',
       }),
     ).toThrow(/PAYMENT_WEBHOOK_BASE_URL/);
@@ -170,9 +150,9 @@ describe('loadEnv', () => {
         S3_BUCKET: 'b',
         S3_ACCESS_KEY_ID: 'k',
         S3_SECRET_ACCESS_KEY: 's',
-        PAYMENT_PROVIDER: 'stripe',
-        STRIPE_SECRET_KEY: 'sk_live_abc',
-        STRIPE_WEBHOOK_SECRET: 'whsec_abc',
+        PAYMENT_PROVIDER: 'mercadopago',
+        MERCADOPAGO_ACCESS_TOKEN: 'APP_USR-1234-abcd',
+        MERCADOPAGO_WEBHOOK_SECRET: 'z'.repeat(16),
         RATE_LIMIT_SCALE: '10',
       }),
     ).toThrow(/RATE_LIMIT_SCALE/);

@@ -37,8 +37,8 @@ export interface CreatorServiceDeps {
   storage: ObjectStorage;
   logger: Logger;
   config: Pick<ImagesConfig, 'maxImagePixels' | 'previewUrlTtlSeconds'>;
-  /** Comisión vigente (solo se informa en el resumen de ventas; no mueve coins). */
-  platformFeePercent: number;
+  /** Moneda de las ventas (SITE_CURRENCY). */
+  currency: string;
 }
 
 const PUBLIC_PROFILE_SELECT = {
@@ -57,7 +57,7 @@ export function createCreatorService({
   storage,
   logger,
   config,
-  platformFeePercent,
+  currency,
 }: CreatorServiceDeps) {
   const sign = (key: string | null) =>
     key
@@ -147,23 +147,30 @@ export function createCreatorService({
     },
 
     /**
-     * Resumen de ventas a partir de los desbloqueos (precio y comisión guardados en cada venta).
-     * Solo lectura: no toca saldos.
+     * Resumen de ventas: sale de las fotos compradas (precio congelado en cada venta, ya con
+     * su parte del descuento). Las devueltas no cuentan: al devolverse se quitan.
      */
-    async stats(creatorId: string): Promise<CreatorStats> {
-      const totals = await prisma.unlock.aggregate({
-        where: { image: { creatorId } },
-        _count: { _all: true },
-        _sum: { priceCoins: true, feeCoins: true },
-      });
-      const grossCoins = totals._sum.priceCoins ?? 0;
-      const feeCoins = totals._sum.feeCoins ?? 0;
+    async stats(creatorId: string, now = new Date()): Promise<CreatorStats> {
+      const where = { image: { creatorId } };
+      const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      const [totals, recent, orders] = await Promise.all([
+        prisma.unlock.aggregate({ where, _count: { _all: true }, _sum: { priceCents: true } }),
+        prisma.unlock.aggregate({
+          where: { ...where, createdAt: { gte: since } },
+          _sum: { priceCents: true },
+        }),
+        prisma.unlock.findMany({
+          where: { ...where, orderId: { not: null } },
+          distinct: ['orderId'],
+          select: { orderId: true },
+        }),
+      ]);
       return {
         salesCount: totals._count._all,
-        grossCoins,
-        feeCoins,
-        netCoins: grossCoins - feeCoins,
-        feePercent: platformFeePercent,
+        ordersCount: orders.length,
+        revenueCents: totals._sum.priceCents ?? 0,
+        last30DaysCents: recent._sum.priceCents ?? 0,
+        currency,
       };
     },
 

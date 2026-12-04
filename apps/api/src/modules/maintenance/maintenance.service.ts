@@ -6,15 +6,15 @@ import type { CdnReconcileResult, PreviewCdnService } from '../images/preview-cd
 export interface MaintenanceConfig {
   /** Cada cuánto corre la limpieza dentro de la API. 0 = no corre (se usa un cron externo). */
   intervalMinutes: number;
-  /** Una compra PENDING más vieja que esto se da por abandonada (pasa a FAILED). */
-  pendingPurchaseTtlMs: number;
+  /** Un pedido PENDING más viejo que esto se da por abandonado (pasa a FAILED). */
+  pendingOrderTtlMs: number;
 }
 
 export interface MaintenanceResult {
   expiredSessions: number;
   expiredTokens: number;
   expiredRateLimits: number;
-  abandonedPurchases: number;
+  abandonedOrders: number;
   /** Fotos corregidas en el CDN de vistas previas (null si no hay CDN). */
   cdn: CdnReconcileResult | null;
 }
@@ -51,12 +51,12 @@ export function createMaintenanceService({
     const sessions = await prisma.session.deleteMany({ where: { expiresAt: { lt: now } } });
     const tokens = await prisma.authToken.deleteMany({ where: { expiresAt: { lt: now } } });
     const rateLimits = await prisma.rateLimitHit.deleteMany({ where: { resetAt: { lt: now } } });
-    // Solo cambia el estado (no mueve coins). Si después llega el aviso de pago aprobado,
-    // la compra se acredita igual: el webhook acepta compras FAILED.
-    const purchases = await prisma.coinPurchase.updateMany({
+    // Solo cambia el estado. Si después llega el aviso de pago aprobado, el pedido se paga
+    // igual: el webhook acepta pedidos FAILED.
+    const orders = await prisma.order.updateMany({
       where: {
         status: 'PENDING',
-        createdAt: { lt: new Date(now.getTime() - config.pendingPurchaseTtlMs) },
+        createdAt: { lt: new Date(now.getTime() - config.pendingOrderTtlMs) },
       },
       data: { status: 'FAILED' },
     });
@@ -65,7 +65,7 @@ export function createMaintenanceService({
       expiredSessions: sessions.count,
       expiredTokens: tokens.count,
       expiredRateLimits: rateLimits.count,
-      abandonedPurchases: purchases.count,
+      abandonedOrders: orders.count,
       cdn: await reconcileCdn(),
     };
     logger.info({ maintenance: result }, 'Limpieza periódica terminada');

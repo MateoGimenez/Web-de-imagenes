@@ -39,7 +39,7 @@ interface UploadOptions {
   filename?: string;
   title?: string;
   isPaid?: boolean;
-  priceCoins?: number;
+  priceCents?: number;
 }
 
 async function upload(agent: Agent, csrfToken: string, options: UploadOptions = {}) {
@@ -48,7 +48,7 @@ async function upload(agent: Agent, csrfToken: string, options: UploadOptions = 
     .set('X-CSRF-Token', csrfToken)
     .field('title', options.title ?? 'Atardecer')
     .field('isPaid', String(options.isPaid ?? false));
-  if (options.priceCoins !== undefined) void req.field('priceCoins', String(options.priceCoins));
+  if (options.priceCents !== undefined) void req.field('priceCents', String(options.priceCents));
   return req.attach('file', options.file ?? (await jpegWithExif()), options.filename ?? 'foto.jpg');
 }
 
@@ -96,7 +96,7 @@ describe('subida de imágenes', () => {
       width: 1200,
       height: 800,
       isPaid: false,
-      priceCoins: null,
+      priceCents: null,
       status: 'PUBLISHED',
       access: 'owner',
     });
@@ -163,33 +163,33 @@ describe('subida de imágenes', () => {
     expect(res.body.error.code).toBe('INVALID_IMAGE');
   });
 
-  it('valida el precio: obligatorio si es de pago, entero y dentro del rango', async () => {
+  it('valida el precio: de pago sin evento necesita precio propio, en centavos enteros', async () => {
     const { app, mailer } = createTestApp();
     const creator = await verifiedCreator(app, mailer);
 
     const noPrice = await upload(creator.agent, creator.csrfToken, { isPaid: true });
     const tooHigh = await upload(creator.agent, creator.csrfToken, {
       isPaid: true,
-      priceCoins: 5000,
+      priceCents: 100_000_000_01,
     });
     const decimal = await creator.agent
       .post('/api/creator/images')
       .set('X-CSRF-Token', creator.csrfToken)
       .field('title', 'x')
       .field('isPaid', 'true')
-      .field('priceCoins', '10.5')
+      .field('priceCents', '10.5')
       .attach('file', await png(), 'a.png');
     const freeIgnoresPrice = await upload(creator.agent, creator.csrfToken, {
       isPaid: false,
-      priceCoins: 50,
+      priceCents: 50,
     });
 
     expect(noPrice.status).toBe(400);
+    expect(noPrice.body.error.code).toBe('PRICE_REQUIRED');
     expect(tooHigh.status).toBe(400);
-    expect(tooHigh.body.error.code).toBe('PRICE_OUT_OF_RANGE');
     expect(decimal.status).toBe(400);
     expect(freeIgnoresPrice.status).toBe(201);
-    expect(freeIgnoresPrice.body.image.priceCoins).toBeNull();
+    expect(freeIgnoresPrice.body.image.priceCents).toBeNull();
   });
 
   it('la vista previa de una imagen de pago lleva marca de agua', async () => {
@@ -201,7 +201,7 @@ describe('subida de imágenes', () => {
     const paid = await upload(creator.agent, creator.csrfToken, {
       file,
       isPaid: true,
-      priceCoins: 10,
+      priceCents: 10,
     });
 
     const keyOf = async (id: string) =>
@@ -232,7 +232,7 @@ describe('galería pública', () => {
     const paid = await upload(creator.agent, creator.csrfToken, {
       title: 'De pago',
       isPaid: true,
-      priceCoins: 25,
+      priceCents: 25,
     });
     const hidden = await upload(creator.agent, creator.csrfToken, { title: 'Oculta' });
     await creator.agent
@@ -246,7 +246,7 @@ describe('galería pública', () => {
     expect(res.headers['cache-control']).toContain('no-store');
     const titles = res.body.items.map((i: { title: string }) => i.title);
     expect(titles).toEqual(['De pago', 'Gratis']);
-    expect(res.body.items[0]).toMatchObject({ access: 'locked', priceCoins: 25 });
+    expect(res.body.items[0]).toMatchObject({ access: 'locked', priceCents: 25 });
     expect(res.body.items[1]).toMatchObject({ access: 'free' });
 
     const raw = JSON.stringify(res.body);
@@ -310,13 +310,13 @@ describe('original (URL firmada)', () => {
     const stranger = await verifiedUser(ctx.app, ctx.mailer);
     const visitor = await createAgent(ctx.app);
     const free = await upload(creator.agent, creator.csrfToken);
-    const paid = await upload(creator.agent, creator.csrfToken, { isPaid: true, priceCoins: 30 });
+    const paid = await upload(creator.agent, creator.csrfToken, { isPaid: true, priceCents: 30 });
     const paidId = paid.body.image.id as string;
 
     // Desbloqueo cargado directo en la base (el flujo de pago es la etapa 4).
     const buyerRow = await prisma.user.findUniqueOrThrow({ where: { email: buyer.email } });
     await prisma.unlock.create({
-      data: { userId: buyerRow.id, imageId: paidId, priceCoins: 30, feeCoins: 3 },
+      data: { userId: buyerRow.id, imageId: paidId, priceCents: 30, currency: 'ARS' },
     });
     return {
       ...ctx,
@@ -434,10 +434,10 @@ describe('edición y borrado', () => {
     const res = await creator.agent
       .patch(`/api/creator/images/${id}`)
       .set('X-CSRF-Token', creator.csrfToken)
-      .send({ isPaid: true, priceCoins: 40 });
+      .send({ isPaid: true, priceCents: 40 });
 
     expect(res.status).toBe(200);
-    expect(res.body.image).toMatchObject({ isPaid: true, priceCoins: 40 });
+    expect(res.body.image).toMatchObject({ isPaid: true, priceCents: 40 });
     const after = await prisma.image.findUniqueOrThrow({ where: { id } });
     expect(after.previewKey).not.toBe(before.previewKey);
     expect(after.thumbKey).not.toBe(before.thumbKey);
@@ -449,7 +449,7 @@ describe('edición y borrado', () => {
     const { app, mailer } = createTestApp();
     const creator = await verifiedCreator(app, mailer);
     const freeId = (await upload(creator.agent, creator.csrfToken)).body.image.id as string;
-    const paidId = (await upload(creator.agent, creator.csrfToken, { isPaid: true, priceCoins: 9 }))
+    const paidId = (await upload(creator.agent, creator.csrfToken, { isPaid: true, priceCents: 9 }))
       .body.image.id as string;
 
     const withoutPrice = await creator.agent
@@ -463,7 +463,7 @@ describe('edición y borrado', () => {
 
     expect(withoutPrice.status).toBe(400);
     expect(withoutPrice.body.error.code).toBe('PRICE_REQUIRED');
-    expect(toFree.body.image).toMatchObject({ isPaid: false, priceCoins: null });
+    expect(toFree.body.image).toMatchObject({ isPaid: false, priceCents: null });
   });
 
   it('un creador no puede tocar imágenes de otro', async () => {
@@ -490,12 +490,12 @@ describe('edición y borrado', () => {
     const creator = await verifiedCreator(app, mailer);
     const buyer = await verifiedUser(app, mailer);
     const lonely = (await upload(creator.agent, creator.csrfToken)).body.image.id as string;
-    const sold = (await upload(creator.agent, creator.csrfToken, { isPaid: true, priceCoins: 5 }))
+    const sold = (await upload(creator.agent, creator.csrfToken, { isPaid: true, priceCents: 5 }))
       .body.image.id as string;
     const keys = await prisma.image.findUniqueOrThrow({ where: { id: lonely } });
     const buyerRow = await prisma.user.findUniqueOrThrow({ where: { email: buyer.email } });
     await prisma.unlock.create({
-      data: { userId: buyerRow.id, imageId: sold, priceCoins: 5, feeCoins: 0 },
+      data: { userId: buyerRow.id, imageId: sold, priceCents: 5, currency: 'ARS' },
     });
 
     const deleted = await creator.agent

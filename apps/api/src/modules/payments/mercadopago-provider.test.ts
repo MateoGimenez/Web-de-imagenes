@@ -12,11 +12,11 @@ import {
 import { InvalidWebhookError, PaymentProviderError } from './payment-provider.js';
 
 const SECRET = 'clave-secreta-de-mercadopago';
-const purchaseId = randomUUID();
+const orderId = randomUUID();
 const approvedPayment = {
   id: 123456789,
   status: 'approved',
-  external_reference: purchaseId,
+  external_reference: orderId,
   transaction_amount: 1500.5,
   currency_id: 'ARS',
 };
@@ -52,7 +52,7 @@ describe('Mercado Pago: webhook', () => {
     const { mp, gateway } = provider();
     await expect(mp.parseWebhook(notification())).resolves.toEqual({
       kind: 'approved',
-      purchaseId,
+      orderId,
       providerPaymentId: '123456789',
       amountCents: 150050,
       currency: 'ARS',
@@ -112,7 +112,7 @@ describe('Mercado Pago: estados del pago', () => {
     const base = { ...approvedPayment };
     expect(mapMercadoPagoPayment({ ...base, status: 'rejected' })).toMatchObject({
       kind: 'rejected',
-      purchaseId,
+      orderId,
     });
     expect(mapMercadoPagoPayment({ ...base, status: 'refunded' })).toEqual({
       kind: 'reversed',
@@ -151,7 +151,7 @@ describe('Mercado Pago: estados del pago', () => {
 });
 
 describe('Mercado Pago: checkout', () => {
-  it('crea la preferencia con la compra como referencia y el aviso a nuestra API', async () => {
+  it('crea la preferencia con el pedido como referencia y el aviso a nuestra API', async () => {
     const gateway = fakeGateway(() => ({
       body: {
         id: 'pref-1',
@@ -165,10 +165,10 @@ describe('Mercado Pago: checkout', () => {
       fetch: gateway.fetch,
     });
     const session = await mp.createCheckout({
-      purchaseId,
-      description: 'Paquete chico',
-      coins: 100,
-      priceCents: 150050,
+      orderId,
+      description: '1 foto',
+      items: [{ id: randomUUID(), title: 'Foto 1', priceCents: 150050 }],
+      totalCents: 150050,
       currency: 'ARS',
       payerEmail: 'a@b.com',
       returnUrl: 'https://web.com/pagos/resultado/x',
@@ -182,7 +182,35 @@ describe('Mercado Pago: checkout', () => {
       notification_url: string;
     };
     expect(body.items[0]).toMatchObject({ unit_price: 1500.5, currency_id: 'ARS' });
-    expect(body.external_reference).toBe(purchaseId);
+    expect(body.external_reference).toBe(orderId);
     expect(body.notification_url).toBe('https://api.ejemplo.com/api/webhooks/payments/mercadopago');
+  });
+
+  it('con descuento cobra el pedido en una sola línea por el total exacto', async () => {
+    const gateway = fakeGateway(() => ({
+      body: { id: 'pref-2', init_point: 'https://www.mercadopago.com.ar/checkout?pref_id=pref-2' },
+    }));
+    const mp = createMercadoPagoProvider({
+      accessToken: 'TEST-123',
+      webhookSecret: SECRET,
+      notificationUrl: 'https://api.ejemplo.com/api/webhooks/payments/mercadopago',
+      fetch: gateway.fetch,
+    });
+    await mp.createCheckout({
+      orderId,
+      description: '3 fotos (10 % de descuento)',
+      items: [1, 2, 3].map((n) => ({ id: randomUUID(), title: `Foto ${String(n)}`, priceCents: 100000 })),
+      totalCents: 270000,
+      currency: 'ARS',
+      payerEmail: 'a@b.com',
+      returnUrl: 'https://web.com/pagos/resultado/x',
+      cancelUrl: 'https://web.com/cuenta',
+    });
+    const body = JSON.parse(gateway.calls[0]?.body ?? '{}') as {
+      items: { title: string; unit_price: number; quantity: number }[];
+    };
+    expect(body.items).toEqual([
+      expect.objectContaining({ title: '3 fotos (10 % de descuento)', unit_price: 2700, quantity: 1 }),
+    ]);
   });
 });

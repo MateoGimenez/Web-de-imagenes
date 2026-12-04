@@ -1,4 +1,4 @@
-import type { Tx } from '../coins/ledger.js';
+import type { Tx } from '../../lib/prisma.js';
 
 /** Acciones que quedan en el registro del admin (`admin_actions`, de solo agregar). */
 export type AdminActionName =
@@ -8,14 +8,9 @@ export type AdminActionName =
   | 'report.dismiss'
   | 'report.resolve'
   | 'creator.suspend'
-  | 'creator.reactivate'
-  | 'wallet.adjust'
-  | 'package.create'
-  | 'package.update'
-  | 'purchase.approve'
-  | 'purchase.reject';
+  | 'creator.reactivate';
 
-export type AdminTargetType = 'image' | 'report' | 'creator' | 'user' | 'package' | 'purchase';
+export type AdminTargetType = 'image' | 'report' | 'creator' | 'user';
 
 export interface AdminActionRecord {
   adminId: string;

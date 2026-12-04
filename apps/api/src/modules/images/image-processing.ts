@@ -185,3 +185,33 @@ export async function processProfileImage(
     throw new InvalidImageError('La imagen está dañada o es demasiado grande', { cause: error });
   }
 }
+
+/** Lado más largo de las fotos de la web (inicio, ingreso). */
+const SITE_IMAGE_MAX_SIDE = 2400;
+
+/**
+ * Foto que el dueño pone en la web: WebP de hasta 2400 px, sin metadatos y SIN marca de agua
+ * (es publicidad del propio sitio, se sirve pública).
+ */
+export async function processSiteImage(
+  buffer: Buffer,
+  maxPixels: number,
+): Promise<{ body: Buffer; width: number; height: number }> {
+  if (!(await detectImageType(buffer))) {
+    throw new InvalidImageError('Solo se aceptan imágenes JPG, PNG o WebP');
+  }
+  try {
+    const { data, info } = await load(buffer, maxPixels)
+      .resize({
+        width: SITE_IMAGE_MAX_SIDE,
+        height: SITE_IMAGE_MAX_SIDE,
+        fit: 'inside',
+        withoutEnlargement: true,
+      })
+      .webp({ quality: 82 })
+      .toBuffer({ resolveWithObject: true });
+    return { body: data, width: info.width, height: info.height };
+  } catch (error) {
+    throw new InvalidImageError('La imagen está dañada o es demasiado grande', { cause: error });
+  }
+}

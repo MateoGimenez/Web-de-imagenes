@@ -22,18 +22,16 @@ import { loadSession } from './middlewares/session.js';
 import { createAuthTokenService } from './modules/auth/auth-token.service.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
-import { createAdjustmentService } from './modules/admin/adjustment.service.js';
 import { adminRouter } from './modules/admin/admin.routes.js';
 import { createAdminService } from './modules/admin/admin.service.js';
 import { createModerationService } from './modules/admin/moderation.service.js';
 import { createSessionService } from './modules/auth/session.service.js';
-import { unlockRouter } from './modules/coins/unlock.routes.js';
-import { createUnlockService } from './modules/coins/unlock.service.js';
-import { coinPackagesRouter, walletRouter } from './modules/coins/wallet.routes.js';
-import { siteRouter } from './modules/site/site.routes.js';
+import { ordersRouter } from './modules/orders/orders.routes.js';
+import { createOrdersService } from './modules/orders/orders.service.js';
+import { creatorSiteRouter, siteRouter } from './modules/site/site.routes.js';
+import { createSiteService } from './modules/site/site.service.js';
 import { creatorAlbumsRouter, publicAlbumsRouter } from './modules/albums/albums.routes.js';
 import { createAlbumsService } from './modules/albums/albums.service.js';
-import { createWalletService } from './modules/coins/wallet.service.js';
 import { creatorRouter } from './modules/creators/creator.routes.js';
 import { createCreatorService } from './modules/creators/creator.service.js';
 import { createImagesService } from './modules/images/images.service.js';
@@ -86,7 +84,7 @@ export function createApp(deps: AppDeps): Express {
     storage,
     logger,
     config: config.images,
-    platformFeePercent: config.coins.platformFeePercent,
+    currency: config.site.currency,
   });
   const previewCdn = createPreviewCdnService({ prisma, storage, cdn: deps.previewCdn, logger });
   const images = createImagesService({
@@ -96,16 +94,29 @@ export function createApp(deps: AppDeps): Express {
     config: config.images,
     previewCdn,
   });
-  const albums = createAlbumsService({ prisma, urls: images.urls });
-  const wallet = createWalletService(prisma);
-  const unlocks = createUnlockService({ prisma, config: config.coins });
-  const provider = createPaymentProvider(config.payments, config.appUrl, deps.fetch);
-  const payments = createPaymentsService({ prisma, provider, logger, appUrl: config.appUrl });
-  const reports = createReportService({ prisma });
-  const admin = createAdminService({
+  const albums = createAlbumsService({ prisma, urls: images.urls, currency: config.site.currency });
+  const site = createSiteService({
     prisma,
-    platformFeePercent: config.coins.platformFeePercent,
+    storage,
+    logger,
+    site: config.site,
+    creatorSignup: config.creatorSignup,
+    maxImagePixels: config.images.maxImagePixels,
+    urlTtlSeconds: config.images.previewUrlTtlSeconds,
   });
+  const provider = createPaymentProvider(config.payments, config.appUrl, deps.fetch);
+  const payments = createPaymentsService({ prisma, provider, logger });
+  const orders = createOrdersService({
+    prisma,
+    payments,
+    site,
+    logger,
+    urls: images.urls,
+    appUrl: config.appUrl,
+    currency: config.site.currency,
+  });
+  const reports = createReportService({ prisma });
+  const admin = createAdminService({ prisma, currency: config.site.currency });
   const moderation = createModerationService({
     prisma,
     storage,
@@ -113,7 +124,6 @@ export function createApp(deps: AppDeps): Express {
     config: config.images,
     previewCdn,
   });
-  const adjustments = createAdjustmentService({ prisma });
 
   const limits = createRateLimiters(
     config.rateLimits,
@@ -146,22 +156,22 @@ export function createApp(deps: AppDeps): Express {
       stacks: deps.stackTranslator ?? noopStackTranslator,
     }),
   );
-  app.use(
-    '/api/site',
-    siteRouter({ site: config.site, creatorSignup: config.creatorSignup, prisma }),
-  );
+  app.use('/api/site', siteRouter({ site }));
   app.use('/api/auth', authRouter({ auth, sessions, config, limits }));
-  // Antes que /api/creator: si no, su requireCreator respondería por estas rutas también.
+  // Antes que /api/creator: si no, su requireCreator respondería por estas rutas también
+  // (y /api/creator/site también lo usa un admin sin perfil de fotógrafo).
   app.use('/api/creator/albums', creatorAlbumsRouter({ albums }));
+  app.use(
+    '/api/creator/site',
+    creatorSiteRouter({ site, maxUploadBytes: config.images.maxUploadBytes, limits }),
+  );
   app.use('/api/creator', creatorRouter({ creators, images, config, limits }));
   app.use('/api/albums', publicAlbumsRouter({ albums, images }));
   app.use('/api/creators', publicCreatorsRouter({ creators, images, limits, reports }));
-  app.use('/api/images', unlockRouter({ unlocks, limits }));
   app.use('/api/images', publicImagesRouter({ creators, images, limits, reports }));
   app.use('/api/unlocks', myUnlocksRouter({ images }));
-  app.use('/api/wallet', walletRouter({ wallet, payments, limits }));
-  app.use('/api/coin-packages', coinPackagesRouter(payments));
-  app.use('/api/admin', adminRouter({ admin, moderation, adjustments, wallet, payments, limits }));
+  app.use('/api/orders', ordersRouter({ orders, limits }));
+  app.use('/api/admin', adminRouter({ admin, moderation, limits }));
   if (deps.localStorage) app.use(LOCAL_STORAGE_ROUTE, localStorageRouter(deps.localStorage));
 
   app.use(notFoundHandler);

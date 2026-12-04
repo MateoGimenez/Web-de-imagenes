@@ -85,24 +85,21 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     passwordResetTtlMs: 60 * 60 * 1000,
     rateLimits: generousLimits(),
     creatorSignup: 'open',
-    site: { whatsappNumber: null, transfer: null },
+    site: { whatsappNumber: null, currency: 'ARS' },
     images: {
       maxUploadBytes: 2 * 1024 * 1024,
       maxImagePixels: 50_000_000,
-      priceMinCoins: 1,
-      priceMaxCoins: 1000,
       originalUrlTtlSeconds: 120,
       previewUrlTtlSeconds: 300,
       previewStyle: 'watermark',
     },
-    coins: { platformFeePercent: 20 },
     payments: {
       provider: 'mock',
       webhookSecret: TEST_WEBHOOK_SECRET,
       webhookToleranceSeconds: 300,
       webhookBaseUrl: 'https://api.ejemplo.com',
     },
-    maintenance: { intervalMinutes: 0, pendingPurchaseTtlMs: 24 * 60 * 60 * 1000 },
+    maintenance: { intervalMinutes: 0, pendingOrderTtlMs: 24 * 60 * 60 * 1000 },
     ...overrides,
   };
 }

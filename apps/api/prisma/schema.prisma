@@ -1,6 +1,6 @@
 // Modelo de datos de la plataforma.
 // Convenciones: tablas y columnas en snake_case en Postgres, camelCase en TypeScript.
-// Las coins y los montos de dinero son SIEMPRE enteros (Int). Nunca float.
+// Los montos de dinero son SIEMPRE enteros en centavos (Int). Nunca float.
 // Restricciones que Prisma no sabe expresar (CHECK, triggers) están en las migraciones SQL.
 
 generator client {
@@ -25,22 +25,12 @@ enum ImageStatus {
   REMOVED // retirada por moderación
 }
 
-enum CoinTransactionType {
-  PURCHASE // compra de coins acreditada por webhook
-  UNLOCK_SPEND // usuario gasta coins al desbloquear
-  UNLOCK_EARN // creador recibe coins (precio - comisión)
-  FEE // comisión de la plataforma
-  REFUND
-  ADJUSTMENT // ajuste manual de un admin (con nota y autor)
-  PAYOUT // retiro del creador (PENDIENTE de definir con el cliente)
-  PURCHASE_REVERSAL // se quitan coins porque la compra se devolvió o tuvo contracargo
-}
-
-enum CoinPurchaseStatus {
-  PENDING
-  PAID
-  FAILED
-  REFUNDED
+// Estado de un pedido (las fotos que se pagan juntas en un solo cobro).
+enum OrderStatus {
+  PENDING // creado, esperando el aviso de la pasarela
+  PAID // pago aprobado: las fotos ya son del comprador
+  FAILED // rechazado, cancelado o abandonado
+  REFUNDED // devuelto o con contracargo: se le quitaron las fotos
 }
 
 enum AuthTokenType {
@@ -63,16 +53,14 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  creatorProfile     CreatorProfile?
-  wallet             Wallet?
-  sessions           Session[]
-  authTokens         AuthToken[]
-  unlocks            Unlock[]
-  coinPurchases      CoinPurchase[]
-  reportsFiled       Report[]          @relation("ReportReporter")
-  reportsResolved    Report[]          @relation("ReportResolver")
-  adjustmentsCreated CoinTransaction[] @relation("TransactionCreatedBy")
-  adminActions       AdminAction[]
+  creatorProfile  CreatorProfile?
+  sessions        Session[]
+  authTokens      AuthToken[]
+  unlocks         Unlock[]
+  orders          Order[]
+  reportsFiled    Report[]        @relation("ReportReporter")
+  reportsResolved Report[]        @relation("ReportResolver")
+  adminActions    AdminAction[]
 
   @@map("users")
 }
@@ -142,6 +130,9 @@ model Album {
   // Foto de portada elegida por el fotógrafo; si no hay, se usa la más nueva del álbum.
   coverImageId String?   @unique @map("cover_image_id") @db.Uuid
   isVisible    Boolean   @default(true) @map("is_visible")
+  // Precio de cada foto de pago del evento, en centavos (moneda del sitio). Una foto puede
+  // tener precio propio (images.price_cents). null = sin precio de evento.
+  priceCents   Int?      @map("price_cents")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
@@ -173,128 +164,117 @@ model Image {
   height        Int?
   sizeBytes     Int         @map("size_bytes")
   isPaid        Boolean     @default(false) @map("is_paid")
-  priceCoins    Int?        @map("price_coins") // obligatorio y > 0 si is_paid (CHECK en SQL)
+  // Precio PROPIO en centavos (solo fotos de pago; CHECK en SQL). null = usa el de su evento.
+  priceCents    Int?        @map("price_cents")
   albumId       String?     @map("album_id") @db.Uuid
   status        ImageStatus @default(PROCESSING)
   publishedAt   DateTime?   @map("published_at")
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
 
-  creator      CreatorProfile    @relation(fields: [creatorId], references: [id], onDelete: Restrict)
-  album        Album?            @relation("AlbumImages", fields: [albumId], references: [id], onDelete: SetNull)
-  coverOf      Album?            @relation("AlbumCover")
-  unlocks      Unlock[]
-  transactions CoinTransaction[]
-  reports      Report[]
+  creator CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Restrict)
+  album   Album?         @relation("AlbumImages", fields: [albumId], references: [id], onDelete: SetNull)
+  coverOf Album?         @relation("AlbumCover")
+  unlocks Unlock[]
+  reports Report[]
 
   @@index([creatorId, status, createdAt(sort: Desc)])
   @@index([albumId, status, createdAt(sort: Desc)])
   @@map("images")
 }
 
-model Wallet {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  userId       String   @unique @map("user_id") @db.Uuid
-  balanceCoins Int      @default(0) @map("balance_coins") // CHECK >= 0 en SQL
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-
-  user         User              @relation(fields: [userId], references: [id], onDelete: Restrict)
-  transactions CoinTransaction[]
-
-  @@map("wallets")
-}
-
-// Libro contable INMUTABLE: un trigger en SQL impide UPDATE y DELETE.
-// Para corregir un error se agrega un movimiento nuevo (REFUND o ADJUSTMENT), nunca se edita.
-model CoinTransaction {
-  id             String              @id @default(uuid(7)) @db.Uuid
-  walletId       String              @map("wallet_id") @db.Uuid
-  type           CoinTransactionType
-  amount         Int // positivo = entra a la wallet, negativo = sale. Nunca 0.
-  balanceAfter   Int                 @map("balance_after") // saldo resultante, para auditoría
-  imageId        String?             @map("image_id") @db.Uuid
-  unlockId       String?             @map("unlock_id") @db.Uuid
-  coinPurchaseId String?             @map("coin_purchase_id") @db.Uuid
-  createdById    String?             @map("created_by_id") @db.Uuid // admin que hizo un ADJUSTMENT
-  note           String?
-  // Clave que manda el panel de admin con cada ajuste: un doble clic no ajusta dos veces.
-  idempotencyKey String?             @unique @map("idempotency_key") @db.Uuid
-  createdAt      DateTime            @default(now()) @map("created_at")
-
-  wallet       Wallet        @relation(fields: [walletId], references: [id], onDelete: Restrict)
-  image        Image?        @relation(fields: [imageId], references: [id], onDelete: Restrict)
-  unlock       Unlock?       @relation(fields: [unlockId], references: [id], onDelete: Restrict)
-  coinPurchase CoinPurchase? @relation(fields: [coinPurchaseId], references: [id], onDelete: Restrict)
-  createdBy    User?         @relation("TransactionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-
-  @@index([walletId, createdAt(sort: Desc)])
-  @@map("coin_transactions")
-}
-
+// Una foto comprada: da acceso al original. Se crea cuando se aprueba el pago de su pedido y se
+// borra si ese pago se devuelve.
 model Unlock {
   id         String   @id @default(uuid(7)) @db.Uuid
   userId     String   @map("user_id") @db.Uuid
   imageId    String   @map("image_id") @db.Uuid
-  priceCoins Int      @map("price_coins") // precio pagado (foto del momento)
-  feeCoins   Int      @map("fee_coins") // comisión cobrada
+  orderId    String?  @map("order_id") @db.Uuid
+  priceCents Int      @map("price_cents") // lo que pagó por esta foto (congelado)
+  currency   String   @db.Char(3)
   createdAt  DateTime @default(now()) @map("created_at")
 
-  user         User              @relation(fields: [userId], references: [id], onDelete: Restrict)
-  image        Image             @relation(fields: [imageId], references: [id], onDelete: Restrict)
-  transactions CoinTransaction[]
+  user  User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  image Image  @relation(fields: [imageId], references: [id], onDelete: Restrict)
+  order Order? @relation(fields: [orderId], references: [id], onDelete: Restrict)
 
-  // Idempotencia: un usuario desbloquea cada imagen una sola vez.
+  // Idempotencia: un usuario compra cada foto una sola vez.
   @@unique([userId, imageId])
   @@index([imageId])
+  @@index([orderId])
   @@map("unlocks")
 }
 
-model CoinPackage {
-  id         String   @id @default(uuid(7)) @db.Uuid
-  name       String
-  coins      Int
-  priceCents Int      @map("price_cents") // precio en centavos (entero)
-  currency   String   @db.Char(3) // ISO 4217, p. ej. ARS, USD
-  isActive   Boolean  @default(true) @map("is_active")
-  sortOrder  Int      @default(0) @map("sort_order")
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+// Pedido: las fotos del carrito que se pagan juntas en un solo cobro de Mercado Pago.
+// Precios y descuento quedan congelados al crearlo.
+model Order {
+  id                String      @id @default(uuid(7)) @db.Uuid
+  userId            String      @map("user_id") @db.Uuid
+  provider          String // mercadopago | mock
+  // Único: el mismo pago de la pasarela nunca paga dos pedidos.
+  providerPaymentId String?     @unique @map("provider_payment_id")
+  status            OrderStatus @default(PENDING)
+  subtotalCents     Int         @map("subtotal_cents")
+  discountPercent   Int         @default(0) @map("discount_percent")
+  discountCents     Int         @default(0) @map("discount_cents")
+  totalCents        Int         @map("total_cents")
+  currency          String      @db.Char(3)
+  paidAt            DateTime?   @map("paid_at")
+  refundedAt        DateTime?   @map("refunded_at")
+  // Devolución parcial: total devuelto por la pasarela (no quita fotos, queda para revisión).
+  refundedCents     Int         @default(0) @map("refunded_cents")
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
 
-  purchases CoinPurchase[]
-
-  @@map("coin_packages")
-}
-
-model CoinPurchase {
-  id                String             @id @default(uuid(7)) @db.Uuid
-  userId            String             @map("user_id") @db.Uuid
-  packageId         String?            @map("package_id") @db.Uuid
-  provider          String // mock | mercadopago | stripe
-  // Único: el mismo pago del proveedor nunca se acredita dos veces.
-  providerPaymentId String?            @unique @map("provider_payment_id")
-  coins             Int
-  priceCents        Int                @map("price_cents")
-  currency          String             @db.Char(3)
-  status            CoinPurchaseStatus @default(PENDING)
-  paidAt            DateTime?          @map("paid_at")
-  // Devolución o contracargo: cuándo se revirtió y cuántas coins NO se pudieron
-  // descontar porque el usuario ya las había gastado (queda para revisión).
-  refundedAt        DateTime?          @map("refunded_at")
-  unrecoveredCoins  Int                @default(0) @map("unrecovered_coins")
-  // Devolución parcial: total devuelto por la pasarela (no quita coins, queda para revisión).
-  refundedCents     Int                @default(0) @map("refunded_cents")
-  // Contracargo ganado después de revertir la compra: hay coins para devolver a mano.
-  disputeWonAt      DateTime?          @map("dispute_won_at")
-  createdAt         DateTime           @default(now()) @map("created_at")
-  updatedAt         DateTime           @updatedAt @map("updated_at")
-
-  user         User              @relation(fields: [userId], references: [id], onDelete: Restrict)
-  package      CoinPackage?      @relation(fields: [packageId], references: [id], onDelete: SetNull)
-  transactions CoinTransaction[]
+  user    User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items   OrderItem[]
+  unlocks Unlock[]
 
   @@index([userId, createdAt(sort: Desc)])
-  @@map("coin_purchases")
+  @@index([status, createdAt(sort: Desc)])
+  @@map("orders")
+}
+
+// Una foto de un pedido. Sin FK a images a propósito: el pedido es un comprobante y tiene que
+// sobrevivir aunque la foto se borre después (por eso guarda su título).
+model OrderItem {
+  id         String @id @default(uuid(7)) @db.Uuid
+  orderId    String @map("order_id") @db.Uuid
+  imageId    String @map("image_id") @db.Uuid
+  title      String
+  priceCents Int    @map("price_cents")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, imageId])
+  @@index([imageId])
+  @@map("order_items")
+}
+
+// Ajustes del sitio que edita el dueño desde el panel. Una sola fila (id = 1, CHECK en SQL).
+model SiteSettings {
+  id            Int      @id @default(1)
+  // Descuentos por cantidad: [{ minPhotos, percent }], validados con discountTiersSchema.
+  discountTiers Json     @default("[]") @map("discount_tiers")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("site_settings")
+}
+
+// Fotos de la web (inicio, ingreso) que el dueño elige desde el panel. Públicas, sin marca.
+model SiteImage {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  slot       String // wall | coverage | sport | auth (CHECK en SQL)
+  storageKey String   @unique @map("storage_key")
+  alt        String   @default("")
+  label      String?
+  sortOrder  Int      @default(0) @map("sort_order")
+  width      Int?
+  height     Int?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([slot, sortOrder])
+  @@map("site_images")
 }
 
 model Report {
@@ -316,13 +296,13 @@ model Report {
   @@map("reports")
 }
 
-// Registro de lo que hace un admin (moderación, suspensiones, paquetes, ajustes).
-// Como el libro contable, es de solo agregar: un trigger en SQL impide UPDATE y DELETE.
+// Registro de lo que hace un admin (moderación, suspensiones).
+// Es de solo agregar: un trigger en SQL impide UPDATE y DELETE.
 model AdminAction {
   id         String   @id @default(uuid(7)) @db.Uuid
   adminId    String   @map("admin_id") @db.Uuid
-  action     String // p. ej. image.remove, creator.suspend, package.update, wallet.adjust
-  targetType String   @map("target_type") // image | creator | user | package | report | purchase
+  action     String // p. ej. image.remove, creator.suspend
+  targetType String   @map("target_type") // image | creator | user | report
   targetId   String   @map("target_id") @db.Uuid
   note       String?
   createdAt  DateTime @default(now()) @map("created_at")

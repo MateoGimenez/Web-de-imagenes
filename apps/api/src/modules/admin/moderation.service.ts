@@ -18,7 +18,8 @@ import type { Logger } from '../../lib/logger.js';
 import type { ObjectStorage } from '../../lib/storage/object-storage.js';
 import type { AuthUser } from '../auth/auth-context.js';
 import type { PreviewCdnService } from '../images/preview-cdn.service.js';
-import type { Tx } from '../coins/ledger.js';
+import type { Tx } from '../../lib/prisma.js';
+import { effectivePrice } from '../images/pricing.js';
 import { recordAction } from './admin-actions.js';
 
 const notFound = (what = 'Imagen') => new HttpError(404, 'NOT_FOUND', `${what} no encontrada`);
@@ -97,7 +98,8 @@ export function createModerationService({
           title: true,
           status: true,
           isPaid: true,
-          priceCoins: true,
+          priceCents: true,
+          album: { select: { priceCents: true } },
           thumbKey: true,
           createdAt: true,
           creator: { select: { id: true, handle: true, displayName: true, isActive: true } },
@@ -111,7 +113,7 @@ export function createModerationService({
           title: row.title,
           status: row.status,
           isPaid: row.isPaid,
-          priceCoins: row.priceCoins,
+          priceCents: effectivePrice(row),
           thumbUrl: await thumb(row.thumbKey),
           createdAt: row.createdAt.toISOString(),
           creator: row.creator,

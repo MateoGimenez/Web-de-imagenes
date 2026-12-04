@@ -3,7 +3,7 @@
  * no corre. Lo usa e2e/support/fixtures.ts.
  *   admin <email>                          convierte la cuenta en ADMIN
  *   devolucion-parcial <email> <centavos>  la pasarela de prueba avisa una devolución parcial
- *                                          de la última compra acreditada (webhook firmado)
+ *                                          del último pedido pagado (webhook firmado)
  */
 import { randomUUID } from 'node:crypto';
 import { emailSchema } from '@app/shared';
@@ -28,17 +28,17 @@ async function partialRefund(refundedCents: number): Promise<void> {
   const config = buildAppConfig(env);
   const provider = createPaymentProvider(config.payments, config.appUrl);
   if (!isMockProvider(provider)) throw new Error('Necesita PAYMENT_PROVIDER=mock');
-  const purchase = await prisma.coinPurchase.findFirstOrThrow({
+  const order = await prisma.order.findFirstOrThrow({
     where: { user: { email }, status: 'PAID', provider: 'mock', providerPaymentId: { not: null } },
     orderBy: { createdAt: 'desc' },
   });
-  const payments = createPaymentsService({ prisma, provider, logger, appUrl: config.appUrl });
+  const payments = createPaymentsService({ prisma, provider, logger });
   // El mismo camino que un aviso real: firma, verificación y reglas de devolución parcial.
   const outcome = await payments.handleWebhook(
     provider.buildWebhook({
       id: `evt_${randomUUID()}`,
       type: 'payment.partially_refunded',
-      data: { paymentId: purchase.providerPaymentId ?? '', refundedCents },
+      data: { paymentId: order.providerPaymentId ?? '', refundedCents },
     }),
   );
   if (outcome !== 'partial_refund_recorded') throw new Error(`Resultado inesperado: ${outcome}`);

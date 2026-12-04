@@ -17,7 +17,7 @@ import { type FetchFn, parseSignatureHeader, requestJson } from './provider-http
  * - Se crea una "preferencia" y el usuario paga en la página de Mercado Pago.
  * - Mercado Pago avisa por webhook con `x-signature: ts=<ts>,v1=<hmac>`, donde
  *   hmac = HMAC-SHA256(clave secreta, `id:<data.id>;request-id:<x-request-id>;ts:<ts>;`) en hex.
- * - El aviso solo trae el id del pago: el estado, el monto y la compra se consultan a la API
+ * - El aviso solo trae el id del pago: el estado, el monto y el pedido se consultan a la API
  *   de Mercado Pago con el access token. Por eso un aviso repetido o viejo no es peligroso:
  *   lo que vale es lo que responde la API en ese momento (no se aplica tolerancia de tiempo).
  */
@@ -29,7 +29,7 @@ const MP_API = 'https://api.mercadopago.com';
 export interface MercadoPagoProviderOptions {
   accessToken: string;
   webhookSecret: string;
-  /** URL pública a la que Mercado Pago manda los avisos de cada compra. */
+  /** URL pública a la que Mercado Pago manda los avisos de cada pedido. */
   notificationUrl: string;
   fetch?: FetchFn;
 }
@@ -103,17 +103,17 @@ export function toCents(amount: number): number | undefined {
 /** Traduce el estado de un pago de Mercado Pago a nuestro evento. */
 export function mapMercadoPagoPayment(payment: MercadoPagoPayment): PaymentEvent {
   const providerPaymentId = String(payment.id);
-  const purchaseId = z.uuid().safeParse(payment.external_reference);
+  const orderId = z.uuid().safeParse(payment.external_reference);
   switch (payment.status) {
     case 'approved': {
       const amountCents = toCents(payment.transaction_amount);
-      if (!purchaseId.success || amountCents === undefined) {
-        return { kind: 'ignored', reason: 'pago sin compra asociada o monto inválido' };
+      if (!orderId.success || amountCents === undefined) {
+        return { kind: 'ignored', reason: 'pago sin pedido asociado o monto inválido' };
       }
       const refundedCents = toCents(payment.transaction_amount_refunded ?? 0);
       return {
         kind: 'approved',
-        purchaseId: purchaseId.data,
+        orderId: orderId.data,
         providerPaymentId,
         amountCents,
         currency: payment.currency_id.toUpperCase(),
@@ -122,8 +122,8 @@ export function mapMercadoPagoPayment(payment: MercadoPagoPayment): PaymentEvent
     }
     case 'rejected':
     case 'cancelled':
-      if (!purchaseId.success) return { kind: 'ignored', reason: 'pago sin compra asociada' };
-      return { kind: 'rejected', purchaseId: purchaseId.data, providerPaymentId };
+      if (!orderId.success) return { kind: 'ignored', reason: 'pago sin pedido asociado' };
+      return { kind: 'rejected', orderId: orderId.data, providerPaymentId };
     case 'refunded':
       return { kind: 'reversed', providerPaymentId, reason: 'refund' };
     case 'charged_back':
@@ -154,18 +154,32 @@ export function createMercadoPagoProvider(options: MercadoPagoProviderOptions): 
     name: 'mercadopago',
 
     async createCheckout(request: CheckoutRequest): Promise<CheckoutSession> {
+      const currency = request.currency.toUpperCase();
+      const subtotal = request.items.reduce((sum, item) => sum + item.priceCents, 0);
+      // Sin descuento, una línea por foto. Con descuento, una sola línea con el total: así lo
+      // que cobra Mercado Pago es exactamente el total del pedido (sin redondeos por línea).
+      const items =
+        subtotal === request.totalCents
+          ? request.items.map((item) => ({
+              id: item.id,
+              title: item.title.slice(0, 250),
+              quantity: 1,
+              // Mercado Pago usa montos decimales; el nuestro está en centavos enteros.
+              unit_price: item.priceCents / 100,
+              currency_id: currency,
+            }))
+          : [
+              {
+                id: request.orderId,
+                title: request.description.slice(0, 250),
+                quantity: 1,
+                unit_price: request.totalCents / 100,
+                currency_id: currency,
+              },
+            ];
       const body = {
-        items: [
-          {
-            id: request.purchaseId,
-            title: request.description,
-            quantity: 1,
-            // Mercado Pago usa montos decimales; el nuestro está en centavos enteros.
-            unit_price: request.priceCents / 100,
-            currency_id: request.currency.toUpperCase(),
-          },
-        ],
-        external_reference: request.purchaseId,
+        items,
+        external_reference: request.orderId,
         payer: { email: request.payerEmail },
         back_urls: {
           success: request.returnUrl,
@@ -174,7 +188,7 @@ export function createMercadoPagoProvider(options: MercadoPagoProviderOptions): 
         },
         auto_return: 'approved',
         notification_url: options.notificationUrl,
-        metadata: { purchase_id: request.purchaseId },
+        metadata: { order_id: request.orderId },
       };
       const json = await requestJson(
         fetchFn,
@@ -185,7 +199,7 @@ export function createMercadoPagoProvider(options: MercadoPagoProviderOptions): 
           headers: {
             ...authHeader,
             'Content-Type': 'application/json',
-            'X-Idempotency-Key': `checkout-${request.purchaseId}`,
+            'X-Idempotency-Key': `checkout-${request.orderId}`,
           },
           body: JSON.stringify(body),
         },

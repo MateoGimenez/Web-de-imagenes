@@ -1,5 +1,6 @@
 import type { CreatorImage, ImageAccess, ImageStatus, PublicImage } from '@app/shared';
 import type { ObjectStorage } from '../../lib/storage/object-storage.js';
+import { effectivePrice } from './pricing.js';
 
 /**
  * Campos que se leen de la base para armar la respuesta pública.
@@ -11,7 +12,8 @@ export const PUBLIC_IMAGE_SELECT = {
   title: true,
   description: true,
   isPaid: true,
-  priceCoins: true,
+  priceCents: true,
+  album: { select: { priceCents: true } },
   width: true,
   height: true,
   thumbKey: true,
@@ -30,7 +32,9 @@ export interface PublicImageRow {
   title: string;
   description: string | null;
   isPaid: boolean;
-  priceCoins: number | null;
+  /** Precio propio (null = el del evento). */
+  priceCents: number | null;
+  album: { priceCents: number | null } | null;
   width: number | null;
   height: number | null;
   thumbKey: string | null;
@@ -47,7 +51,10 @@ export interface PublicImageRow {
  * Miniatura a mostrar: la limpia (sin marca de agua) solo para el creador y para quien la
  * desbloqueó; el resto ve la protegida. Las gratis no tienen limpia: su miniatura ya lo es.
  */
-export function thumbKeyFor(row: PublicImageRow, access: ImageAccess): string | null {
+export function thumbKeyFor(
+  row: Pick<PublicImageRow, 'thumbKey' | 'cleanThumbKey'>,
+  access: ImageAccess,
+): string | null {
   const canSeeClean = access === 'owner' || access === 'unlocked';
   return canSeeClean && row.cleanThumbKey ? row.cleanThumbKey : row.thumbKey;
 }
@@ -76,7 +83,12 @@ export function isOnCdn(
   );
 }
 
-function previewUrl(row: PublicImageRow, key: string, source: PreviewUrlSource): Promise<string> {
+type CdnRow = Pick<
+  PublicImageRow,
+  'cdnPreviews' | 'isPaid' | 'thumbKey' | 'previewKey' | 'cleanThumbKey'
+>;
+
+function previewUrl(row: CdnRow, key: string, source: PreviewUrlSource): Promise<string> {
   if (source.cdnBaseUrl && isOnCdn(row, key)) {
     return Promise.resolve(`${source.cdnBaseUrl}/${key}`);
   }
@@ -97,7 +109,20 @@ export function publicThumbUrl(
   source: PreviewUrlSource,
 ): Promise<string | null> {
   if (!row.thumbKey) return Promise.resolve(null);
-  return previewUrl(row as PublicImageRow, row.thumbKey, source);
+  return previewUrl(row, row.thumbKey, source);
+}
+
+/**
+ * Miniatura de una foto según quién mira: la limpia si es suya o la compró, la protegida si no.
+ * Para comprobantes y pedidos (no exige que la foto tenga vista previa).
+ */
+export function thumbUrlFor(
+  row: CdnRow,
+  access: ImageAccess,
+  source: PreviewUrlSource,
+): Promise<string | null> {
+  const key = thumbKeyFor(row, access);
+  return key ? previewUrl(row, key, source) : Promise.resolve(null);
 }
 
 export async function toPublicImage(
@@ -118,7 +143,7 @@ export async function toPublicImage(
     title: row.title,
     description: row.description,
     isPaid: row.isPaid,
-    priceCoins: row.priceCoins,
+    priceCents: effectivePrice(row),
     width: row.width,
     height: row.height,
     thumbUrl,
@@ -139,5 +164,6 @@ export async function toCreatorImage(
     status: row.status,
     sizeBytes: row.sizeBytes,
     unlockCount: row._count.unlocks,
+    customPriceCents: row.priceCents,
   };
 }

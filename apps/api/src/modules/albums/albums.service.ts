@@ -13,6 +13,8 @@ import { type PreviewUrlSource, publicThumbUrl } from '../images/image-mapper.js
 export interface AlbumsServiceDeps {
   prisma: PrismaClient;
   urls: PreviewUrlSource;
+  /** Moneda de los precios (SITE_CURRENCY). */
+  currency: string;
 }
 
 /** Campos de una foto que hacen falta para firmar su miniatura protegida. */
@@ -34,6 +36,7 @@ const ALBUM_SELECT = {
   eventDate: true,
   isVisible: true,
   coverImageId: true,
+  priceCents: true,
   creator: { select: { handle: true } },
   coverImage: { select: COVER_SELECT },
   // La más nueva publicada: portada si no se eligió una.
@@ -60,7 +63,11 @@ const slugTaken = () => conflict('SLUG_TAKEN', 'Ya hay un álbum con ese enlace'
 /** "2026-03-14" → Date a medianoche UTC (la columna es DATE, sin hora). */
 const toDate = (value: string) => new Date(`${value}T00:00:00Z`);
 
-export function createAlbumsService({ prisma, urls }: AlbumsServiceDeps) {
+/** Fotos de pago del álbum que dependen de su precio (no tienen precio propio). */
+const unpricedPaid = (albumId: string) =>
+  ({ albumId, isPaid: true, priceCents: null }) satisfies Prisma.ImageWhereInput;
+
+export function createAlbumsService({ prisma, urls, currency }: AlbumsServiceDeps) {
   async function toPublic(row: AlbumRow): Promise<PublicAlbum> {
     // La portada elegida solo cuenta si sigue publicada.
     const chosen = row.coverImage?.status === 'PUBLISHED' ? row.coverImage : null;
@@ -74,6 +81,8 @@ export function createAlbumsService({ prisma, urls }: AlbumsServiceDeps) {
       coverUrl: cover ? await publicThumbUrl(cover, urls) : null,
       imageCount: row._count.images,
       creatorHandle: row.creator.handle,
+      priceCents: row.priceCents,
+      currency,
     };
   }
 
@@ -156,6 +165,7 @@ export function createAlbumsService({ prisma, urls }: AlbumsServiceDeps) {
             title: input.title,
             description: input.description === '' ? null : (input.description ?? null),
             eventDate: input.eventDate ? toDate(input.eventDate) : null,
+            priceCents: input.priceCents ?? null,
           },
           select: ALBUM_SELECT,
         });
@@ -180,6 +190,13 @@ export function createAlbumsService({ prisma, urls }: AlbumsServiceDeps) {
         if (!image)
           throw badRequest('COVER_NOT_IN_ALBUM', 'La portada tiene que ser una foto del álbum');
       }
+      // Sin precio de evento, las fotos de pago que lo usaban no se podrían comprar.
+      if (input.priceCents === null && (await prisma.image.count({ where: unpricedPaid(albumId) }))) {
+        throw conflict(
+          'PRICE_IN_USE',
+          'Hay fotos de pago de este evento que usan su precio: ponéles precio propio antes de quitarlo',
+        );
+      }
       try {
         const row = await prisma.album.update({
           where: { id: albumId },
@@ -194,6 +211,7 @@ export function createAlbumsService({ prisma, urls }: AlbumsServiceDeps) {
             }),
             ...(input.coverImageId !== undefined && { coverImageId: input.coverImageId }),
             ...(input.isVisible !== undefined && { isVisible: input.isVisible }),
+            ...(input.priceCents !== undefined && { priceCents: input.priceCents }),
           },
           select: ALBUM_SELECT,
         });
@@ -204,10 +222,23 @@ export function createAlbumsService({ prisma, urls }: AlbumsServiceDeps) {
       }
     },
 
-    /** Borra el álbum. Las fotos NO se borran: quedan sin álbum (FK con SET NULL). */
+    /**
+     * Borra el álbum. Las fotos NO se borran: quedan sin álbum (FK con SET NULL). Las de pago
+     * que usaban el precio del evento se quedan con ese precio como propio (siguen a la venta).
+     */
     async remove(creatorId: string, albumId: string): Promise<void> {
       await findOwn(creatorId, albumId);
-      await prisma.album.delete({ where: { id: albumId } });
+      await prisma.$transaction(async (tx) => {
+        const [album] = await tx.$queryRaw<{ priceCents: number | null }[]>`
+          SELECT price_cents AS "priceCents" FROM albums WHERE id = ${albumId}::uuid FOR UPDATE`;
+        if (album?.priceCents != null) {
+          await tx.image.updateMany({
+            where: unpricedPaid(albumId),
+            data: { priceCents: album.priceCents },
+          });
+        }
+        await tx.album.delete({ where: { id: albumId } });
+      });
     },
 
     /** Id de un álbum visible (para listar sus fotos). */

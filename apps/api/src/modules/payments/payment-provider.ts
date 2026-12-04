@@ -1,12 +1,13 @@
 import type { IncomingHttpHeaders } from 'node:http';
 
 /**
- * Contrato que cumple cada pasarela de pago (mock hoy; Mercado Pago o Stripe en la etapa 5).
- * La pasarela NUNCA mueve coins: solo crea el checkout y traduce sus webhooks a eventos.
- * Quien acredita es PaymentsService, y solo con un evento de webhook con firma verificada.
+ * Contrato que cumple cada pasarela de pago (Mercado Pago, o la de prueba en desarrollo).
+ * La pasarela NUNCA entrega fotos: solo crea el cobro y traduce sus webhooks a eventos.
+ * Quien marca el pedido como pagado es PaymentsService, y solo con un evento de webhook con
+ * firma verificada.
  */
 export interface PaymentProvider {
-  /** Nombre guardado en coin_purchases.provider y usado en la URL del webhook. */
+  /** Nombre guardado en orders.provider y usado en la URL del webhook. */
   readonly name: string;
 
   /** Crea el cobro en la pasarela y devuelve la URL a la que hay que mandar al usuario. */
@@ -19,12 +20,21 @@ export interface PaymentProvider {
   parseWebhook(request: WebhookRequest): Promise<PaymentEvent>;
 }
 
-export interface CheckoutRequest {
-  purchaseId: string;
-  description: string;
-  coins: number;
+export interface CheckoutItem {
+  id: string;
+  title: string;
   /** Precio en la unidad mínima de la moneda (centavos). */
   priceCents: number;
+}
+
+export interface CheckoutRequest {
+  orderId: string;
+  /** Resumen del pedido ("3 fotos"), para cuando se cobra en una sola línea. */
+  description: string;
+  /** Las fotos, con su precio sin descuento. */
+  items: CheckoutItem[];
+  /** Lo que hay que cobrar (ya con el descuento), en centavos. */
+  totalCents: number;
   currency: string;
   payerEmail: string;
   /** A dónde vuelve el usuario después de pagar (o de intentarlo). */
@@ -48,26 +58,24 @@ export interface WebhookRequest {
 export type PaymentEvent =
   | {
       kind: 'approved';
-      purchaseId: string;
+      orderId: string;
       providerPaymentId: string;
       amountCents: number;
       currency: string;
       /** Total ya devuelto de este pago, si la pasarela lo informa junto con la aprobación. */
       refundedCents?: number;
     }
-  | { kind: 'rejected'; purchaseId: string; providerPaymentId: string }
+  | { kind: 'rejected'; orderId: string; providerPaymentId: string }
   /**
-   * Un pago ya acreditado se devolvió (refund) o tuvo contracargo (chargeback):
-   * hay que quitar las coins. Se identifica por el id del pago, no de la compra.
+   * Un pago ya aprobado se devolvió (refund) o tuvo contracargo (chargeback):
+   * hay que quitar las fotos. Se identifica por el id del pago, no del pedido.
    */
   | { kind: 'reversed'; providerPaymentId: string; reason: 'refund' | 'chargeback' }
   /**
    * Devolución parcial de un pago acreditado. `refundedCents` es el TOTAL devuelto hasta ahora
-   * (no el de esta devolución), así repetir el aviso no suma dos veces. No quita coins.
+   * (no el de esta devolución), así repetir el aviso no suma dos veces. No quita fotos.
    */
   | { kind: 'partially_refunded'; providerPaymentId: string; refundedCents: number }
-  /** Contracargo que la plataforma ganó: la pasarela devolvió el dinero retenido. */
-  | { kind: 'dispute_won'; providerPaymentId: string }
   /** Eventos que no nos interesan (la pasarela manda muchos tipos). */
   | { kind: 'ignored'; reason: string };
 

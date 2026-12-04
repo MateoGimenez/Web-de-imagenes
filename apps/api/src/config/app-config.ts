@@ -25,10 +25,8 @@ export interface RateLimitConfig {
   originalUrlPerUser: RateLimitRule;
   /** Subidas de imágenes por creador. */
   uploadPerUser: RateLimitRule;
-  /** Desbloqueos de imágenes por usuario. */
-  unlockPerUser: RateLimitRule;
-  /** Compras de coins iniciadas por usuario. */
-  purchasePerUser: RateLimitRule;
+  /** Pedidos (carritos que se mandan a pagar) por usuario. */
+  orderPerUser: RateLimitRule;
   /** Denuncias de fotos por usuario. */
   reportPerUser: RateLimitRule;
   /** Webhooks de pago con firma inválida (los válidos nunca se frenan). */
@@ -40,16 +38,9 @@ export interface RateLimitConfig {
 export interface ImagesConfig {
   maxUploadBytes: number;
   maxImagePixels: number;
-  priceMinCoins: number;
-  priceMaxCoins: number;
   originalUrlTtlSeconds: number;
   previewUrlTtlSeconds: number;
   previewStyle: 'watermark' | 'blur';
-}
-
-export interface CoinsConfig {
-  /** % entero de cada desbloqueo que se queda la plataforma (PENDIENTE de definir con el cliente). */
-  platformFeePercent: number;
 }
 
 /** Pasarela de pago elegida y sus credenciales. */
@@ -60,25 +51,14 @@ export type PaymentsConfig = {
   webhookToleranceSeconds: number;
 } & (
   | { provider: 'mock'; webhookSecret: string }
-  | { provider: 'stripe'; secretKey: string; webhookSecret: string }
   | { provider: 'mercadopago'; accessToken: string; webhookSecret: string }
-  | { provider: 'transfer' }
 );
 
-/** Datos bancarios que ve el cliente al pagar por transferencia. */
-export interface TransferDetails {
-  alias: string | null;
-  cbu: string | null;
-  holder: string | null;
-  bank: string | null;
-  cuit: string | null;
-}
-
-/** Datos públicos del sitio (los pide la web en /api/site). */
+/** Datos públicos del sitio que salen del entorno (los pide la web en /api/site). */
 export interface SiteConfig {
   whatsappNumber: string | null;
-  /** null si no se cobra por transferencia. */
-  transfer: TransferDetails | null;
+  /** Moneda de todos los precios (ISO 4217). */
+  currency: string;
 }
 
 /** Configuración ya interpretada que usa la app. Se arma desde el entorno. */
@@ -93,7 +73,6 @@ export interface AppConfig {
   passwordResetTtlMs: number;
   rateLimits: RateLimitConfig;
   images: ImagesConfig;
-  coins: CoinsConfig;
   payments: PaymentsConfig;
   /** Quién puede activar un perfil de fotógrafo: solo admins o cualquiera. */
   creatorSignup: 'admin' | 'open';
@@ -115,8 +94,7 @@ export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
   changePasswordFailuresPerUser: { windowMs: 15 * MINUTE, limit: 5 },
   originalUrlPerUser: { windowMs: MINUTE, limit: 30 },
   uploadPerUser: { windowMs: HOUR, limit: 60 },
-  unlockPerUser: { windowMs: MINUTE, limit: 30 },
-  purchasePerUser: { windowMs: HOUR, limit: 20 },
+  orderPerUser: { windowMs: HOUR, limit: 30 },
   reportPerUser: { windowMs: HOUR, limit: 10 },
   webhookFailuresPerIp: { windowMs: 15 * MINUTE, limit: 30 },
   clientErrorsPerIp: { windowMs: 15 * MINUTE, limit: 20 },
@@ -145,31 +123,19 @@ export function buildAppConfig(env: Env): AppConfig {
     images: {
       maxUploadBytes: env.MAX_UPLOAD_MB * 1024 * 1024,
       maxImagePixels: env.MAX_IMAGE_PIXELS,
-      priceMinCoins: env.PRICE_MIN_COINS,
-      priceMaxCoins: env.PRICE_MAX_COINS,
       originalUrlTtlSeconds: env.ORIGINAL_URL_TTL_SECONDS,
       previewUrlTtlSeconds: env.PREVIEW_URL_TTL_SECONDS,
       previewStyle: env.PREVIEW_STYLE,
     },
-    coins: { platformFeePercent: env.PLATFORM_FEE_PERCENT },
     payments: buildPaymentsConfig(env),
     creatorSignup: env.CREATOR_SIGNUP,
     site: {
       whatsappNumber: env.WHATSAPP_NUMBER ?? null,
-      transfer:
-        env.PAYMENT_PROVIDER === 'transfer'
-          ? {
-              alias: env.TRANSFER_ALIAS ?? null,
-              cbu: env.TRANSFER_CBU ?? null,
-              holder: env.TRANSFER_HOLDER ?? null,
-              bank: env.TRANSFER_BANK ?? null,
-              cuit: env.TRANSFER_CUIT ?? null,
-            }
-          : null,
+      currency: env.SITE_CURRENCY,
     },
     maintenance: {
       intervalMinutes: env.MAINTENANCE_INTERVAL_MINUTES,
-      pendingPurchaseTtlMs: env.PENDING_PURCHASE_TTL_HOURS * HOUR,
+      pendingOrderTtlMs: env.PENDING_ORDER_TTL_HOURS * HOUR,
     },
   };
 }
@@ -192,13 +158,6 @@ function buildPaymentsConfig(env: Env): PaymentsConfig {
         provider: 'mock',
         webhookSecret: required(env.MOCK_PAYMENT_WEBHOOK_SECRET, 'MOCK_PAYMENT_WEBHOOK_SECRET'),
       };
-    case 'stripe':
-      return {
-        ...common,
-        provider: 'stripe',
-        secretKey: required(env.STRIPE_SECRET_KEY, 'STRIPE_SECRET_KEY'),
-        webhookSecret: required(env.STRIPE_WEBHOOK_SECRET, 'STRIPE_WEBHOOK_SECRET'),
-      };
     case 'mercadopago':
       return {
         ...common,
@@ -206,7 +165,5 @@ function buildPaymentsConfig(env: Env): PaymentsConfig {
         accessToken: required(env.MERCADOPAGO_ACCESS_TOKEN, 'MERCADOPAGO_ACCESS_TOKEN'),
         webhookSecret: required(env.MERCADOPAGO_WEBHOOK_SECRET, 'MERCADOPAGO_WEBHOOK_SECRET'),
       };
-    case 'transfer':
-      return { ...common, provider: 'transfer' };
   }
 }

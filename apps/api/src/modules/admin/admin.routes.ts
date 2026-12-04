@@ -1,34 +1,24 @@
 import {
-  adjustmentInputSchema,
   adminActionQuerySchema,
   adminImageQuerySchema,
-  adminPurchaseQuerySchema,
+  adminOrderQuerySchema,
   adminReportQuerySchema,
   adminUserQuerySchema,
   moderateImageInputSchema,
-  packageInputSchema,
   resolveReportInputSchema,
   setCreatorActiveInputSchema,
-  transactionListQuerySchema,
-  updatePackageInputSchema,
 } from '@app/shared';
 import { type Request, Router } from 'express';
 import { z } from 'zod';
 import { HttpError } from '../../lib/http-error.js';
 import { getAuth, requireRole } from '../../middlewares/auth-guards.js';
 import type { RateLimiters } from '../../middlewares/rate-limit.js';
-import type { WalletService } from '../coins/wallet.service.js';
-import type { PaymentsService } from '../payments/payments.service.js';
-import type { AdjustmentService } from './adjustment.service.js';
 import type { AdminService } from './admin.service.js';
 import type { ModerationService } from './moderation.service.js';
 
 export interface AdminRoutesDeps {
   admin: AdminService;
   moderation: ModerationService;
-  adjustments: AdjustmentService;
-  wallet: WalletService;
-  payments: PaymentsService;
   limits: RateLimiters;
 }
 
@@ -43,14 +33,7 @@ function idParam(req: Request, name = 'id'): string {
  * /api/admin/* — solo ADMIN (los admins se crean por script, nunca por la API).
  * Nada de esto se cachea: son datos privados que cambian todo el tiempo.
  */
-export function adminRouter({
-  admin,
-  moderation,
-  adjustments,
-  wallet,
-  payments,
-  limits,
-}: AdminRoutesDeps): Router {
+export function adminRouter({ admin, moderation, limits }: AdminRoutesDeps): Router {
   const router = Router();
   router.use(requireRole('ADMIN'));
   router.use((_req, res, next) => {
@@ -94,7 +77,7 @@ export function adminRouter({
     res.status(204).end();
   });
 
-  // ---------------- Usuarios y coins ----------------
+  // ---------------- Usuarios y pedidos ----------------
 
   router.get('/users', async (req, res) => {
     res.json({ items: await admin.searchUsers(adminUserQuerySchema.parse(req.query)) });
@@ -104,45 +87,8 @@ export function adminRouter({
     res.json({ user: await admin.getUser(idParam(req)) });
   });
 
-  router.get('/users/:id/transactions', async (req, res) => {
-    const userId = idParam(req);
-    await admin.getUser(userId); // 404 si no existe
-    res.json(await wallet.listTransactions(userId, transactionListQuerySchema.parse(req.query)));
-  });
-
-  router.post('/users/:id/adjustments', async (req, res) => {
-    const input = adjustmentInputSchema.parse(req.body);
-    const result = await adjustments.adjust(getAuth(req).user, idParam(req), input);
-    res.status(result.alreadyApplied ? 200 : 201).json(result);
-  });
-
-  // ---------------- Compras y paquetes ----------------
-
-  router.get('/purchases', async (req, res) => {
-    res.json(await admin.listPurchases(adminPurchaseQuerySchema.parse(req.query)));
-  });
-
-  // Transferencias: el admin confirma (o rechaza) que la plata llegó a la cuenta.
-  router.post('/purchases/:id/approve', async (req, res) => {
-    res.json({ purchase: await payments.approveTransfer(getAuth(req).user, idParam(req)) });
-  });
-
-  router.post('/purchases/:id/reject', async (req, res) => {
-    res.json({ purchase: await payments.rejectTransfer(getAuth(req).user, idParam(req)) });
-  });
-
-  router.get('/packages', async (_req, res) => {
-    res.json({ items: await admin.listPackages() });
-  });
-
-  router.post('/packages', async (req, res) => {
-    const input = packageInputSchema.parse(req.body);
-    res.status(201).json({ package: await admin.createPackage(getAuth(req).user, input) });
-  });
-
-  router.patch('/packages/:id', async (req, res) => {
-    const input = updatePackageInputSchema.parse(req.body);
-    res.json({ package: await admin.updatePackage(getAuth(req).user, idParam(req), input) });
+  router.get('/orders', async (req, res) => {
+    res.json(await admin.listOrders(adminOrderQuerySchema.parse(req.query)));
   });
 
   // ---------------- Registro ----------------

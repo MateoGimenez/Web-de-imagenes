@@ -35,3 +35,6 @@ export function isForeignKeyViolation(error: unknown): boolean {
 export function isRecordNotFound(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025';
 }
+
+/** Cliente dentro de una transacción interactiva (`prisma.$transaction(async (tx) => …)`). */
+export type Tx = Prisma.TransactionClient;

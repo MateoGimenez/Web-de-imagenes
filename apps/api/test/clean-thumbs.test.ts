@@ -29,7 +29,7 @@ async function uploadPaid(agent: Agent, csrfToken: string, isPaid = true) {
     .set('X-CSRF-Token', csrfToken)
     .field('title', 'Gol')
     .field('isPaid', String(isPaid));
-  if (isPaid) void req.field('priceCoins', '10');
+  if (isPaid) void req.field('priceCents', '1000');
   const res = await req.attach('file', await plainPhoto(), 'foto.jpg');
   expect(res.status).toBe(201);
   return res.body.image.id as string;
@@ -63,7 +63,7 @@ async function galleryThumb(agent: Agent | ReturnType<typeof request>, handle: s
 
 async function grantUnlock(email: string, imageId: string) {
   const user = await prisma.user.findUniqueOrThrow({ where: { email } });
-  await prisma.unlock.create({ data: { userId: user.id, imageId, priceCoins: 10, feeCoins: 0 } });
+  await prisma.unlock.create({ data: { userId: user.id, imageId, priceCents: 1000, currency: 'ARS' } });
 }
 
 describe('miniaturas limpias de fotos de pago', () => {
@@ -119,7 +119,7 @@ describe('miniaturas limpias de fotos de pago', () => {
     expect((await prisma.image.findUniqueOrThrow({ where: { id } })).cleanThumbKey).toBeNull();
     await expect(storage.get(first)).rejects.toThrow();
 
-    expect((await patch({ isPaid: true, priceCoins: 15 })).status).toBe(200);
+    expect((await patch({ isPaid: true, priceCents: 1500 })).status).toBe(200);
     const second = (await prisma.image.findUniqueOrThrow({ where: { id } })).cleanThumbKey ?? '';
     expect(second).toMatch(/^cleanthumbs\//);
     await expect(storage.get(second)).resolves.toBeInstanceOf(Buffer);

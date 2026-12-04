@@ -61,7 +61,7 @@ export function createAuthService(deps: AuthServiceDeps) {
       const passwordHash = await hashPassword(password);
       try {
         const user = await prisma.user.create({
-          data: { email, passwordHash, wallet: { create: {} } },
+          data: { email, passwordHash },
           select: { id: true },
         });
         await sendVerification(user.id, email);

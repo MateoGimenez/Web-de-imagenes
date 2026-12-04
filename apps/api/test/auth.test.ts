@@ -73,13 +73,11 @@ describe('registro', () => {
     expect(res.status).toBe(201);
     const user = await prisma.user.findUniqueOrThrow({
       where: { email },
-      include: { wallet: true },
     });
     expect(user.passwordHash).toMatch(/^\$argon2id\$/);
     expect(user.passwordHash).not.toContain(PASSWORD);
     expect(user.emailVerifiedAt).toBeNull();
     expect(user.role).toBe('USER');
-    expect(user.wallet?.balanceCoins).toBe(0);
     expect(mailer.to(email)[0]?.subject).toBe('Confirmá tu email');
   });
 

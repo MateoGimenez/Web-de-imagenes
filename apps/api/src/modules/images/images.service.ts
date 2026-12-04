@@ -66,11 +66,21 @@ export function createImagesService({
     return new Set(unlocks.map((u) => u.imageId));
   }
 
-  function assertPriceInRange(priceCoins: number): void {
-    if (priceCoins < config.priceMinCoins || priceCoins > config.priceMaxCoins) {
+  /**
+   * Una foto de pago necesita precio: el propio o el de su evento. Si no tiene ninguno no se
+   * podría comprar, así que no se acepta.
+   */
+  async function assertHasPrice(ownPrice: number | null, albumId: string | null): Promise<void> {
+    if (ownPrice !== null) return;
+    const album = albumId
+      ? await prisma.album.findUnique({ where: { id: albumId }, select: { priceCents: true } })
+      : null;
+    if (album?.priceCents == null) {
       throw badRequest(
-        'PRICE_OUT_OF_RANGE',
-        `El precio tiene que estar entre ${config.priceMinCoins} y ${config.priceMaxCoins} coins`,
+        'PRICE_REQUIRED',
+        albumId
+          ? 'El evento no tiene precio: ponéle uno al evento o a esta foto'
+          : 'Una foto de pago sin evento necesita su propio precio',
       );
     }
   }
@@ -257,7 +267,7 @@ export function createImagesService({
       );
       if (!canSeeImage(image, access)) throw notFound();
       if (!canGetOriginal(image, access)) {
-        throw forbidden('IMAGE_LOCKED', 'Desbloqueá la imagen para ver el original');
+        throw forbidden('IMAGE_LOCKED', 'Comprá la foto para ver el original');
       }
 
       const ttlSeconds = config.originalUrlTtlSeconds;
@@ -268,7 +278,7 @@ export function createImagesService({
     },
 
     /**
-     * "Mis fotos": lo que el usuario desbloqueó, lo último primero. Incluye las ocultas
+     * "Mis fotos": lo que el usuario compró, lo último primero. Incluye las ocultas
      * (pagó, no pierde el acceso); excluye las retiradas por moderación y las de creadores inactivos.
      */
     async listUnlocked(
@@ -286,8 +296,15 @@ export function createImagesService({
         select: {
           id: true,
           createdAt: true,
-          priceCoins: true,
-          image: { select: PUBLIC_IMAGE_SELECT },
+          priceCents: true,
+          currency: true,
+          orderId: true,
+          image: {
+            select: {
+              ...PUBLIC_IMAGE_SELECT,
+              album: { select: { priceCents: true, slug: true, title: true, eventDate: true } },
+            },
+          },
         },
       });
       const page = rows.slice(0, limit);
@@ -295,7 +312,16 @@ export function createImagesService({
         page.map(async (row) => ({
           unlockId: row.id,
           unlockedAt: row.createdAt.toISOString(),
-          paidCoins: row.priceCoins,
+          paidCents: row.priceCents,
+          currency: row.currency,
+          orderId: row.orderId,
+          album: row.image.album
+            ? {
+                slug: row.image.album.slug,
+                title: row.image.album.title,
+                eventDate: row.image.album.eventDate?.toISOString().slice(0, 10) ?? null,
+              }
+            : null,
           image: await toPublicImage(row.image, resolveAccess(row.image, viewer, true), urls),
         })),
       );
@@ -319,8 +345,8 @@ export function createImagesService({
       file: Buffer,
       fields: CreateImageFields,
     ): Promise<CreatorImage> {
-      if (fields.priceCoins !== undefined) assertPriceInRange(fields.priceCoins);
       if (fields.albumId) await assertOwnAlbum(creatorId, fields.albumId);
+      if (fields.isPaid) await assertHasPrice(fields.priceCents ?? null, fields.albumId ?? null);
 
       const processed = await processUpload(file, {
         isPaid: fields.isPaid,
@@ -353,7 +379,7 @@ export function createImagesService({
             height: processed.height,
             sizeBytes: processed.original.length,
             isPaid: fields.isPaid,
-            priceCoins: fields.priceCoins ?? null,
+            priceCents: fields.isPaid ? (fields.priceCents ?? null) : null,
             status: 'PUBLISHED',
             publishedAt: new Date(),
           },
@@ -376,12 +402,17 @@ export function createImagesService({
       if (input.albumId) await assertOwnAlbum(creatorId, input.albumId);
 
       const isPaid = input.isPaid ?? image.isPaid;
-      const priceCoins = isPaid ? (input.priceCoins ?? image.priceCoins) : null;
+      // Precio propio: el que vino (null = volver al del evento) o el que ya tenía.
+      const priceCents = isPaid
+        ? input.priceCents !== undefined
+          ? input.priceCents
+          : image.priceCents
+        : null;
       if (isPaid) {
-        if (priceCoins === null) {
-          throw badRequest('PRICE_REQUIRED', 'Una imagen de pago necesita un precio');
-        }
-        assertPriceInRange(priceCoins);
+        await assertHasPrice(
+          priceCents,
+          input.albumId !== undefined ? input.albumId : image.albumId,
+        );
       }
 
       // Si cambia entre gratis y pago, las versiones públicas se regeneran:
@@ -402,7 +433,7 @@ export function createImagesService({
             ...(input.status === 'PUBLISHED' && { publishedAt: new Date() }),
             ...(input.albumId !== undefined && { albumId: input.albumId }),
             isPaid,
-            priceCoins,
+            priceCents,
             ...(newKeys && versionColumns(newKeys)),
           },
           select: CREATOR_IMAGE_SELECT,
@@ -429,13 +460,13 @@ export function createImagesService({
       const hasBuyers = () =>
         conflict(
           'IMAGE_HAS_BUYERS',
-          'Esta imagen ya fue desbloqueada por usuarios: podés ocultarla, pero no borrarla',
+          'Esta foto ya la compraron: podés ocultarla, pero no borrarla',
         );
       if (image._count.unlocks > 0) throw hasBuyers();
       try {
         await prisma.image.delete({ where: { id: image.id } });
       } catch (error) {
-        // Alguien la desbloqueó justo ahora: la FK de la base impide borrarla.
+        // Alguien la compró justo ahora: la FK de la base impide borrarla.
         if (isForeignKeyViolation(error)) throw hasBuyers();
         throw error;
       }

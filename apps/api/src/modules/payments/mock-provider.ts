@@ -23,7 +23,7 @@ export const MOCK_SIGNATURE_HEADER = 'x-mock-signature';
 
 const paymentIdSchema = z.string().min(1).max(100);
 const paymentDataSchema = z.object({
-  purchaseId: z.uuid(),
+  orderId: z.uuid(),
   paymentId: paymentIdSchema,
   amountCents: z.number().int().positive(),
   currency: z.string().regex(/^[A-Z]{3}$/),
@@ -43,6 +43,12 @@ const mockWebhookSchema = z.discriminatedUnion('type', [
       paymentId: paymentIdSchema,
       refundedCents: z.number().int().positive(),
     }),
+  }),
+  // Devolución total o contracargo de un pago ya acreditado.
+  z.object({
+    id: z.string().min(1),
+    type: z.enum(['payment.refunded', 'payment.charged_back']),
+    data: z.object({ paymentId: paymentIdSchema }),
   }),
 ]);
 export type MockWebhookPayload = z.infer<typeof mockWebhookSchema>;
@@ -112,7 +118,7 @@ export function createMockProvider(options: MockProviderOptions): MockPaymentPro
       case 'payment.approved':
         return {
           kind: 'approved',
-          purchaseId: webhook.data.purchaseId,
+          orderId: webhook.data.orderId,
           providerPaymentId: webhook.data.paymentId,
           amountCents: webhook.data.amountCents,
           currency: webhook.data.currency,
@@ -120,7 +126,7 @@ export function createMockProvider(options: MockProviderOptions): MockPaymentPro
       case 'payment.rejected':
         return {
           kind: 'rejected',
-          purchaseId: webhook.data.purchaseId,
+          orderId: webhook.data.orderId,
           providerPaymentId: webhook.data.paymentId,
         };
       case 'payment.partially_refunded':
@@ -128,6 +134,13 @@ export function createMockProvider(options: MockProviderOptions): MockPaymentPro
           kind: 'partially_refunded',
           providerPaymentId: webhook.data.paymentId,
           refundedCents: webhook.data.refundedCents,
+        };
+      case 'payment.refunded':
+      case 'payment.charged_back':
+        return {
+          kind: 'reversed',
+          providerPaymentId: webhook.data.paymentId,
+          reason: webhook.type === 'payment.refunded' ? 'refund' : 'chargeback',
         };
     }
   }
@@ -137,7 +150,7 @@ export function createMockProvider(options: MockProviderOptions): MockPaymentPro
 
     createCheckout(request: CheckoutRequest): Promise<CheckoutSession> {
       return Promise.resolve({
-        checkoutUrl: `${options.appUrl}/pagos/prueba/${request.purchaseId}`,
+        checkoutUrl: `${options.appUrl}/pagos/prueba/${request.orderId}`,
       });
     },
 
@@ -164,19 +177,19 @@ export function createMockProvider(options: MockProviderOptions): MockPaymentPro
   };
 }
 
-/** Payload de un pago simulado para una compra. */
+/** Payload de un pago simulado para un pedido. */
 export function mockPaymentPayload(
-  purchase: { id: string; priceCents: number; currency: string },
+  order: { id: string; totalCents: number; currency: string },
   outcome: 'approved' | 'rejected',
 ): MockPaymentWebhook {
   return {
     id: `evt_${randomUUID()}`,
     type: outcome === 'approved' ? 'payment.approved' : 'payment.rejected',
     data: {
-      purchaseId: purchase.id,
+      orderId: order.id,
       paymentId: `mock_${randomUUID()}`,
-      amountCents: purchase.priceCents,
-      currency: purchase.currency,
+      amountCents: order.totalCents,
+      currency: order.currency,
     },
   };
 }

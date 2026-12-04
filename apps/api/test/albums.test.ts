@@ -13,7 +13,7 @@ async function createAlbum(creator: Creator, body: Record<string, unknown>) {
     .send(body);
 }
 
-async function uploadTo(creator: Creator, albumId: string | null, priceCoins?: number) {
+async function uploadTo(creator: Creator, albumId: string | null, priceCents?: number) {
   const file = await sharp({
     create: { width: 320, height: 240, channels: 3, background: { r: 200, g: 30, b: 90 } },
   })
@@ -23,9 +23,9 @@ async function uploadTo(creator: Creator, albumId: string | null, priceCoins?: n
     .post('/api/creator/images')
     .set('X-CSRF-Token', creator.csrfToken)
     .field('title', 'Foto del evento')
-    .field('isPaid', String(priceCoins !== undefined));
+    .field('isPaid', String(priceCents !== undefined));
   if (albumId) void req.field('albumId', albumId);
-  if (priceCoins !== undefined) void req.field('priceCoins', String(priceCoins));
+  if (priceCents !== undefined) void req.field('priceCents', String(priceCents));
   return req.attach('file', file, 'foto.jpg');
 }
 
