@@ -40,17 +40,50 @@ tests), build de producción sin errores y capturas en escritorio y celular sin 
 
 ## Gravedad baja
 
-| #   | Problema                                                                                 | Dónde                                               | Agente        | Arreglo                                                                                                                            | Estado |
-| --- | ---------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| B1  | La barra de progreso usaba resorte aun con reduced motion                                | `components/motion/ScrollProgress.tsx`              | Animaciones   | Con reduced motion sigue a `scrollYProgress` directo                                                                               | ✅     |
-| B2  | Entrada del encabezado algo lenta (480 ms) en cada carga                                 | `layouts/RootLayout.tsx`                            | Animaciones   | 320 ms                                                                                                                             | ✅     |
-| B3  | Al imprimir quedaban ocultos los bloques que nunca entraron en pantalla                  | `index.css`                                         | Animaciones   | `@media print` fuerza opacity 1 y sin transform                                                                                    | ✅     |
-| B4  | La grilla animaba `filter` (fuera de la regla transform/opacity)                         | `PhotoGrid.tsx`                                     | Animaciones   | Solo `transform`                                                                                                                   | ✅     |
-| B5  | El saldo volvía a contar desde 0 cada vez que se entraba a la billetera; "−0" en ventas  | `CountUp.tsx`, `WalletPage.tsx`, `SalesSummary.tsx` | Animaciones   | `CountUp` recuerda el último valor por `id`; sin signo para 0                                                                      | ✅     |
-| B6  | "Nº08de 8" sin espacio en el visor                                                       | `PhotoViewer.tsx`                                   | Responsive    | Espacio explícito                                                                                                                  | ✅     |
-| B7  | "Saltar al contenido" no movía el foco al `main`                                         | `RootLayout.tsx`                                    | Accesibilidad | `tabIndex={-1}` en `main`                                                                                                          | ✅     |
-| B8  | Chunk principal todavía > 500 kB (aviso de Vite)                                         | build web                                           | Rendimiento   | Inicio y perfil siguen síncronos a propósito (son la entrada pública); se puede seguir partiendo (TanStack Query devtools, lucide) | ⏳     |
-| B9  | Etiquetas accesibles que no coinciden exactamente con el texto visible en algunos íconos | varios                                              | Accesibilidad | Revisar caso por caso con diseño                                                                                                   | ⏳     |
+| #   | Problema                                                                                 | Dónde                                               | Agente        | Arreglo                                                                                                                                                                                            | Estado |
+| --- | ---------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| B1  | La barra de progreso usaba resorte aun con reduced motion                                | `components/motion/ScrollProgress.tsx`              | Animaciones   | Con reduced motion sigue a `scrollYProgress` directo                                                                                                                                               | ✅     |
+| B2  | Entrada del encabezado algo lenta (480 ms) en cada carga                                 | `layouts/RootLayout.tsx`                            | Animaciones   | 320 ms                                                                                                                                                                                             | ✅     |
+| B3  | Al imprimir quedaban ocultos los bloques que nunca entraron en pantalla                  | `index.css`                                         | Animaciones   | `@media print` fuerza opacity 1 y sin transform                                                                                                                                                    | ✅     |
+| B4  | La grilla animaba `filter` (fuera de la regla transform/opacity)                         | `PhotoGrid.tsx`                                     | Animaciones   | Solo `transform`                                                                                                                                                                                   | ✅     |
+| B5  | El saldo volvía a contar desde 0 cada vez que se entraba a la billetera; "−0" en ventas  | `CountUp.tsx`, `WalletPage.tsx`, `SalesSummary.tsx` | Animaciones   | `CountUp` recuerda el último valor por `id`; sin signo para 0                                                                                                                                      | ✅     |
+| B6  | "Nº08de 8" sin espacio en el visor                                                       | `PhotoViewer.tsx`                                   | Responsive    | Espacio explícito                                                                                                                                                                                  | ✅     |
+| B7  | "Saltar al contenido" no movía el foco al `main`                                         | `RootLayout.tsx`                                    | Accesibilidad | `tabIndex={-1}` en `main`                                                                                                                                                                          | ✅     |
+| B8  | Chunk principal todavía > 500 kB (aviso de Vite): 623 kB / 196 kB gzip                   | build web                                           | Rendimiento   | Inicio y perfil siguen síncronos a propósito (son la entrada pública). Lo más pesado que queda es zod, que valida cada respuesta de la API; sacarlo implica cambiar cómo se validan las respuestas | ⏳     |
+| B9  | Etiquetas accesibles que no coinciden exactamente con el texto visible en algunos íconos | varios                                              | Accesibilidad | Revisar caso por caso con diseño                                                                                                                                                                   | ⏳     |
+
+## Segunda ronda (confirmación)
+
+Se relanzaron los 6 agentes. Terminaron **Animaciones** y **Rendimiento**; los otros cuatro
+(Funcional, Responsive, Accesibilidad, Errores) se detuvieron antes de informar por el límite de
+uso, y después el servidor de desarrollo se cerró por falta de memoria. Sus arreglos están
+cubiertos por los tests y por capturas, pero falta que esos agentes los confirmen.
+
+**Rendimiento** (build de producción, Lighthouse):
+
+| Página                      | Perf antes → después     | LCP                          | TBT                 | CLS           |
+| --------------------------- | ------------------------ | ---------------------------- | ------------------- | ------------- |
+| Inicio, móvil               | 90–92 → **93**           | 3,0 s (render en el cliente) | 180–220 → 80–140 ms | 0,01 → **0**  |
+| Perfil, móvil               | 83–84 → **98**           | 2,9 → **2,3 s**              | 60–70 → 30–40 ms    | 0,232 → **0** |
+| Inicio / perfil, escritorio | 100 / 99 → **100 / 100** | 0,6–0,7 s                    | 0                   | **0**         |
+
+Accesibilidad 100 en todas. React en build de producción, motion-features y rutas privadas en
+chunks aparte.
+
+**Animaciones:** escalonado ✅, columnas reales y "Ver más" ✅, sin errores de LazyMotion strict ✅,
+saldo que no recuenta ✅, solo transform/opacity ✅, impresión ✅.
+
+Hallazgos nuevos de esta ronda:
+
+| #   | Problema                                                                                    | Gravedad | Arreglo                                                                                            | Estado |
+| --- | ------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------- | ------ |
+| R1  | Con reduced motion los fundidos y demoras seguían (la tercera fila del hero aparecía a 1 s) | media    | `useEntrance()` en `lib/motion.ts`: con reduced motion `initial={false}`, todo aparece en su lugar | ✅     |
+| R2  | El nombre del perfil seguía animándose y era el LCP en escritorio (1,1 s)                   | baja     | Se pinta quieto, igual que el titular del inicio                                                   | ✅     |
+| R3  | Todas las miniaturas con `loading="lazy"`: en celular la primera era el LCP                 | baja     | La primera fila (según columnas) se pide sin lazy                                                  | ✅     |
+| R4  | Escalonados anidados sumaban hasta 0,37 s en la planilla del hero                           | baja     | Filas a 50 ms                                                                                      | ✅     |
+| R5  | `transition-colors` en `Field`, `UploadPanel` y `UnlockDialog` (fuera de transform/opacity) | baja     | Quitado: el cambio de color es instantáneo                                                         | ✅     |
+| R6  | La regla CSS de reduced motion creaba transiciones de 1 ms en todas las propiedades         | baja     | `transition: none` con reduced motion                                                              | ✅     |
+| R7  | `@app/shared` sin `sideEffects: false`                                                      | baja     | Agregado (ahorro mínimo: zod se usa igual)                                                         | ✅     |
 
 ## Notas
 

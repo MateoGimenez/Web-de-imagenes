@@ -243,7 +243,7 @@ function BuyCoins({ missing, returnPath }: { missing: number; returnPath: string
                 saveReturnTo(returnPath);
                 purchase.mutate(pack.id);
               }}
-              className={`flex w-full items-center justify-between gap-4 border-2 px-4 py-3 text-left transition-colors hover:bg-ticket disabled:opacity-60 ${recommended ? 'border-ink bg-ticket/40' : 'border-rule'}`}
+              className={`flex w-full items-center justify-between gap-4 border-2 px-4 py-3 text-left hover:bg-ticket disabled:opacity-60 ${recommended ? 'border-ink bg-ticket/40' : 'border-rule'}`}
             >
               <span>
                 <span className="block text-2xl numeral">{formatCoins(pack.coins)}</span>

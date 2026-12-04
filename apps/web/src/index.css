@@ -145,7 +145,9 @@
     *::after {
       animation-duration: 1ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 1ms !important;
+      /* Sin transiciones (no "1 ms": con transition-property: all eso creaba transiciones en
+         todas las propiedades). Nada en la app espera un transitionend. */
+      transition: none !important;
     }
   }
 }

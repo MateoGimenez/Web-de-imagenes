@@ -91,7 +91,7 @@ function DropZone({
           setDragging(false);
         }}
         onDrop={onDrop}
-        className={`flex cursor-pointer flex-col items-center justify-center gap-3 border-[3px] border-dashed px-6 py-12 text-center transition-colors has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-club ${dragging ? 'border-club bg-club-soft' : 'border-ink hover:bg-paper-sunken'}`}
+        className={`flex cursor-pointer flex-col items-center justify-center gap-3 border-[3px] border-dashed px-6 py-12 text-center has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-club ${dragging ? 'border-club bg-club-soft' : 'border-ink hover:bg-paper-sunken'}`}
       >
         <ImageUp aria-hidden className="size-10" strokeWidth={1.5} />
         <span className="text-3xl display sm:text-4xl">

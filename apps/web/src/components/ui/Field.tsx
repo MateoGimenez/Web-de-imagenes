@@ -177,7 +177,7 @@ export function Segmented<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="relative cursor-pointer px-4 py-2 text-sm font-semibold transition-colors not-last:border-r-2 not-last:border-ink has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-3 has-focus-visible:outline-club"
+            className="relative cursor-pointer px-4 py-2 text-sm font-semibold not-last:border-r-2 not-last:border-ink has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-3 has-focus-visible:outline-club"
           >
             <input
               type="radio"
