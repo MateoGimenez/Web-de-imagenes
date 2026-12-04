@@ -11,9 +11,11 @@ export type AdminActionName =
   | 'creator.reactivate'
   | 'wallet.adjust'
   | 'package.create'
-  | 'package.update';
+  | 'package.update'
+  | 'purchase.approve'
+  | 'purchase.reject';
 
-export type AdminTargetType = 'image' | 'report' | 'creator' | 'user' | 'package';
+export type AdminTargetType = 'image' | 'report' | 'creator' | 'user' | 'package' | 'purchase';
 
 export interface AdminActionRecord {
   adminId: string;

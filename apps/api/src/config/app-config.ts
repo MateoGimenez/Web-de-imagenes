@@ -62,7 +62,24 @@ export type PaymentsConfig = {
   | { provider: 'mock'; webhookSecret: string }
   | { provider: 'stripe'; secretKey: string; webhookSecret: string }
   | { provider: 'mercadopago'; accessToken: string; webhookSecret: string }
+  | { provider: 'transfer' }
 );
+
+/** Datos bancarios que ve el cliente al pagar por transferencia. */
+export interface TransferDetails {
+  alias: string | null;
+  cbu: string | null;
+  holder: string | null;
+  bank: string | null;
+  cuit: string | null;
+}
+
+/** Datos públicos del sitio (los pide la web en /api/site). */
+export interface SiteConfig {
+  whatsappNumber: string | null;
+  /** null si no se cobra por transferencia. */
+  transfer: TransferDetails | null;
+}
 
 /** Configuración ya interpretada que usa la app. Se arma desde el entorno. */
 export interface AppConfig {
@@ -78,6 +95,9 @@ export interface AppConfig {
   images: ImagesConfig;
   coins: CoinsConfig;
   payments: PaymentsConfig;
+  /** Quién puede activar un perfil de fotógrafo: solo admins o cualquiera. */
+  creatorSignup: 'admin' | 'open';
+  site: SiteConfig;
   maintenance: MaintenanceConfig;
 }
 
@@ -133,6 +153,20 @@ export function buildAppConfig(env: Env): AppConfig {
     },
     coins: { platformFeePercent: env.PLATFORM_FEE_PERCENT },
     payments: buildPaymentsConfig(env),
+    creatorSignup: env.CREATOR_SIGNUP,
+    site: {
+      whatsappNumber: env.WHATSAPP_NUMBER ?? null,
+      transfer:
+        env.PAYMENT_PROVIDER === 'transfer'
+          ? {
+              alias: env.TRANSFER_ALIAS ?? null,
+              cbu: env.TRANSFER_CBU ?? null,
+              holder: env.TRANSFER_HOLDER ?? null,
+              bank: env.TRANSFER_BANK ?? null,
+              cuit: env.TRANSFER_CUIT ?? null,
+            }
+          : null,
+    },
     maintenance: {
       intervalMinutes: env.MAINTENANCE_INTERVAL_MINUTES,
       pendingPurchaseTtlMs: env.PENDING_PURCHASE_TTL_HOURS * HOUR,
@@ -172,5 +206,7 @@ function buildPaymentsConfig(env: Env): PaymentsConfig {
         accessToken: required(env.MERCADOPAGO_ACCESS_TOKEN, 'MERCADOPAGO_ACCESS_TOKEN'),
         webhookSecret: required(env.MERCADOPAGO_WEBHOOK_SECRET, 'MERCADOPAGO_WEBHOOK_SECRET'),
       };
+    case 'transfer':
+      return { ...common, provider: 'transfer' };
   }
 }

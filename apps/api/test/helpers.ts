@@ -84,6 +84,8 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     emailVerificationTtlMs: 24 * 60 * 60 * 1000,
     passwordResetTtlMs: 60 * 60 * 1000,
     rateLimits: generousLimits(),
+    creatorSignup: 'open',
+    site: { whatsappNumber: null, transfer: null },
     images: {
       maxUploadBytes: 2 * 1024 * 1024,
       maxImagePixels: 50_000_000,

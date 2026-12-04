@@ -10,7 +10,7 @@ import type {
   UpdateImageInput,
 } from '@app/shared';
 import type { ImagesConfig } from '../../config/app-config.js';
-import type { PrismaClient } from '../../generated/prisma/client.js';
+import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
 import { badRequest, conflict, forbidden, HttpError } from '../../lib/http-error.js';
 import type { Logger } from '../../lib/logger.js';
 import { isForeignKeyViolation, isRecordNotFound } from '../../lib/prisma.js';
@@ -155,6 +155,15 @@ export function createImagesService({
     await previewCdn.discard(keyList({ p: image.previewKey, t: image.thumbKey }));
   }
 
+  /** El álbum tiene que ser del mismo fotógrafo que la foto. */
+  async function assertOwnAlbum(creatorId: string, albumId: string): Promise<void> {
+    const album = await prisma.album.findFirst({
+      where: { id: albumId, creatorId },
+      select: { id: true },
+    });
+    if (!album) throw badRequest('ALBUM_NOT_FOUND', 'Ese álbum no existe');
+  }
+
   async function findOwnImage(creatorId: string, imageId: string) {
     const image = await prisma.image.findFirst({
       where: { id: imageId, creatorId },
@@ -167,34 +176,53 @@ export function createImagesService({
     return image;
   }
 
+  /** Página de fotos publicadas que cumplen `where`, con el acceso de quien mira. */
+  async function listPublished(
+    where: Prisma.ImageWhereInput,
+    { cursor, limit }: ImageListQuery,
+    viewer: AuthUser | undefined,
+  ): Promise<ImagePage> {
+    const rows = await prisma.image.findMany({
+      where: { ...where, status: 'PUBLISHED' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+      select: PUBLIC_IMAGE_SELECT,
+    });
+    const page = rows.slice(0, limit);
+    const unlocked = await unlockedIds(
+      viewer,
+      page.map((r) => r.id),
+    );
+    const items = await Promise.all(
+      page.map((row) => toPublicImage(row, resolveAccess(row, viewer, unlocked.has(row.id)), urls)),
+    );
+    return { items, nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null };
+  }
+
   return {
     // ---------------- Público ----------------
 
     /** Galería pública de un creador: solo imágenes publicadas, más nuevas primero. */
     async listByCreator(
       handle: string,
-      { cursor, limit }: ImageListQuery,
+      query: ImageListQuery,
       viewer: AuthUser | undefined,
     ): Promise<ImagePage> {
-      const rows = await prisma.image.findMany({
-        where: { status: 'PUBLISHED', creator: { handle, isActive: true } },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: limit + 1,
-        ...(cursor && { cursor: { id: cursor }, skip: 1 }),
-        select: PUBLIC_IMAGE_SELECT,
-      });
-      const page = rows.slice(0, limit);
-      const unlocked = await unlockedIds(
-        viewer,
-        page.map((r) => r.id),
-      );
-      const items = await Promise.all(
-        page.map((row) =>
-          toPublicImage(row, resolveAccess(row, viewer, unlocked.has(row.id)), urls),
-        ),
-      );
-      return { items, nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null };
+      return listPublished({ creator: { handle, isActive: true } }, query, viewer);
     },
+
+    /** Fotos publicadas de un álbum visible, más nuevas primero. */
+    async listByAlbum(
+      albumId: string,
+      query: ImageListQuery,
+      viewer: AuthUser | undefined,
+    ): Promise<ImagePage> {
+      return listPublished({ albumId, creator: { isActive: true } }, query, viewer);
+    },
+
+    /** Origen de las URLs de vistas previas (lo usan las portadas de los álbumes). */
+    urls,
 
     async getPublic(imageId: string, viewer: AuthUser | undefined): Promise<PublicImage> {
       const row: PublicImageRow | null = await prisma.image.findFirst({
@@ -292,6 +320,7 @@ export function createImagesService({
       fields: CreateImageFields,
     ): Promise<CreatorImage> {
       if (fields.priceCoins !== undefined) assertPriceInRange(fields.priceCoins);
+      if (fields.albumId) await assertOwnAlbum(creatorId, fields.albumId);
 
       const processed = await processUpload(file, {
         isPaid: fields.isPaid,
@@ -316,6 +345,7 @@ export function createImagesService({
             creatorId,
             title: fields.title,
             description: fields.description ?? null,
+            albumId: fields.albumId ?? null,
             originalKey,
             ...versionColumns(keys),
             mimeType: processed.mimeType,
@@ -343,6 +373,7 @@ export function createImagesService({
       input: UpdateImageInput,
     ): Promise<CreatorImage> {
       const image = await findOwnImage(creatorId, imageId);
+      if (input.albumId) await assertOwnAlbum(creatorId, input.albumId);
 
       const isPaid = input.isPaid ?? image.isPaid;
       const priceCoins = isPaid ? (input.priceCoins ?? image.priceCoins) : null;
@@ -369,6 +400,7 @@ export function createImagesService({
             }),
             ...(input.status !== undefined && { status: input.status }),
             ...(input.status === 'PUBLISHED' && { publishedAt: new Date() }),
+            ...(input.albumId !== undefined && { albumId: input.albumId }),
             isPaid,
             priceCoins,
             ...(newKeys && versionColumns(newKeys)),

@@ -21,7 +21,7 @@ import type { CreatorService } from './creator.service.js';
 export interface CreatorRoutesDeps {
   creators: CreatorService;
   images: ImagesService;
-  config: Pick<AppConfig, 'images'>;
+  config: Pick<AppConfig, 'images' | 'creatorSignup'>;
   limits: RateLimiters;
 }
 
@@ -48,7 +48,15 @@ export function creatorRouter({ creators, images, config, limits }: CreatorRoute
   /** Un usuario con email confirmado activa su perfil de creador. */
   router.post('/activate', requireVerifiedEmail, async (req, res) => {
     const input = activateCreatorInputSchema.parse(req.body);
-    const user = await creators.activate(getAuth(req).user, input);
+    const current = getAuth(req).user;
+    if (config.creatorSignup === 'admin' && current.role !== 'ADMIN') {
+      throw new HttpError(
+        403,
+        'CREATOR_SIGNUP_CLOSED',
+        'Solo el fotógrafo del sitio puede subir fotos',
+      );
+    }
+    const user = await creators.activate(current, input);
     const body: MeResponse = { user: toSessionUser(user) };
     res.status(201).json(body);
   });

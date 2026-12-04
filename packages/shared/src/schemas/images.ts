@@ -22,6 +22,11 @@ export const createImageFieldsSchema = z
   .object({
     title: imageTitleSchema,
     description: imageDescriptionSchema.optional(),
+    /** Álbum (evento) al que va la foto. Vacío = sin álbum. */
+    albumId: z
+      .union([z.literal(''), z.uuid()])
+      .optional()
+      .transform((value) => value || undefined),
     isPaid: z.stringbool().default(false),
     priceCoins: z.coerce
       .number({ error: 'El precio tiene que ser un número' })
@@ -49,6 +54,8 @@ export const updateImageInputSchema = z
     isPaid: z.boolean().optional(),
     priceCoins: z.number().int().positive().optional(),
     status: z.enum(['PUBLISHED', 'HIDDEN']).optional(),
+    /** Mover a otro álbum (null = sacarla del álbum). */
+    albumId: z.uuid().nullable().optional(),
   })
   .strict();
 export type UpdateImageInput = z.infer<typeof updateImageInputSchema>;
@@ -73,6 +80,7 @@ export const publicImageSchema = z.object({
   previewUrl: safeUrlSchema,
   createdAt: z.iso.datetime(),
   creatorHandle: z.string(),
+  albumId: z.uuid().nullable(),
   access: z.enum(IMAGE_ACCESS),
 });
 export type PublicImage = z.infer<typeof publicImageSchema>;

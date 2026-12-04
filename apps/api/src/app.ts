@@ -30,6 +30,9 @@ import { createSessionService } from './modules/auth/session.service.js';
 import { unlockRouter } from './modules/coins/unlock.routes.js';
 import { createUnlockService } from './modules/coins/unlock.service.js';
 import { coinPackagesRouter, walletRouter } from './modules/coins/wallet.routes.js';
+import { siteRouter } from './modules/site/site.routes.js';
+import { creatorAlbumsRouter, publicAlbumsRouter } from './modules/albums/albums.routes.js';
+import { createAlbumsService } from './modules/albums/albums.service.js';
 import { createWalletService } from './modules/coins/wallet.service.js';
 import { creatorRouter } from './modules/creators/creator.routes.js';
 import { createCreatorService } from './modules/creators/creator.service.js';
@@ -93,6 +96,7 @@ export function createApp(deps: AppDeps): Express {
     config: config.images,
     previewCdn,
   });
+  const albums = createAlbumsService({ prisma, urls: images.urls });
   const wallet = createWalletService(prisma);
   const unlocks = createUnlockService({ prisma, config: config.coins });
   const provider = createPaymentProvider(config.payments, config.appUrl, deps.fetch);
@@ -142,15 +146,19 @@ export function createApp(deps: AppDeps): Express {
       stacks: deps.stackTranslator ?? noopStackTranslator,
     }),
   );
+  app.use('/api/site', siteRouter({ site: config.site, prisma }));
   app.use('/api/auth', authRouter({ auth, sessions, config, limits }));
+  // Antes que /api/creator: si no, su requireCreator respondería por estas rutas también.
+  app.use('/api/creator/albums', creatorAlbumsRouter({ albums }));
   app.use('/api/creator', creatorRouter({ creators, images, config, limits }));
+  app.use('/api/albums', publicAlbumsRouter({ albums, images }));
   app.use('/api/creators', publicCreatorsRouter({ creators, images, limits, reports }));
   app.use('/api/images', unlockRouter({ unlocks, limits }));
   app.use('/api/images', publicImagesRouter({ creators, images, limits, reports }));
   app.use('/api/unlocks', myUnlocksRouter({ images }));
   app.use('/api/wallet', walletRouter({ wallet, payments, limits }));
   app.use('/api/coin-packages', coinPackagesRouter(payments));
-  app.use('/api/admin', adminRouter({ admin, moderation, adjustments, wallet, limits }));
+  app.use('/api/admin', adminRouter({ admin, moderation, adjustments, wallet, payments, limits }));
   if (deps.localStorage) app.use(LOCAL_STORAGE_ROUTE, localStorageRouter(deps.localStorage));
 
   app.use(notFoundHandler);

@@ -18,6 +18,7 @@ import { HttpError } from '../../lib/http-error.js';
 import { getAuth, requireRole } from '../../middlewares/auth-guards.js';
 import type { RateLimiters } from '../../middlewares/rate-limit.js';
 import type { WalletService } from '../coins/wallet.service.js';
+import type { PaymentsService } from '../payments/payments.service.js';
 import type { AdjustmentService } from './adjustment.service.js';
 import type { AdminService } from './admin.service.js';
 import type { ModerationService } from './moderation.service.js';
@@ -27,6 +28,7 @@ export interface AdminRoutesDeps {
   moderation: ModerationService;
   adjustments: AdjustmentService;
   wallet: WalletService;
+  payments: PaymentsService;
   limits: RateLimiters;
 }
 
@@ -46,6 +48,7 @@ export function adminRouter({
   moderation,
   adjustments,
   wallet,
+  payments,
   limits,
 }: AdminRoutesDeps): Router {
   const router = Router();
@@ -117,6 +120,15 @@ export function adminRouter({
 
   router.get('/purchases', async (req, res) => {
     res.json(await admin.listPurchases(adminPurchaseQuerySchema.parse(req.query)));
+  });
+
+  // Transferencias: el admin confirma (o rechaza) que la plata llegó a la cuenta.
+  router.post('/purchases/:id/approve', async (req, res) => {
+    res.json({ purchase: await payments.approveTransfer(getAuth(req).user, idParam(req)) });
+  });
+
+  router.post('/purchases/:id/reject', async (req, res) => {
+    res.json({ purchase: await payments.rejectTransfer(getAuth(req).user, idParam(req)) });
   });
 
   router.get('/packages', async (_req, res) => {

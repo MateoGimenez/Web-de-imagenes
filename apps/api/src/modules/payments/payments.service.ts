@@ -11,7 +11,9 @@ import type { Logger } from '../../lib/logger.js';
 import { isUniqueViolation } from '../../lib/prisma.js';
 import type { AuthUser } from '../auth/auth-context.js';
 import { getLocked, lockWallets, postMovement, type Tx } from '../coins/ledger.js';
+import { recordAction } from '../admin/admin-actions.js';
 import { type MockPaymentProvider, mockPaymentPayload } from './mock-provider.js';
+import { TRANSFER_PROVIDER, transferPaymentId } from './transfer-provider.js';
 import {
   type PaymentEvent,
   type PaymentProvider,
@@ -327,6 +329,15 @@ export function createPaymentsService({ prisma, provider, logger, appUrl }: Paym
     return purchase;
   }
 
+  async function getPurchaseById(purchaseId: string): Promise<CoinPurchase> {
+    const purchase = await prisma.coinPurchase.findUnique({
+      where: { id: purchaseId },
+      select: PURCHASE_SELECT,
+    });
+    if (!purchase) throw purchaseNotFound();
+    return toCoinPurchase(purchase);
+  }
+
   return {
     providerName: provider.name,
     supportsSimulation: isMockProvider(provider),
@@ -391,6 +402,82 @@ export function createPaymentsService({ prisma, provider, logger, appUrl }: Paym
     },
 
     handleWebhook,
+
+    /** true si se cobra por transferencia (un admin aprueba cada compra a mano). */
+    usesTransfers: provider.name === TRANSFER_PROVIDER,
+
+    /**
+     * Un admin confirma que la transferencia llegó: se acreditan las coins por el mismo camino
+     * que un pago aprobado por la pasarela (idempotente, con el monto que se congeló al crear
+     * la compra). También acepta compras que el mantenimiento dio por vencidas (FAILED): la
+     * plata puede llegar tarde.
+     */
+    async approveTransfer(admin: AuthUser, purchaseId: string): Promise<CoinPurchase> {
+      if (provider.name !== TRANSFER_PROVIDER) throw purchaseNotFound();
+      try {
+        const outcome = await prisma.$transaction(async (tx) => {
+          const purchase = await lockPurchase(tx, purchaseId);
+          if (!purchase) return 'unknown_purchase' as const;
+          const result = await creditInTransaction(tx, {
+            kind: 'approved',
+            purchaseId,
+            providerPaymentId: transferPaymentId(purchaseId),
+            amountCents: purchase.priceCents,
+            currency: purchase.currency,
+          });
+          if (result === 'credited') {
+            await recordAction(tx, {
+              adminId: admin.id,
+              action: 'purchase.approve',
+              targetType: 'purchase',
+              targetId: purchaseId,
+            });
+          }
+          return result;
+        });
+        if (outcome === 'unknown_purchase') throw purchaseNotFound();
+        if (outcome === 'provider_mismatch') {
+          throw new HttpError(409, 'NOT_A_TRANSFER', 'Esta compra no se pagó por transferencia');
+        }
+        if (outcome === 'already_reversed') {
+          throw new HttpError(409, 'PURCHASE_NOT_PENDING', 'Esta compra ya fue devuelta');
+        }
+        logger.info({ purchaseId, outcome, adminId: admin.id }, 'Transferencia aprobada');
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new HttpError(409, 'PURCHASE_NOT_PENDING', 'Esta compra ya fue procesada');
+        }
+        throw error;
+      }
+      return getPurchaseById(purchaseId);
+    },
+
+    /** Un admin marca que la transferencia no llegó (o no coincide): la compra queda fallida. */
+    async rejectTransfer(admin: AuthUser, purchaseId: string): Promise<CoinPurchase> {
+      if (provider.name !== TRANSFER_PROVIDER) throw purchaseNotFound();
+      const outcome = await prisma.$transaction(async (tx) => {
+        const purchase = await lockPurchase(tx, purchaseId);
+        if (!purchase) return 'unknown_purchase' as const;
+        if (purchase.provider !== provider.name) return 'provider_mismatch' as const;
+        if (purchase.status !== 'PENDING') return 'not_pending' as const;
+        await tx.coinPurchase.update({ where: { id: purchase.id }, data: { status: 'FAILED' } });
+        await recordAction(tx, {
+          adminId: admin.id,
+          action: 'purchase.reject',
+          targetType: 'purchase',
+          targetId: purchaseId,
+        });
+        return 'rejected' as const;
+      });
+      if (outcome === 'unknown_purchase') throw purchaseNotFound();
+      if (outcome === 'provider_mismatch') {
+        throw new HttpError(409, 'NOT_A_TRANSFER', 'Esta compra no se pagó por transferencia');
+      }
+      if (outcome === 'not_pending') {
+        throw new HttpError(409, 'PURCHASE_NOT_PENDING', 'Esta compra ya fue procesada');
+      }
+      return getPurchaseById(purchaseId);
+    },
 
     /**
      * Solo pasarela de prueba: el usuario "paga" en /pagos/prueba/:id.

@@ -20,6 +20,7 @@ export const PUBLIC_IMAGE_SELECT = {
   cdnPreviews: true,
   status: true,
   createdAt: true,
+  albumId: true,
   creator: { select: { handle: true } },
 } as const;
 
@@ -38,6 +39,7 @@ export interface PublicImageRow {
   cdnPreviews: boolean;
   status: ImageStatus;
   createdAt: Date;
+  albumId: string | null;
   creator: { handle: string };
 }
 
@@ -83,6 +85,21 @@ function previewUrl(row: PublicImageRow, key: string, source: PreviewUrlSource):
   return source.storage.signedUrl(key, source.ttlSeconds, { reusable: true });
 }
 
+/**
+ * Miniatura PROTEGIDA (la que ve cualquiera) de una foto, para portadas de álbum.
+ * Nunca la limpia: la portada la ve gente que no compró la foto.
+ */
+export function publicThumbUrl(
+  row: Pick<
+    PublicImageRow,
+    'id' | 'thumbKey' | 'previewKey' | 'cleanThumbKey' | 'cdnPreviews' | 'isPaid'
+  >,
+  source: PreviewUrlSource,
+): Promise<string | null> {
+  if (!row.thumbKey) return Promise.resolve(null);
+  return previewUrl(row as PublicImageRow, row.thumbKey, source);
+}
+
 export async function toPublicImage(
   row: PublicImageRow,
   access: ImageAccess,
@@ -108,6 +125,7 @@ export async function toPublicImage(
     previewUrl: previewUrlValue,
     createdAt: row.createdAt.toISOString(),
     creatorHandle: row.creator.handle,
+    albumId: row.albumId,
     access,
   };
 }

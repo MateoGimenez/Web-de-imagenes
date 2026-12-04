@@ -9,3 +9,5 @@ export * from './schemas/wallet.js';
 export * from './schemas/admin.js';
 export * from './schemas/urls.js';
 export * from './schemas/monitoring.js';
+export * from './schemas/site.js';
+export * from './schemas/albums.js';

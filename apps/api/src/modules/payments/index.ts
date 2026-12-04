@@ -4,6 +4,7 @@ import { createMockProvider } from './mock-provider.js';
 import type { PaymentProvider } from './payment-provider.js';
 import type { FetchFn } from './provider-http.js';
 import { createStripeProvider } from './stripe-provider.js';
+import { createTransferProvider } from './transfer-provider.js';
 
 /** Ruta del webhook de cada pasarela (la usa también Mercado Pago como notification_url). */
 export const webhookPath = (provider: string) => `/api/webhooks/payments/${provider}`;
@@ -36,5 +37,7 @@ export function createPaymentProvider(
         notificationUrl: `${config.webhookBaseUrl}${webhookPath('mercadopago')}`,
         ...http,
       });
+    case 'transfer':
+      return createTransferProvider({ appUrl });
   }
 }

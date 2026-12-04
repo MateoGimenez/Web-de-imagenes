@@ -126,8 +126,31 @@ model CreatorProfile {
 
   user   User    @relation(fields: [userId], references: [id], onDelete: Restrict)
   images Image[]
+  albums Album[]
 
   @@map("creator_profiles")
+}
+
+// Álbum de un evento (un partido, una fecha). Agrupa fotos; una foto puede no tener álbum.
+model Album {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  creatorId    String    @map("creator_id") @db.Uuid
+  slug         String    @unique // público: /eventos/:slug
+  title        String
+  description  String?
+  eventDate    DateTime? @map("event_date") @db.Date
+  // Foto de portada elegida por el fotógrafo; si no hay, se usa la más nueva del álbum.
+  coverImageId String?   @unique @map("cover_image_id") @db.Uuid
+  isVisible    Boolean   @default(true) @map("is_visible")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  creator    CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Restrict)
+  coverImage Image?         @relation("AlbumCover", fields: [coverImageId], references: [id], onDelete: SetNull)
+  images     Image[]        @relation("AlbumImages")
+
+  @@index([creatorId, eventDate(sort: Desc)])
+  @@map("albums")
 }
 
 model Image {
@@ -151,17 +174,21 @@ model Image {
   sizeBytes     Int         @map("size_bytes")
   isPaid        Boolean     @default(false) @map("is_paid")
   priceCoins    Int?        @map("price_coins") // obligatorio y > 0 si is_paid (CHECK en SQL)
+  albumId       String?     @map("album_id") @db.Uuid
   status        ImageStatus @default(PROCESSING)
   publishedAt   DateTime?   @map("published_at")
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
 
   creator      CreatorProfile    @relation(fields: [creatorId], references: [id], onDelete: Restrict)
+  album        Album?            @relation("AlbumImages", fields: [albumId], references: [id], onDelete: SetNull)
+  coverOf      Album?            @relation("AlbumCover")
   unlocks      Unlock[]
   transactions CoinTransaction[]
   reports      Report[]
 
   @@index([creatorId, status, createdAt(sort: Desc)])
+  @@index([albumId, status, createdAt(sort: Desc)])
   @@map("images")
 }
 

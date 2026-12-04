@@ -104,8 +104,35 @@ const envSchema = z
     PLATFORM_FEE_PERCENT: z.coerce.number().int().min(0).max(100).default(20),
     /** Horas que puede quedar una compra PENDING antes de darla por abandonada. */
     PENDING_PURCHASE_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(24),
-    /** Pasarela de pago: mock (prueba, solo desarrollo), stripe o mercadopago. */
-    PAYMENT_PROVIDER: z.enum(['mock', 'stripe', 'mercadopago']).default('mock'),
+    /**
+     * Pasarela de pago: mock (prueba, solo desarrollo), stripe, mercadopago o transfer
+     * (transferencia bancaria: el cliente transfiere y un admin aprueba la carga a mano).
+     */
+    PAYMENT_PROVIDER: z.enum(['mock', 'stripe', 'mercadopago', 'transfer']).default('mock'),
+    /**
+     * Quién puede activar un perfil de fotógrafo (y subir fotos). "admin": solo los admins
+     * (el sitio es de un único fotógrafo). "open": cualquier usuario con email confirmado.
+     */
+    CREATOR_SIGNUP: z.enum(['admin', 'open']).default('admin'),
+    // --- Datos de transferencia (PAYMENT_PROVIDER=transfer). Se muestran al cliente. ---
+    TRANSFER_ALIAS: z.string().trim().max(60).optional(),
+    TRANSFER_CBU: z
+      .string()
+      .trim()
+      .regex(/^\d{22}$/, 'El CBU/CVU tiene 22 dígitos')
+      .optional(),
+    TRANSFER_HOLDER: z.string().trim().max(120).optional(),
+    TRANSFER_BANK: z.string().trim().max(80).optional(),
+    TRANSFER_CUIT: z.string().trim().max(20).optional(),
+    /**
+     * WhatsApp de consultas, con código de país y sin "+" ni espacios (p. ej. 5491122334455).
+     * Si no está, la web no muestra el botón.
+     */
+    WHATSAPP_NUMBER: z
+      .string()
+      .trim()
+      .regex(/^\d{8,15}$/, 'Solo dígitos, con código de país (p. ej. 5491122334455)')
+      .optional(),
     /**
      * Base pública de la API para los avisos de pago (sin `/api`). Por defecto APP_URL
      * (web y API en el mismo dominio). En desarrollo, la URL de un túnel (ngrok, cloudflared).
@@ -164,6 +191,13 @@ const envSchema = z
       !env.CDN_PREVIEWS_PUBLIC_URL ||
       env.CDN_PREVIEWS_PUBLIC_URL.startsWith('https://'),
     { path: ['CDN_PREVIEWS_PUBLIC_URL'], error: 'En producción el CDN tiene que usar HTTPS' },
+  )
+  .refine(
+    (env) => env.PAYMENT_PROVIDER !== 'transfer' || Boolean(env.TRANSFER_ALIAS ?? env.TRANSFER_CBU),
+    {
+      path: ['PAYMENT_PROVIDER'],
+      error: 'Con PAYMENT_PROVIDER=transfer hace falta TRANSFER_ALIAS o TRANSFER_CBU',
+    },
   )
   .refine((env) => env.PAYMENT_PROVIDER !== 'mock' || env.MOCK_PAYMENT_WEBHOOK_SECRET, {
     path: ['MOCK_PAYMENT_WEBHOOK_SECRET'],
