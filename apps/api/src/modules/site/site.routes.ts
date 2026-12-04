@@ -7,7 +7,15 @@ import type { PrismaClient } from '../../generated/prisma/client.js';
  * /api/site — datos públicos del sitio: WhatsApp, datos de transferencia y quién es el
  * fotógrafo. El sitio es de un solo fotógrafo: el primer perfil activo (lo crea un admin).
  */
-export function siteRouter({ site, prisma }: { site: SiteConfig; prisma: PrismaClient }): Router {
+export function siteRouter({
+  site,
+  creatorSignup,
+  prisma,
+}: {
+  site: SiteConfig;
+  creatorSignup: 'admin' | 'open';
+  prisma: PrismaClient;
+}): Router {
   const router = Router();
   router.get('/', async (_req, res) => {
     const photographer = await prisma.creatorProfile.findFirst({
@@ -15,7 +23,11 @@ export function siteRouter({ site, prisma }: { site: SiteConfig; prisma: PrismaC
       orderBy: { createdAt: 'asc' },
       select: { handle: true },
     });
-    const body: SiteInfo = { ...site, photographerHandle: photographer?.handle ?? null };
+    const body: SiteInfo = {
+      ...site,
+      photographerHandle: photographer?.handle ?? null,
+      creatorSignupOpen: creatorSignup === 'open',
+    };
     res.set('Cache-Control', 'public, max-age=60');
     res.json(body);
   });

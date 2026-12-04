@@ -18,5 +18,7 @@ export const siteInfoSchema = z.object({
   transfer: transferDetailsSchema.nullable(),
   /** El fotógrafo del sitio (el único que sube fotos). null hasta que se active su perfil. */
   photographerHandle: z.string().nullable(),
+  /** true si cualquier cuenta puede activar un perfil de fotógrafo (CREATOR_SIGNUP=open). */
+  creatorSignupOpen: z.boolean(),
 });
 export type SiteInfo = z.infer<typeof siteInfoSchema>;

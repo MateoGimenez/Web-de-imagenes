@@ -146,7 +146,10 @@ export function createApp(deps: AppDeps): Express {
       stacks: deps.stackTranslator ?? noopStackTranslator,
     }),
   );
-  app.use('/api/site', siteRouter({ site: config.site, prisma }));
+  app.use(
+    '/api/site',
+    siteRouter({ site: config.site, creatorSignup: config.creatorSignup, prisma }),
+  );
   app.use('/api/auth', authRouter({ auth, sessions, config, limits }));
   // Antes que /api/creator: si no, su requireCreator respondería por estas rutas también.
   app.use('/api/creator/albums', creatorAlbumsRouter({ albums }));

@@ -39,8 +39,9 @@ export default defineConfig({
   ...(useDevServer && {
     webServer: {
       command: 'pnpm --dir .. dev',
-      // Las pruebas crean varios fotógrafos; en el sitio real solo el admin puede serlo.
-      env: { CREATOR_SIGNUP: 'open' },
+      // Las pruebas crean varios fotógrafos (en el sitio real solo el admin puede serlo) y
+      // compran con la pasarela de prueba (en el sitio real se paga por transferencia).
+      env: { CREATOR_SIGNUP: 'open', PAYMENT_PROVIDER: 'mock' },
       url: `${baseURL}/api/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
