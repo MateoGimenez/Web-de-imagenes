@@ -2,6 +2,7 @@ import type { UpdateSiteImageInput, UpdateSiteSettingsInput } from '@app/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { type SiteImageUpload, siteAdminApi } from './site-admin-api';
+import { refreshSite } from './use-site';
 
 const OWNER_IMAGES = ['creator', 'site', 'images'] as const;
 
@@ -11,7 +12,7 @@ function useInvalidateSite() {
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: OWNER_IMAGES }),
-      queryClient.invalidateQueries({ queryKey: ['site'] }),
+      refreshSite(queryClient),
     ]);
 }
 
@@ -70,6 +71,6 @@ export function useSaveSiteSettings() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: UpdateSiteSettingsInput) => siteAdminApi.saveSettings(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['site'] }),
+    onSuccess: () => refreshSite(queryClient),
   });
 }

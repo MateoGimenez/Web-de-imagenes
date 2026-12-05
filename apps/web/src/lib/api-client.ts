@@ -23,6 +23,8 @@ interface RequestOptions<TSchema extends z.ZodType> {
   schema?: TSchema;
   /** Códigos no-2xx cuyo cuerpo es parte del contrato (p. ej. /health con 503). */
   acceptedStatuses?: readonly number[];
+  /** Caché HTTP del navegador para este pedido ('no-cache' revalida aunque no haya vencido). */
+  cache?: RequestCache;
 }
 
 // El token CSRF se pide una vez y se reutiliza. Si el servidor lo rechaza, se pide de nuevo.
@@ -45,7 +47,12 @@ async function toApiError(response: Response): Promise<ApiError> {
     : new ApiError(response.status, 'UNKNOWN', 'Algo salió mal. Probá de nuevo.');
 }
 
-async function send(method: Method, path: string, body: unknown): Promise<Response> {
+async function send(
+  method: Method,
+  path: string,
+  body: unknown,
+  cache?: RequestCache,
+): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (method !== 'GET') headers['X-CSRF-Token'] = await getCsrfToken();
   // Con FormData (subida de archivos) el navegador arma el Content-Type con su "boundary".
@@ -57,6 +64,7 @@ async function send(method: Method, path: string, body: unknown): Promise<Respon
     credentials: 'include',
     headers,
     ...(body !== undefined && { body: isForm ? body : JSON.stringify(body) }),
+    ...(cache && { cache }),
   });
 }
 
@@ -66,15 +74,15 @@ async function send(method: Method, path: string, body: unknown): Promise<Respon
  */
 export async function apiRequest<TSchema extends z.ZodType>(
   path: string,
-  { method = 'GET', body, schema, acceptedStatuses = [] }: RequestOptions<TSchema> = {},
+  { method = 'GET', body, schema, acceptedStatuses = [], cache }: RequestOptions<TSchema> = {},
 ): Promise<z.infer<TSchema>> {
-  let response = await send(method, path, body);
+  let response = await send(method, path, body, cache);
 
   if (response.status === 403 && method !== 'GET') {
     const error = await toApiError(response.clone());
     if (error.code === 'CSRF_INVALID') {
       csrfTokenPromise = undefined;
-      response = await send(method, path, body);
+      response = await send(method, path, body, cache);
     }
   }
 
