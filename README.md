@@ -406,6 +406,9 @@ avisos de pago llegan a `https://<dominio>/api/webhooks/payments/<pasarela>`.
 
 ### Opción A: un servidor con Docker (VPS)
 
+> Paso a paso con planes gratis (Oracle Cloud, Cloudflare R2, Resend, Sentry): ver
+> [deploy/GUIA-INSTALACION.md](deploy/GUIA-INSTALACION.md).
+
 1. Crear el bucket **privado** en Cloudflare R2 y un token con permiso de lectura/escritura
    solo sobre ese bucket.
 2. Apuntar el DNS del dominio al servidor (Caddy necesita los puertos 80 y 443 abiertos).
