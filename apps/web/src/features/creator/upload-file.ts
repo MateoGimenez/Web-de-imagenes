@@ -1,7 +1,7 @@
 import { ALLOWED_IMAGE_MIME_TYPES } from '@app/shared';
 
 /** Tamaño máximo: sale de MAX_UPLOAD_MB del `.env` (ver vite.config.ts); la API lo vuelve a validar. */
-export const MAX_UPLOAD_MB = Number(import.meta.env.VITE_MAX_UPLOAD_MB ?? 15);
+export const MAX_UPLOAD_MB = Number(import.meta.env.VITE_MAX_UPLOAD_MB ?? 20);
 
 /** Error para mostrar si el archivo no sirve, o null si está bien. */
 export function validateImageFile(

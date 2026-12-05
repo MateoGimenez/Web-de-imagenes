@@ -239,6 +239,37 @@ describe('moderación', () => {
     });
     expect((await creator.agent.get(`/api/creators/${creator.handle}`)).status).toBe(200);
   });
+
+  it('suspender a un fotógrafo no le quita a nadie las fotos que ya compró', async () => {
+    const admin = await adminUser();
+    const creator = await verifiedCreator(app, mailer);
+    const imageId = await uploadImage(creator, 1500);
+    const buyer = await verifiedUser(app, mailer);
+    const stranger = await verifiedUser(app, mailer);
+    await buyPhotos(buyer, [imageId]);
+    const profile = await prisma.creatorProfile.findUniqueOrThrow({
+      where: { handle: creator.handle },
+    });
+
+    const suspend = await post(admin, `/api/admin/creators/${profile.id}/status`, {
+      isActive: false,
+      note: 'Fotos de terceros sin permiso',
+    });
+    expect(suspend.status).toBe(204);
+
+    // Quien la compró la sigue teniendo: en Mis fotos, en el visor y el original.
+    const mine = await buyer.agent.get('/api/unlocks');
+    expect(mine.status).toBe(200);
+    expect(
+      (mine.body as { items: { image: { id: string } }[] }).items.map((i) => i.image.id),
+    ).toEqual([imageId]);
+    expect((await buyer.agent.get(`/api/images/${imageId}`)).status).toBe(200);
+    expect((await buyer.agent.get(`/api/images/${imageId}/original`)).status).toBe(200);
+
+    // Para todos los demás, la foto ya no existe.
+    expect((await stranger.agent.get(`/api/images/${imageId}`)).status).toBe(404);
+    expect((await stranger.agent.get(`/api/images/${imageId}/original`)).status).toBe(404);
+  });
 });
 
 describe('denuncias', () => {

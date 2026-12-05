@@ -17,12 +17,7 @@ import { isForeignKeyViolation, isRecordNotFound } from '../../lib/prisma.js';
 import { CONTENT_TYPE_BY_EXTENSION, type ObjectStorage } from '../../lib/storage/object-storage.js';
 import type { AuthUser } from '../auth/auth-context.js';
 import { canGetOriginal, canSeeImage, resolveAccess } from './image-access.js';
-import {
-  PUBLIC_IMAGE_SELECT,
-  type PublicImageRow,
-  toCreatorImage,
-  toPublicImage,
-} from './image-mapper.js';
+import { PUBLIC_IMAGE_SELECT, toCreatorImage, toPublicImage } from './image-mapper.js';
 import { processUpload, type PublicVersions, renderPublicVersions } from './image-processing.js';
 import type { PreviewCdnService } from './preview-cdn.service.js';
 
@@ -235,12 +230,18 @@ export function createImagesService({
     urls,
 
     async getPublic(imageId: string, viewer: AuthUser | undefined): Promise<PublicImage> {
-      const row: PublicImageRow | null = await prisma.image.findFirst({
-        where: { id: imageId, creator: { isActive: true } },
-        select: PUBLIC_IMAGE_SELECT,
+      const row = await prisma.image.findFirst({
+        where: { id: imageId },
+        select: {
+          ...PUBLIC_IMAGE_SELECT,
+          creator: { select: { ...PUBLIC_IMAGE_SELECT.creator.select, isActive: true } },
+        },
       });
       if (!row) throw notFound();
-      const access = resolveAccess(row, viewer, (await unlockedIds(viewer, [row.id])).has(row.id));
+      const unlocked = (await unlockedIds(viewer, [row.id])).has(row.id);
+      // Con el fotógrafo suspendido, su foto solo la ve quien ya la compró.
+      if (!row.creator.isActive && !unlocked) throw notFound();
+      const access = resolveAccess(row, viewer, unlocked);
       if (!canSeeImage(row, access)) throw notFound();
       return toPublicImage(row, access, urls);
     },
@@ -255,16 +256,23 @@ export function createImagesService({
       viewer: AuthUser | undefined,
     ): Promise<SignedUrlResponse> {
       const image = await prisma.image.findFirst({
-        where: { id: imageId, creator: { isActive: true } },
-        select: { id: true, creatorId: true, isPaid: true, status: true, originalKey: true },
+        where: { id: imageId },
+        select: {
+          id: true,
+          creatorId: true,
+          isPaid: true,
+          status: true,
+          originalKey: true,
+          creator: { select: { isActive: true } },
+        },
       });
       if (!image) throw notFound();
 
-      const access = resolveAccess(
-        image,
-        viewer,
-        (await unlockedIds(viewer, [image.id])).has(image.id),
-      );
+      const unlocked = (await unlockedIds(viewer, [image.id])).has(image.id);
+      // Suspender a un fotógrafo no le quita a nadie lo que ya pagó: el original sigue saliendo
+      // para quien lo compró (y para nadie más).
+      if (!image.creator.isActive && !unlocked) throw notFound();
+      const access = resolveAccess(image, viewer, unlocked);
       if (!canSeeImage(image, access)) throw notFound();
       if (!canGetOriginal(image, access)) {
         throw forbidden('IMAGE_LOCKED', 'Comprá la foto para ver el original');
@@ -279,7 +287,8 @@ export function createImagesService({
 
     /**
      * "Mis fotos": lo que el usuario compró, lo último primero. Incluye las ocultas
-     * (pagó, no pierde el acceso); excluye las retiradas por moderación y las de creadores inactivos.
+     * (pagó, no pierde el acceso) y las de fotógrafos suspendidos (tampoco); excluye solo las
+     * retiradas por moderación.
      */
     async listUnlocked(
       viewer: AuthUser,
@@ -288,7 +297,7 @@ export function createImagesService({
       const rows = await prisma.unlock.findMany({
         where: {
           userId: viewer.id,
-          image: { status: { in: ['PUBLISHED', 'HIDDEN'] }, creator: { isActive: true } },
+          image: { status: { in: ['PUBLISHED', 'HIDDEN'] } },
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: limit + 1,

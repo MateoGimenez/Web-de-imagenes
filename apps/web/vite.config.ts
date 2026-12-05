@@ -10,7 +10,7 @@ const envDir = resolve(import.meta.dirname, '../..');
 
 export default defineConfig(({ mode }) => {
   // El límite de subida es uno solo para la API y la web: se toma de MAX_UPLOAD_MB.
-  const maxUploadMb = loadEnv(mode, envDir, '').MAX_UPLOAD_MB ?? '15';
+  const maxUploadMb = loadEnv(mode, envDir, '').MAX_UPLOAD_MB ?? '20';
   return {
     envDir,
     define: { 'import.meta.env.VITE_MAX_UPLOAD_MB': JSON.stringify(maxUploadMb) },

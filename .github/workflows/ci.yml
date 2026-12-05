@@ -150,6 +150,6 @@ jobs:
           build-args: |
             APP_RELEASE=${{ github.sha }}
             VITE_BRAND_NAME=${{ vars.VITE_BRAND_NAME }}
-            MAX_UPLOAD_MB=${{ vars.MAX_UPLOAD_MB || '15' }}
+            MAX_UPLOAD_MB=${{ vars.MAX_UPLOAD_MB || '20' }}
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}

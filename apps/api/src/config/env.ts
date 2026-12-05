@@ -91,7 +91,7 @@ const envSchema = z
     CDN_PREVIEWS_MAX_AGE_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
 
     // --- Imágenes (valores a confirmar con el cliente) ---
-    MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(15),
+    MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(20),
     /** Límite de píxeles: protege contra "bombas de descompresión". */
     MAX_IMAGE_PIXELS: z.coerce.number().int().min(1_000_000).default(50_000_000),
     /** Cómo se ve la vista previa de una imagen de pago. */

@@ -586,22 +586,26 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - `site_settings` tiene una sola fila; las fotos de la web solo van en los lugares permitidos.
 - Una sola denuncia abierta por persona y foto; motivo dentro de la lista permitida.
 
-## Decisiones pendientes del cliente
+## Decisiones del cliente
+
+Ya decididas (2026-12-05):
+
+- Vista previa de pago **con marca de agua** hasta que se compra (`PREVIEW_STYLE=watermark`).
+- Tamaño máximo de subida: **20 MB** (`MAX_UPLOAD_MB=20`).
+- Devoluciones **a mano** desde Mercado Pago: las parciales solo se anotan y retirar una foto
+  vendida no devuelve el dinero solo.
+- Al **suspender** a un fotógrafo, sus compradores **no pierden** las fotos que pagaron (siguen en
+  Mis fotos, con el original); para el resto, su perfil y sus fotos dejan de existir.
+- Rate limits por IP: quedan como están (5 registros por hora por IP).
+
+Pendientes:
 
 - Crear la cuenta de Mercado Pago y cargar las credenciales de producción.
 - Precio de cada evento, si algunas fotos llevan precio propio, y los descuentos por cantidad.
-- Devoluciones parciales: hoy solo se anotan (no quitan fotos). ¿Alcanza?
-- Si quien compró una foto que después se **retira** recibe una devolución (hoy no: se hace a
-  mano desde Mercado Pago).
-- Tamaño máximo de subida (`MAX_UPLOAD_MB`).
-- Vista previa de pago con marca de agua o desenfocada (`PREVIEW_STYLE`).
 - Nombre de la plataforma: hoy "Tribuna" de ejemplo, se cambia con `VITE_BRAND_NAME` en el `.env`.
 - Diseño "La Muestra" (ver `apps/web/DESIGN.md`): tema claro y oscuro (sigue al sistema; se cambia con el botón del encabezado). Falta pasar el tema oscuro a DESIGN.md.
 - Proveedor de emails en producción (Resend, Amazon SES, etc.): solo hace falta configurar SMTP.
-- Si al **suspender** a un fotógrafo los compradores pierden el acceso a sus fotos (hoy sí).
 - Dónde se aloja (servidor propio con Docker o una plataforma) y el dominio definitivo.
-- Rate limits por IP: en un estadio o club mucha gente comparte la misma IP (wifi). Hoy son 5
-  registros por hora por IP; si el público compra en el lugar, conviene revisarlos.
 - Servicio de seguimiento de errores: Sentry (hay plan gratis) o GlitchTip alojado por uno mismo;
   y quién recibe las alertas (de errores, de la web caída y de las copias que fallan).
 - Cuántos días se guardan las copias de la base (hoy 7 en el servidor y 30 en el bucket).

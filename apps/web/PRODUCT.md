@@ -42,7 +42,7 @@ Los precios y descuentos los calcula el backend; las fotos se entregan solo con 
 - Roles: visitante, usuario, creador, admin.
 - Precios en centavos enteros, en la moneda del sitio (`SITE_CURRENCY`, ARS).
 - Las URLs de imágenes vencen (2–5 min): las pantallas refrescan los datos cada 2 minutos.
-- Vista previa de pago: marca de agua o desenfoque (`PREVIEW_STYLE`, decisión pendiente).
+- Vista previa de pago: con marca de agua hasta que se compra (`PREVIEW_STYLE=watermark`, decidido).
 - Descuentos por cantidad configurables por el dueño (panel → Tu web).
 - **Nombre de la plataforma: pendiente.** Se usa un nombre provisorio en una sola constante.
 - Todo el texto en español rioplatense (vos).

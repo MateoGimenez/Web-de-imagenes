@@ -27,7 +27,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     DATABASE_URL=postgresql://build@localhost/build pnpm install --frozen-lockfile --offline
 
 # Límite de subida que muestra la web (tiene que coincidir con MAX_UPLOAD_MB de la API).
-ARG MAX_UPLOAD_MB=15
+ARG MAX_UPLOAD_MB=20
 ARG VITE_BRAND_NAME
 ENV MAX_UPLOAD_MB=${MAX_UPLOAD_MB} VITE_BRAND_NAME=${VITE_BRAND_NAME}
 RUN pnpm --filter @app/api build && pnpm --filter @app/web build

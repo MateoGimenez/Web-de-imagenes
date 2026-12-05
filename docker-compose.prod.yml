@@ -49,7 +49,7 @@ services:
     build:
       context: .
       target: api
-      args: { MAX_UPLOAD_MB: '${MAX_UPLOAD_MB:-15}', APP_RELEASE: '${APP_RELEASE:-}' }
+      args: { MAX_UPLOAD_MB: '${MAX_UPLOAD_MB:-20}', APP_RELEASE: '${APP_RELEASE:-}' }
     image: ${IMAGES_PREFIX:-imagenes}-api:${IMAGE_TAG:-local}
     <<: *api-env
     restart: unless-stopped
@@ -62,7 +62,7 @@ services:
       context: .
       target: web
       args:
-        MAX_UPLOAD_MB: '${MAX_UPLOAD_MB:-15}'
+        MAX_UPLOAD_MB: '${MAX_UPLOAD_MB:-20}'
         VITE_BRAND_NAME: '${VITE_BRAND_NAME:-}'
     image: ${IMAGES_PREFIX:-imagenes}-web:${IMAGE_TAG:-local}
     restart: unless-stopped
