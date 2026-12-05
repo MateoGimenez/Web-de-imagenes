@@ -46,7 +46,7 @@ export function RegisterPage() {
   return (
     <AuthShell
       title="Crear cuenta"
-      intro="Con tu cuenta desbloqueás fotos y las guardás en “Mis fotos”. Si sos fotógrafo, después activás tu perfil."
+      intro="Con tu cuenta pagás las fotos que elegiste y quedan en “Mis fotos” para descargarlas cuando quieras."
       footer={
         <p>
           ¿Ya tenés cuenta?{' '}

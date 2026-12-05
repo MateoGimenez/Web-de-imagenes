@@ -18,7 +18,7 @@ import { ApiError, errorMessage } from '../lib/api-client';
 import { revealItem, stagger, useEntrance } from '../lib/motion';
 import { NotFoundPage } from './NotFoundPage';
 
-/** Un evento: su tapa y todas sus fotos, con visor y desbloqueo. */
+/** Un evento: su tapa y todas sus fotos, con visor y carrito. */
 export function AlbumPage() {
   const { slug = '' } = useParams();
   const album = useAlbum(slug);

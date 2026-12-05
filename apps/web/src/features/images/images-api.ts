@@ -48,7 +48,7 @@ export const imagesApi = {
     }),
 
   // --- Usuario ---
-  /** "Mis fotos": lo que desbloqueé. */
+  /** "Mis fotos": las que compré (o eran gratis). */
   myUnlocks: (cursor?: string) =>
     apiRequest(`/unlocks${cursorQuery(cursor)}`, { schema: unlockedImagePageSchema }),
 

@@ -36,7 +36,7 @@ export function LoginPage() {
   return (
     <AuthShell
       title="Ingresar"
-      intro="Entrá para desbloquear fotos, ver las tuyas y manejar tu billetera."
+      intro="Entrá para pagar tu carrito y descargar tus fotos en calidad original."
       footer={
         <p>
           ¿No tenés cuenta?{' '}
