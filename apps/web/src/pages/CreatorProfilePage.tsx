@@ -1,4 +1,4 @@
-import type { PublicAlbum, PublicCreator } from '@app/shared';
+import type { PublicCreator } from '@app/shared';
 import { ArrowDown, MessageCircle } from 'lucide-react';
 import { m, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import { useMemo, useRef } from 'react';
@@ -15,7 +15,6 @@ import { PhotoGridSkeleton } from '../features/images/PhotoGrid';
 import { useCreator, useGallery } from '../features/images/use-images';
 import { useSite, whatsappLink } from '../features/site/use-site';
 import { ApiError, errorMessage } from '../lib/api-client';
-import { formatPrice } from '../lib/money';
 import { revealItem, stagger, staggerDelay, useEntrance } from '../lib/motion';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -23,7 +22,7 @@ const count = new Intl.NumberFormat('es-AR');
 
 /**
  * Perfil público: la presentación del fotógrafo. Portada colgada, quién es y cómo contratarlo,
- * sus eventos (con el precio por foto) y todas sus copias.
+ * sus eventos (la cartela de cada uno lleva el precio por foto) y todas sus copias.
  */
 export function CreatorProfilePage() {
   const { handle = '' } = useParams();
@@ -84,7 +83,6 @@ export function CreatorProfilePage() {
             {events.map((album, index) => (
               <li key={album.id}>
                 <AlbumCard album={album} delay={staggerDelay(index % 3, 0.08)} />
-                <EventPrice album={album} />
               </li>
             ))}
           </ul>
@@ -113,19 +111,6 @@ export function CreatorProfilePage() {
 
       {hireLink && <HireBand name={profile.displayName} href={hireLink} />}
     </>
-  );
-}
-
-/** Debajo de la cartela del evento: cuánto sale cada foto. */
-function EventPrice({ album }: { album: PublicAlbum }) {
-  if (album.priceCents === null || album.imageCount === 0) return null;
-  return (
-    <p className="mt-2 text-sm text-ink-soft">
-      <span className="font-semibold text-ink tabular-nums">
-        {formatPrice(album.priceCents, album.currency)}
-      </span>{' '}
-      por foto
-    </p>
   );
 }
 

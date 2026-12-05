@@ -42,17 +42,20 @@ function useCartQuote(items: readonly CartItem[]) {
 /**
  * El carrito flotante. Cerrado es una "isla" grafito abajo al centro con las miniaturas, la
  * cantidad y el total; al tocarla se expande (la misma pieza cambia de forma) en el panel con la
- * lista, los descuentos por cantidad y el pago con Mercado Pago. No aparece vacío ni con el visor
- * de fotos abierto.
+ * lista, los descuentos por cantidad y el pago con Mercado Pago. No aparece vacío, con el visor
+ * de fotos abierto ni en las páginas del pago.
  */
 export function CartIsland() {
   const items = useCart();
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
   const open = useCartPanelOpen();
   const reduced = useReducedMotion();
   const islandButton = useRef<HTMLButtonElement>(null);
   const viewerOpen = new URLSearchParams(search).has('foto');
-  const visible = items.length > 0 && !viewerOpen;
+  // En la pasarela y en el resultado del pago ya se está pagando esa selección: la isla taparía
+  // el detalle del pedido y ofrecería pagar de nuevo.
+  const paying = pathname.startsWith('/pagos/');
+  const visible = items.length > 0 && !viewerOpen && !paying;
   const expanded = open && visible;
 
   // Si el carrito se vacía con el panel abierto, se cierra (y no reaparece abierto después).

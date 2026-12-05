@@ -145,9 +145,15 @@ function AccountArea() {
  */
 function CartButton() {
   const items = useCart();
-  const { search } = useLocation();
-  // Con el visor abierto, la isla no está y el visor ya tiene sus botones de compra.
-  if (items.length === 0 || new URLSearchParams(search).has('foto')) return null;
+  const { pathname, search } = useLocation();
+  // Con el visor abierto, la isla no está y el visor ya tiene sus botones de compra. En las
+  // páginas del pago tampoco: esa selección ya se está pagando.
+  if (
+    items.length === 0 ||
+    new URLSearchParams(search).has('foto') ||
+    pathname.startsWith('/pagos/')
+  )
+    return null;
   const count = items.length;
   return (
     <button
