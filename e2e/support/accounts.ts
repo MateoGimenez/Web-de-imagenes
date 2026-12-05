@@ -15,7 +15,9 @@ export async function registerAndVerify(page: Page, email: string): Promise<void
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Contraseña').fill(PASSWORD);
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
-  await expect(page.getByText(/te enviamos un enlace/i)).toBeVisible();
+  // Registrar hashea la contraseña y manda el email antes de responder: con varias pruebas en
+  // paralelo puede tardar más que la espera por defecto.
+  await expect(page.getByText(/te enviamos un enlace/i)).toBeVisible({ timeout: 20_000 });
 
   await page.goto(await linkFromLatestEmail(email, '/verificar-email'));
   await expect(page.getByText(/email quedó confirmado/i)).toBeVisible();
@@ -29,13 +31,17 @@ export async function logIn(page: Page, email: string, password = PASSWORD): Pro
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Contraseña').fill(password);
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await expect(page).not.toHaveURL(/\/ingresar/);
+  // Verificar la contraseña es lento a propósito: con pruebas en paralelo tarda unos segundos.
+  await expect(page).not.toHaveURL(/\/ingresar/, { timeout: 20_000 });
 }
 
-/** Activa el perfil de fotógrafo desde "Mi cuenta". Devuelve el usuario público (handle). */
+/**
+ * Activa el perfil de fotógrafo desde la pestaña "Datos" de Mi cuenta (aparece porque las
+ * pruebas corren con CREATOR_SIGNUP=open). Devuelve el usuario público (handle).
+ */
 export async function becomeCreator(page: Page, name: string): Promise<string> {
   const handle = `e2e${randomUUID().replaceAll('-', '').slice(0, 10)}`;
-  await page.goto('/cuenta');
+  await page.goto('/cuenta?seccion=datos');
   await page.getByLabel('Nombre público').fill(name);
   await page.getByLabel('Usuario').fill(handle);
   await page.getByRole('button', { name: 'Activar perfil de fotógrafo' }).click();

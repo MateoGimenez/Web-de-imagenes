@@ -20,7 +20,12 @@ function runFixture(...args: string[]): void {
   execFileSync(
     process.execPath,
     [tsxCli, '--env-file-if-exists=../../.env', 'src/scripts/e2e-fixtures.ts', ...args],
-    { cwd: API_DIR, stdio: ['ignore', 'ignore', 'inherit'] },
+    {
+      cwd: API_DIR,
+      stdio: ['ignore', 'ignore', 'inherit'],
+      // Como el servidor de las pruebas: la pasarela de prueba, diga lo que diga el .env.
+      env: { ...process.env, PAYMENT_PROVIDER: 'mock' },
+    },
   );
 }
 
@@ -29,7 +34,7 @@ export function makeAdmin(email: string): void {
   runFixture('admin', email);
 }
 
-/** La pasarela de prueba avisa una devolución parcial de la última compra acreditada. */
-export function partialRefund(email: string, refundedCents: number): void {
-  runFixture('devolucion-parcial', email, String(refundedCents));
+/** La pasarela de prueba avisa la devolución total del último pedido pagado. */
+export function refundLastOrder(email: string): void {
+  runFixture('devolucion', email);
 }

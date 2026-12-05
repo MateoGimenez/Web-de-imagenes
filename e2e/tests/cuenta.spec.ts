@@ -15,7 +15,8 @@ test('Mi cuenta: cambiar la contraseña cierra las otras sesiones y se pueden ce
   const other = await otherContext.newPage();
   await logIn(other, email);
 
-  await page.goto('/cuenta');
+  // Contraseña y sesiones viven en la pestaña "Datos" de Mi cuenta.
+  await page.goto('/cuenta?seccion=datos');
   const sessions = page.getByRole('region', { name: 'Sesiones abiertas' });
   await expect(sessions.getByRole('listitem')).toHaveCount(2);
   await expect(sessions.getByText('Este dispositivo')).toBeVisible();
