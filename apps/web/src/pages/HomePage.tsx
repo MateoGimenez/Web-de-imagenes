@@ -22,6 +22,7 @@ import {
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Reveal, Uncover } from '../components/motion/Reveal';
+import { ScrollBlur } from '../components/motion/ScrollBlur';
 import { ButtonLink } from '../components/ui/Button';
 import { buttonClasses } from '../components/ui/button-styles';
 import { Container, SectionHeading } from '../components/ui/Layout';
@@ -32,11 +33,13 @@ import { AlbumCard } from '../features/albums/AlbumCard';
 import { formatEventDate } from '../features/albums/format';
 import { useAlbums } from '../features/albums/use-albums';
 import type { WallPrint } from '../features/home/GalleryWalk';
+import { HowToBuySteps } from '../features/home/HowToBuySteps';
 import { sortedTiers, tierLabel, tiersSentence } from '../features/site/discounts';
 import { imagesForSlot, photosForSlot, type ShownPhoto } from '../features/site/site-images';
 import { useSite, whatsappLink } from '../features/site/use-site';
 import { errorMessage } from '../lib/api-client';
-import { DURATION, EASE_OUT, IN_VIEW_ONCE, revealItem, stagger, useEntrance } from '../lib/motion';
+import { DURATION, EASE_OUT, revealItem, useEntrance } from '../lib/motion';
+import { useTheme } from '../lib/theme';
 
 // La sala 3D (three.js) se baja aparte y después del texto: no frena la primera pintura.
 const GalleryWalk = lazy(() => import('../features/home/GalleryWalk'));
@@ -122,6 +125,7 @@ function GalleryHero() {
   const siteImages = site.isError ? [] : site.data?.images;
   const prints = usePrints(albums, siteImages);
   const reduced = useReducedMotion() ?? false;
+  const theme = useTheme();
   const navigate = useNavigate();
   const track = useRef<HTMLElement>(null);
   const [focus, setFocus] = useState(0);
@@ -143,6 +147,7 @@ function GalleryHero() {
                 prints={prints}
                 progress={scrollYProgress}
                 reduced={reduced}
+                dark={theme === 'dark'}
                 onFocus={setFocus}
                 onSelect={(href) => void navigate(href)}
               />
@@ -152,32 +157,49 @@ function GalleryHero() {
         {/* Velo de pared detrás del texto: legible sobre cualquier copia. */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,var(--color-paper)_46%,transparent_62%)] lg:bg-[linear-gradient(90deg,var(--color-paper)_30%,oklch(0.966_0.002_250/0.6)_44%,transparent_60%)]"
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,var(--color-paper)_46%,transparent_62%)] lg:bg-[linear-gradient(90deg,var(--color-paper)_30%,color-mix(in_oklch,var(--color-paper)_60%,transparent)_44%,transparent_60%)]"
         />
         <Container className="pointer-events-none relative flex h-full flex-col justify-between py-8 sm:py-12">
           <HeroCopy />
-          <div className="flex items-end justify-between gap-6">
+          <m.div
+            initial={reduced ? false : { opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: DURATION.focal, ease: EASE_OUT, delay: 0.9 }}
+            className="flex items-end justify-between gap-6"
+          >
             {!reduced && <WalkHint progress={scrollYProgress} total={prints.length} />}
             {current && <FocusCartela print={current} index={focus} total={prints.length} />}
-          </div>
+          </m.div>
         </Container>
       </div>
     </section>
   );
 }
 
+/**
+ * La bajada, el buscador y el enlace entran en fila cuando el titular ya está subiendo (la
+ * entrada de la página puede pasar el tope de escalonado general: es una sola vez).
+ */
+const HERO_SEQUENCE = {
+  hidden: {},
+  visible: { transition: { delayChildren: (i: number) => 0.45 + i * 0.1 } },
+};
+
 function HeroCopy() {
   const initial = useEntrance();
   return (
     <m.div
-      variants={stagger(0.08, 0.1)}
+      variants={HERO_SEQUENCE}
       initial={initial}
       animate="visible"
       className="pointer-events-auto max-w-[34rem]"
     >
-      {/* El titular se pinta de entrada (LCP); entran después la bajada y el buscador. */}
+      {/*
+        El titular sube palabra por palabra desde detrás de un filo, como un vinilo que se pega en
+        la pared (solo transform: sigue opaco y cuenta como LCP). Después entran la bajada y el buscador.
+      */}
       <h1 id="muestra-titulo" className="text-[clamp(2.6rem,6vw,5.25rem)] display">
-        Cada evento, una muestra.
+        <RisingWords text="Cada evento, una muestra." />
       </h1>
       <m.p
         variants={revealItem}
@@ -196,6 +218,32 @@ function HeroCopy() {
         </Link>
       </m.p>
     </m.div>
+  );
+}
+
+/** Cada palabra sube desde abajo de su propia línea (máscara), escalonada. */
+function RisingWords({ text }: { text: string }) {
+  const initial = useEntrance();
+  const words = text.split(' ');
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>
+        {words.map((word, i) => (
+          <span key={i} className="inline-block overflow-hidden pb-[0.08em] align-bottom">
+            <m.span
+              className="inline-block"
+              initial={initial === false ? false : { y: '105%', rotate: 4 }}
+              animate={{ y: 0, rotate: 0 }}
+              transition={{ duration: 0.9, ease: EASE_OUT, delay: 0.1 + i * 0.08 }}
+            >
+              {word}
+            </m.span>
+            {i < words.length - 1 && '\u00a0'}
+          </span>
+        ))}
+      </span>
+    </>
   );
 }
 
@@ -331,7 +379,9 @@ function WalkHint({ progress, total }: { progress: MotionValue<number>; total: n
 
 /** Mientras baja three.js: la pared vacía, sin saltos de layout. */
 function WallFallback() {
-  return <div className="size-full bg-[linear-gradient(90deg,var(--color-paper),#e6e8eb)]" />;
+  return (
+    <div className="size-full bg-[linear-gradient(90deg,var(--color-paper),var(--color-paper-sunken))]" />
+  );
 }
 
 /** Sin WebGL (o si falla), la sala queda como pared lisa: el texto y la cartela siguen. */
@@ -359,7 +409,7 @@ function Events() {
   return (
     <section id="eventos" aria-labelledby="eventos-titulo" className="mt-24 scroll-mt-20 sm:mt-32">
       <Container className="space-y-12">
-        <Reveal>
+        <ScrollBlur blur={6}>
           <SectionHeading
             id="eventos-titulo"
             aside={
@@ -370,7 +420,7 @@ function Events() {
           >
             Eventos
           </SectionHeading>
-        </Reveal>
+        </ScrollBlur>
         {albums.isPending ? (
           <div aria-label="Cargando eventos" className="grid gap-x-10 gap-y-14 md:grid-cols-2">
             {Array.from({ length: 2 }, (_, i) => (
@@ -389,23 +439,32 @@ function Events() {
           <>
             {/* El más nuevo cuelga solo y más grande: el calendario es la profundidad. */}
             <div className="grid items-start gap-x-12 gap-y-14 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-              <AlbumCard album={first} feature priority />
+              {/* Cada pieza se enfoca con el scroll, escalonada: la obra principal primero. */}
+              <ScrollBlur>
+                <AlbumCard album={first} feature priority uncover={false} />
+              </ScrollBlur>
               <div className="flex flex-col gap-12">
-                <div className="max-w-sm space-y-4">
+                <ScrollBlur index={1} blur={6} className="max-w-sm space-y-4">
                   <p className="text-lg leading-relaxed text-ink-soft">
                     El último evento con fotos. Entrá, buscá tus fotos, sumalas al carrito y
                     llevátelas en calidad original.
                   </p>
                   <DiscountNote />
-                </div>
-                {second && <AlbumCard album={second} delay={0.12} />}
+                </ScrollBlur>
+                {second && (
+                  <ScrollBlur index={2}>
+                    <AlbumCard album={second} uncover={false} />
+                  </ScrollBlur>
+                )}
               </div>
             </div>
             {rest.length > 0 && (
               <ul className="grid gap-x-10 gap-y-16 sm:grid-cols-2 xl:grid-cols-3">
                 {rest.map((album, i) => (
                   <li key={album.id} className="min-w-0">
-                    <AlbumCard album={album} delay={(i % 3) * 0.08} />
+                    <ScrollBlur index={i % 3}>
+                      <AlbumCard album={album} uncover={false} />
+                    </ScrollBlur>
                   </li>
                 ))}
               </ul>
@@ -586,9 +645,8 @@ function useSteps() {
   ];
 }
 
-/** Texto de sala: los tres pasos en orden (el número importa), como vinilo sobre la pared. */
+/** Texto de sala: los tres pasos en orden (el número importa), unidos por la línea del recorrido. */
 function HowToBuy() {
-  const initial = useEntrance();
   const steps = useSteps();
   return (
     <section
@@ -600,24 +658,7 @@ function HowToBuy() {
         <Reveal>
           <SectionHeading id="como-comprar-titulo">Cómo comprar</SectionHeading>
         </Reveal>
-        <ol className="mt-12 grid gap-12 md:grid-cols-3 md:gap-10">
-          {steps.map((step, i) => (
-            <m.li
-              key={step.title}
-              initial={initial}
-              whileInView="visible"
-              viewport={IN_VIEW_ONCE}
-              variants={revealItem}
-              transition={{ delay: i * 0.08 }}
-            >
-              <span className="block text-[4.5rem] leading-none font-[250] text-ink-muted tabular-nums">
-                {i + 1}
-              </span>
-              <h3 className="mt-4 text-xl font-semibold">{step.title}</h3>
-              <p className="mt-2 max-w-sm leading-relaxed text-ink-soft">{step.text}</p>
-            </m.li>
-          ))}
-        </ol>
+        <HowToBuySteps steps={steps} />
       </Container>
     </section>
   );
