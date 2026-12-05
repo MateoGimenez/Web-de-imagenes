@@ -596,7 +596,7 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 - Tamaño máximo de subida (`MAX_UPLOAD_MB`).
 - Vista previa de pago con marca de agua o desenfocada (`PREVIEW_STYLE`).
 - Nombre de la plataforma: hoy "Tribuna" de ejemplo, se cambia con `VITE_BRAND_NAME` en el `.env`.
-- Diseño "La Muestra" (ver `apps/web/DESIGN.md`): solo modo claro (el visor es oscuro).
+- Diseño "La Muestra" (ver `apps/web/DESIGN.md`): tema claro y oscuro (sigue al sistema; se cambia con el botón del encabezado). Falta pasar el tema oscuro a DESIGN.md.
 - Proveedor de emails en producción (Resend, Amazon SES, etc.): solo hace falta configurar SMTP.
 - Si al **suspender** a un fotógrafo los compradores pierden el acceso a sus fotos (hoy sí).
 - Dónde se aloja (servidor propio con Docker o una plataforma) y el dominio definitivo.
@@ -612,5 +612,4 @@ Además de la validación en la API, Postgres rechaza estados inválidos
 ## Pendientes técnicos
 
 - CDN: avatares y portadas siguen con URLs firmadas (podrían ir al CDN, son públicas).
-- El job `publish` del CI todavía no corrió: la rama `main` no existe (hoy se trabaja en otra
-  rama). Va a correr con el primer push a `main` o el primer tag `v*`.
+- El job `publish` del CI corre con cada push a `main` (el primero fue el 2026-12-05) y con los tags `v*`.
