@@ -92,7 +92,7 @@ function ImagePicker({
         {upload.isPending && (
           <span
             role="status"
-            className="absolute inset-0 grid place-items-center bg-ink/60 font-semibold text-paper"
+            className="absolute inset-0 grid place-items-center bg-night/60 font-semibold text-snow"
           >
             Subiendo…
           </span>

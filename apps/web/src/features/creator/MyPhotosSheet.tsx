@@ -133,7 +133,7 @@ function SheetRow({
             <span className="font-semibold text-danger">Sin precio: no se puede comprar</span>
           ) : (
             <span>
-              <span className="inline-flex h-6 items-center border border-line bg-ticket px-2 text-xs font-semibold text-night tabular-nums">
+              <span className="inline-flex h-6 items-center border border-line bg-ticket px-2 text-xs font-semibold text-ink tabular-nums">
                 {price(image.priceCents)}
               </span>{' '}
               {image.customPriceCents === null ? 'del evento' : 'precio propio'}

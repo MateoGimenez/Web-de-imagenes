@@ -39,6 +39,8 @@
   /* Negro de sala oscura (visor) y texto sobre cartela. */
   --color-night: oklch(0.15 0.004 250);
   --color-night-soft: oklch(0.24 0.004 250);
+  /* Texto sobre superficies siempre oscuras (visor, isla del carrito, fotos): no cambia con el tema. */
+  --color-snow: oklch(0.966 0.002 250);
 
   /* El punto rojo de "vendida": el único rojo, con un solo significado (ya la tenés). */
   --color-sold: oklch(0.56 0.21 27);
@@ -56,6 +58,7 @@
   --animate-toast-in: toast-in 220ms var(--ease-out-expo);
   --animate-stub-tear: stub-tear 360ms var(--ease-out-expo) forwards;
   --animate-stamp-in: stamp-in 420ms var(--ease-out-expo) both;
+  --animate-lights-on: lights-on 1400ms var(--ease-out-expo) both;
 
   @keyframes toast-in {
     from {
@@ -68,6 +71,14 @@
     to {
       transform: translateY(-10px);
       opacity: 0;
+    }
+  }
+  /* Se encienden las luces de la sala: la escena aparece desde la penumbra y se acerca. */
+  @keyframes lights-on {
+    from {
+      opacity: 0;
+      transform: scale(1.06);
+      filter: brightness(0.4);
     }
   }
   /* El punto rojo de vendida se pega en la cartela. */
@@ -114,12 +125,51 @@
     scrollbar-color: var(--color-ink-muted) var(--color-paper-sunken);
     accent-color: var(--color-ink);
     color-scheme: light;
+    /* El cambio de tema funde los colores (las vistas que no soportan View Transitions). */
+    transition:
+      background-color 240ms var(--ease-out-expo),
+      color 240ms var(--ease-out-expo);
     /* El encabezado fijo (64 px + filete) no tapa lo que recibe el foco ni los anclas. */
     scroll-padding-top: 5rem;
   }
 
   body {
     min-height: 100dvh;
+  }
+
+  /*
+   * Tema oscuro: la sala de noche. Pared grafito, copias apenas más claras, tinta blanca.
+   * Se activa con data-theme="dark" en <html> (lo pone /theme-init.js antes de pintar, según la
+   * elección guardada o la del sistema). `night` y `snow` no cambian: son las superficies que ya
+   * son oscuras siempre (visor, fondo de los modales) y su texto.
+   */
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-paper: oklch(0.175 0.004 250);
+    --color-paper-raised: oklch(0.225 0.004 250);
+    --color-paper-sunken: oklch(0.14 0.004 250);
+    --color-ink: oklch(0.95 0.003 250);
+    --color-ink-soft: oklch(0.8 0.004 250);
+    --color-ink-muted: oklch(0.68 0.004 250);
+    --color-rule: oklch(0.28 0.004 250);
+    --color-line: oklch(0.38 0.004 250);
+    --color-club: oklch(0.95 0.003 250);
+    --color-club-deep: oklch(1 0 0);
+    --color-club-soft: oklch(0.28 0.004 250);
+    --color-club-ink: oklch(0.32 0.004 250);
+    --color-neon: oklch(0.95 0.003 250);
+    --color-neon-deep: oklch(1 0 0);
+    --color-ticket: oklch(0.25 0.004 250);
+    --color-ticket-deep: oklch(0.2 0.004 250);
+    --color-night: oklch(0.11 0.004 250);
+    --color-night-soft: oklch(0.2 0.004 250);
+    --color-sold: oklch(0.65 0.2 27);
+    --color-danger: oklch(0.72 0.15 35);
+    --color-danger-soft: oklch(0.27 0.05 35);
+    --color-ok: oklch(0.76 0.12 155);
+    --color-ok-soft: oklch(0.26 0.04 155);
+    --wall-glow: oklch(0.32 0.004 250 / 0.7);
+    --wall-floor: oklch(0.15 0.004 250);
   }
 
   ::selection {
@@ -167,8 +217,12 @@
  */
 @utility bg-wall {
   background:
-    radial-gradient(70rem 26rem at 50% -14%, oklch(1 0 0 / 0.95), transparent 72%),
-    linear-gradient(180deg, var(--color-paper) 0%, oklch(0.948 0.003 250) 100%);
+    radial-gradient(
+      70rem 26rem at 50% -14%,
+      var(--wall-glow, oklch(1 0 0 / 0.95)),
+      transparent 72%
+    ),
+    linear-gradient(180deg, var(--color-paper) 0%, var(--wall-floor, oklch(0.948 0.003 250)) 100%);
 }
 /*
  * Al imprimir no hay scroll que dispare las apariciones: todo lo que todavía no entró en pantalla
@@ -180,6 +234,27 @@
   }
   [style*='transform'] {
     transform: none !important;
+  }
+}
+
+/*
+ * Cambio de tema con View Transitions: la sala nueva se abre en círculo desde el botón
+ * (--theme-x / --theme-y los fija lib/theme.ts). Sin soporte, cambia directo con el fundido de arriba.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: theme-reveal 620ms var(--ease-out-expo);
+}
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--theme-x, 50%) var(--theme-y, 0%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--theme-x, 50%) var(--theme-y, 0%));
   }
 }
 

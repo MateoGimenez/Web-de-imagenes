@@ -1,5 +1,5 @@
-import { ArrowUpRight, ShoppingBag } from 'lucide-react';
-import { m, useMotionValueEvent, useScroll } from 'motion/react';
+import { ArrowUpRight, Moon, ShoppingBag, Sun } from 'lucide-react';
+import { AnimatePresence, m, useMotionValueEvent, useScroll } from 'motion/react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { ScrollProgress } from '../components/motion/ScrollProgress';
@@ -9,7 +9,8 @@ import { BRAND_NAME } from '../config/brand';
 import { useMe } from '../features/auth/use-auth';
 import { useSite, whatsappLink } from '../features/site/use-site';
 import { WhatsAppButton } from '../features/site/WhatsAppButton';
-import { DURATION, pageEnter, transition, useEntrance } from '../lib/motion';
+import { DURATION, EASE_OUT, pageEnter, transition, useEntrance } from '../lib/motion';
+import { setTheme, useTheme } from '../lib/theme';
 import { CartIsland } from '../features/cart/CartIsland';
 import { cartPanel, useCart } from '../features/cart/cart-store';
 import { UserMenu } from './UserMenu';
@@ -86,17 +87,24 @@ function Masthead() {
           </Link>
         </m.span>
         <nav aria-label="Principal" className="hidden items-center gap-6 md:flex">
-          {NAV.map((item) => (
-            <NavLink
+          {NAV.map((item, i) => (
+            <m.span
               key={item.to}
-              to={item.to}
-              className="text-sm font-semibold text-ink-soft decoration-1 underline-offset-[6px] hover:text-ink hover:underline"
+              initial={entering === false ? false : { opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={transition(DURATION.slow, 0.15 + i * 0.06)}
             >
-              {item.label}
-            </NavLink>
+              <NavLink
+                to={item.to}
+                className="text-sm font-semibold text-ink-soft decoration-1 underline-offset-[6px] hover:text-ink hover:underline"
+              >
+                {item.label}
+              </NavLink>
+            </m.span>
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <ThemeToggle />
           <CartButton />
           <AccountArea />
         </div>
@@ -137,6 +145,45 @@ function AccountArea() {
   }
 
   return <UserMenu user={user} />;
+}
+
+/**
+ * Luz de sala: alterna el tema claro y el oscuro. El ícono muestra el tema al que se pasa
+ * (luna en el claro, sol en el oscuro) y gira al cambiar.
+ */
+function ThemeToggle() {
+  const theme = useTheme();
+  const next = theme === 'dark' ? 'light' : 'dark';
+  const label = next === 'dark' ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro';
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={(event) => {
+        const box = event.currentTarget.getBoundingClientRect();
+        setTheme(next, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
+      }}
+      className="relative grid size-10 place-items-center overflow-hidden text-ink hover:bg-paper-sunken"
+    >
+      <AnimatePresence initial={false} mode="popLayout">
+        <m.span
+          key={theme}
+          initial={{ rotate: -90, scale: 0.4, opacity: 0 }}
+          animate={{ rotate: 0, scale: 1, opacity: 1 }}
+          exit={{ rotate: 90, scale: 0.4, opacity: 0 }}
+          transition={{ duration: DURATION.slow, ease: EASE_OUT }}
+          className="grid place-items-center"
+        >
+          {theme === 'dark' ? (
+            <Sun aria-hidden className="size-5" />
+          ) : (
+            <Moon aria-hidden className="size-5" />
+          )}
+        </m.span>
+      </AnimatePresence>
+    </button>
+  );
 }
 
 /**

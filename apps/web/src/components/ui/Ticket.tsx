@@ -28,7 +28,7 @@ export function PriceTicket({
   const price = usePriceFormatter();
   return (
     <span
-      className={`inline-flex shrink-0 items-center border border-line bg-ticket font-semibold whitespace-nowrap text-night tabular-nums shadow-[0_1px_2px_oklch(0_0_0/0.06)] ${CARTELA[size]} ${tearing ? 'animate-stub-tear' : ''}`}
+      className={`inline-flex shrink-0 items-center border border-line bg-ticket font-semibold whitespace-nowrap text-ink tabular-nums shadow-[0_1px_2px_oklch(0_0_0/0.06)] ${CARTELA[size]} ${tearing ? 'animate-stub-tear' : ''}`}
     >
       {price(cents)}
     </span>
@@ -51,9 +51,9 @@ export function Stamp({
   size?: Size;
 }) {
   const tones = {
-    club: 'border-line bg-ticket text-night',
+    club: 'border-line bg-ticket text-ink',
     ink: 'border-line bg-ticket text-ink-soft',
-    light: 'border-paper/40 bg-night/60 text-paper',
+    light: 'border-snow/40 bg-night/60 text-snow',
   } as const;
   return (
     <span
@@ -101,7 +101,7 @@ export function AccessMark({
     case 'free':
       return (
         <span
-          className={`inline-flex shrink-0 items-center border font-semibold whitespace-nowrap ${onDark ? 'border-paper/40 text-paper' : 'border-line bg-ticket text-ink-soft'} ${CARTELA[size]}`}
+          className={`inline-flex shrink-0 items-center border font-semibold whitespace-nowrap ${onDark ? 'border-snow/40 text-snow' : 'border-line bg-ticket text-ink-soft'} ${CARTELA[size]}`}
         >
           Gratis
         </span>

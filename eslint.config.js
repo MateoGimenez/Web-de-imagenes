@@ -13,6 +13,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/node_modules/**',
       'apps/api/src/generated/**',
+      // Scripts del navegador servidos tal cual (sin bundler ni tipos).
+      'apps/web/public/**',
       'e2e/test-results/**',
       'e2e/playwright-report/**',
     ],

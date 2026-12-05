@@ -123,7 +123,7 @@ export function CartIsland() {
               }
               style={{ borderRadius: expanded ? 4 : 2 }}
               className={`pointer-events-auto overflow-hidden shadow-[0_24px_60px_-24px_oklch(0_0_0/0.65)] ${
-                expanded ? 'w-[min(100%,44rem)] text-ink ring-1 ring-line' : 'w-auto text-paper'
+                expanded ? 'w-[min(100%,44rem)] text-ink ring-1 ring-line' : 'w-auto text-snow'
               }`}
             >
               {expanded ? (
@@ -189,7 +189,7 @@ function IslandSummary({
         >
           {photos(items.length)}
           {quote.discountPercent > 0 && (
-            <span className="bg-paper px-1.5 text-xs leading-5 font-bold text-night tabular-nums">
+            <span className="bg-snow px-1.5 text-xs leading-5 font-bold text-night tabular-nums">
               −{quote.discountPercent}%
             </span>
           )}
@@ -198,7 +198,7 @@ function IslandSummary({
           {price(quote.totalCents)}
         </span>
       </span>
-      <span className="ml-auto flex items-center gap-1.5 border-l border-paper/20 pl-4 text-sm font-semibold whitespace-nowrap sm:pl-5">
+      <span className="ml-auto flex items-center gap-1.5 border-l border-snow/20 pl-4 text-sm font-semibold whitespace-nowrap sm:pl-5">
         <span className="max-sm:sr-only">Ver carrito</span>
         <ChevronUp aria-hidden className="size-5" />
       </span>

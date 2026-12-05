@@ -137,7 +137,7 @@ function ImageRow({ image, onModerate }: { image: AdminImage; onModerate: () => 
             />
           )}
           {image.isPaid ? (
-            <span className="inline-flex h-6 items-center border border-line bg-ticket px-2 text-xs font-semibold text-night tabular-nums">
+            <span className="inline-flex h-6 items-center border border-line bg-ticket px-2 text-xs font-semibold text-ink tabular-nums">
               {image.priceCents === null ? 'Sin precio' : price(image.priceCents)}
             </span>
           ) : (

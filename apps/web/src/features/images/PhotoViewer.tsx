@@ -100,19 +100,19 @@ export function PhotoViewer({
         if (event.key === 'ArrowRight') go(1);
         if (event.key === 'ArrowLeft') go(-1);
       }}
-      className="m-0 h-dvh max-h-none w-screen max-w-none bg-night p-0 text-paper backdrop:bg-night"
+      className="m-0 h-dvh max-h-none w-screen max-w-none bg-night p-0 text-snow backdrop:bg-night"
     >
       {current && (
         <div className="flex h-full flex-col">
           <header className="flex items-center gap-4 border-b border-night-soft px-4 py-2 sm:px-6">
             {current.number !== null && (
               <p className="shrink-0 text-2xl numeral sm:text-3xl">
-                <span className="mr-1 align-top text-sm text-club-ink">Nº</span>
+                <span className="mr-1 align-top text-sm text-snow/75">Nº</span>
                 {formatPhotoNumber(current.number)}
                 {total !== undefined && (
                   <>
                     {' '}
-                    <span className="ml-1 text-sm font-medium text-club-ink">de {total}</span>
+                    <span className="ml-1 text-sm font-medium text-snow/75">de {total}</span>
                   </>
                 )}
               </p>
@@ -124,7 +124,7 @@ export function PhotoViewer({
               {showCreator && (
                 <Link
                   to={`/c/${current.image.creatorHandle}`}
-                  className="text-sm text-club-ink hover:underline"
+                  className="text-sm text-snow/75 hover:underline"
                 >
                   @{current.image.creatorHandle}
                 </Link>
@@ -186,7 +186,7 @@ function NavButton({
       type="button"
       onClick={disabled ? undefined : onClick}
       aria-disabled={disabled || undefined}
-      className={`absolute top-1/2 ${side === 'left' ? 'left-2 sm:left-4' : 'right-2 sm:right-4'} grid size-12 -translate-y-1/2 place-items-center bg-night/70 text-paper transition-opacity hover:bg-paper hover:text-night aria-disabled:cursor-default aria-disabled:opacity-25 aria-disabled:hover:bg-night/70 aria-disabled:hover:text-paper`}
+      className={`absolute top-1/2 ${side === 'left' ? 'left-2 sm:left-4' : 'right-2 sm:right-4'} grid size-12 -translate-y-1/2 place-items-center bg-night/70 text-snow transition-opacity hover:bg-snow hover:text-night aria-disabled:cursor-default aria-disabled:opacity-25 aria-disabled:hover:bg-night/70 aria-disabled:hover:text-snow`}
     >
       <Icon aria-hidden className="size-7" />
       <span className="sr-only">{side === 'left' ? 'Foto anterior' : 'Foto siguiente'}</span>

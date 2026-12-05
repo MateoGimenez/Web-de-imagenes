@@ -36,13 +36,43 @@ const LOOK_AHEAD = 2.4;
 const PRINT_MAX_W = 1.9;
 const PRINT_MAX_H = 1.3;
 const MAT = 0.09;
+/** Cuánto camina la cámara al entrar a la página (desde atrás del corredor). */
+const ENTRANCE_DISTANCE = 4.5;
 
-/** Colores de la sala (three no lee variables CSS): pared, cemento, grafito del riel. */
-const WALL = new Color('#e6e8eb');
-const FLOOR = new Color('#c9ccd0');
-const CEILING = new Color('#f2f3f5');
-const RAIL = new Color('#2a2c2f');
-const FRAME = new Color('#fbfbfa');
+/**
+ * Colores de la sala (three no lee variables CSS): pared, cemento, grafito del riel. De noche
+ * (tema oscuro) la sala queda en penumbra y los marcos blancos y el charco de luz resaltan.
+ */
+interface Palette {
+  wall: Color;
+  far: Color;
+  floor: Color;
+  skirting: Color;
+  ceiling: Color;
+  rail: Color;
+  frame: Color;
+  empty: Color;
+}
+const DAY: Palette = {
+  wall: new Color('#e6e8eb'),
+  far: new Color('#d9dce0'),
+  floor: new Color('#c9ccd0'),
+  skirting: new Color('#bcc0c5'),
+  ceiling: new Color('#f2f3f5'),
+  rail: new Color('#2a2c2f'),
+  frame: new Color('#fbfbfa'),
+  empty: new Color('#cdd0d4'),
+};
+const NIGHT: Palette = {
+  wall: new Color('#1e2023'),
+  far: new Color('#17191b'),
+  floor: new Color('#121315'),
+  skirting: new Color('#2b2d30'),
+  ceiling: new Color('#1a1c1e'),
+  rail: new Color('#08090a'),
+  frame: new Color('#ecedef'),
+  empty: new Color('#33363a'),
+};
 
 /**
  * La galería del inicio: un corredor blanco con las copias de los eventos colgadas. Con el
@@ -54,15 +84,18 @@ export default function GalleryWalk({
   prints,
   progress,
   reduced,
+  dark = false,
   onFocus,
   onSelect,
 }: {
   prints: WallPrint[];
   progress: MotionValue<number>;
   reduced: boolean;
+  dark?: boolean;
   onFocus: (index: number) => void;
   onSelect: (href: string) => void;
 }) {
+  const palette = dark ? NIGHT : DAY;
   const wrapper = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
 
@@ -79,18 +112,25 @@ export default function GalleryWalk({
   }, []);
 
   return (
-    <div ref={wrapper} aria-hidden className="size-full">
+    // Al entrar se encienden las luces de la sala (CSS: lights-on) y la cámara llega caminando
+    // desde atrás del corredor (Walker la amortigua hasta START_Z).
+    <div ref={wrapper} aria-hidden className="size-full motion-safe:animate-lights-on">
       <Canvas
         dpr={[1, 1.75]}
-        camera={{ position: [0, EYE_Y, START_Z], fov: 50, near: 0.1, far: 60 }}
+        camera={{
+          position: [0, EYE_Y, reduced ? START_Z : START_Z + ENTRANCE_DISTANCE],
+          fov: 50,
+          near: 0.1,
+          far: 60,
+        }}
         frameloop={visible && !reduced ? 'always' : 'demand'}
         gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
       >
-        <color attach="background" args={[WALL]} />
-        <fog attach="fog" args={[WALL, 9, 26]} />
-        <Room length={prints.length * SPACING + 10} />
+        <color attach="background" args={[palette.wall]} />
+        <fog attach="fog" args={[palette.wall, 9, 26]} />
+        <Room length={prints.length * SPACING + 10} palette={palette} />
         {prints.map((print, i) => (
-          <Print key={print.key} print={print} index={i} onSelect={onSelect} />
+          <Print key={print.key} print={print} index={i} palette={palette} onSelect={onSelect} />
         ))}
         <Walker count={prints.length} progress={progress} reduced={reduced} onFocus={onFocus} />
       </Canvas>
@@ -99,37 +139,37 @@ export default function GalleryWalk({
 }
 
 /** Pared, piso, techo y el riel de luces que acompaña las copias. */
-function Room({ length }: { length: number }) {
+function Room({ length, palette }: { length: number; palette: Palette }) {
   const midZ = START_Z - length / 2 + 4;
   return (
     <group>
       {/* Pared de las copias (mira hacia el corredor). */}
       <mesh position={[WALL_X, 2, midZ]} rotation={[0, -Math.PI / 2, 0]}>
         <planeGeometry args={[length, 4]} />
-        <meshBasicMaterial color={WALL} />
+        <meshBasicMaterial color={palette.wall} />
       </mesh>
       {/* Pared de enfrente, más lejos y más oscura: da profundidad sin competir. */}
       <mesh position={[-3.4, 2, midZ]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[length, 4]} />
-        <meshBasicMaterial color={new Color('#d9dce0')} />
+        <meshBasicMaterial color={palette.far} />
       </mesh>
       <mesh position={[0, 0, midZ]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[12, length]} />
-        <meshBasicMaterial color={FLOOR} />
+        <meshBasicMaterial color={palette.floor} />
       </mesh>
       {/* Zócalo: una línea gris donde la pared toca el piso. */}
       <mesh position={[WALL_X - 0.01, 0.05, midZ]} rotation={[0, -Math.PI / 2, 0]}>
         <planeGeometry args={[length, 0.1]} />
-        <meshBasicMaterial color={new Color('#bcc0c5')} />
+        <meshBasicMaterial color={palette.skirting} />
       </mesh>
       <mesh position={[0, 3.6, midZ]} rotation={[Math.PI / 2, 0, 0]}>
         <planeGeometry args={[12, length]} />
-        <meshBasicMaterial color={CEILING} />
+        <meshBasicMaterial color={palette.ceiling} />
       </mesh>
       {/* Riel de luces. */}
       <mesh position={[WALL_X - 1.1, 3.5, midZ]}>
         <boxGeometry args={[0.05, 0.05, length]} />
-        <meshBasicMaterial color={RAIL} />
+        <meshBasicMaterial color={palette.rail} />
       </mesh>
     </group>
   );
@@ -235,10 +275,12 @@ const frameBox = new BoxGeometry(1, 1, 1);
 function Print({
   print,
   index,
+  palette,
   onSelect,
 }: {
   print: WallPrint;
   index: number;
+  palette: Palette;
   onSelect: (href: string) => void;
 }) {
   const texture = usePrintTexture(print.url);
@@ -307,13 +349,13 @@ function Print({
         }}
       >
         <mesh geometry={frameBox} scale={[w + MAT * 2, h + MAT * 2, 0.035]}>
-          <meshBasicMaterial color={FRAME} />
+          <meshBasicMaterial color={palette.frame} />
         </mesh>
         <mesh ref={photo} geometry={unitPlane} position={[0, 0, 0.019]} scale={[w, h, 1]}>
           {texture ? (
             <meshBasicMaterial map={texture} toneMapped={false} />
           ) : (
-            <meshBasicMaterial color={new Color('#cdd0d4')} />
+            <meshBasicMaterial color={palette.empty} />
           )}
         </mesh>
       </group>
