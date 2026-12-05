@@ -140,15 +140,20 @@ function UploadForm({
   const toast = useToast();
   const price = usePriceFormatter();
   const albums = useMyAlbums().data?.items ?? [];
-  const [albumId, setAlbumId] = useState(() =>
-    albums.some((a) => a.id === lastAlbumId) ? lastAlbumId : (albums[0]?.id ?? ''),
-  );
+  // Lo que eligió la persona, o null mientras no tocó el campo. El valor de entrada se calcula
+  // en cada render: si la foto se elige antes de que carguen los eventos, igual toma el evento
+  // (y su precio) apenas llegan, en vez de quedar en "Sin evento".
+  const [chosenAlbumId, setAlbumId] = useState<string | null>(null);
+  const albumId =
+    chosenAlbumId ??
+    (albums.some((a) => a.id === lastAlbumId) ? lastAlbumId : (albums[0]?.id ?? ''));
   const album = albums.find((a) => a.id === albumId);
   const eventPrice = album?.priceCents ?? null;
   // De entrada: si el evento tiene precio, la foto se vende a ese precio (lo más común).
-  const [choice, setChoice] = useState<Pricing>(() =>
-    eventPrice === null ? lastPricing : lastPricing === 'free' ? 'free' : 'event',
-  );
+  const [chosenPricing, setChoice] = useState<Pricing | null>(null);
+  const choice: Pricing =
+    chosenPricing ??
+    (eventPrice === null ? lastPricing : lastPricing === 'free' ? 'free' : 'event');
   // Si cambia a un evento sin precio, "del evento" no existe: pasa a precio propio.
   const pricing: Pricing = choice === 'event' && eventPrice === null ? 'custom' : choice;
   const pricingOptions = [
