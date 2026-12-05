@@ -597,6 +597,8 @@ Ya decididas (2026-12-05):
 - Al **suspender** a un fotógrafo, sus compradores **no pierden** las fotos que pagaron (siguen en
   Mis fotos, con el original); para el resto, su perfil y sus fotos dejan de existir.
 - Rate limits por IP: quedan como están (5 registros por hora por IP).
+- Seguimiento de errores con **Sentry** (plan gratis). La API y la web ya lo soportan: solo falta
+  el DSN.
 
 Pendientes:
 
@@ -606,8 +608,8 @@ Pendientes:
 - Diseño "La Muestra" (ver `apps/web/DESIGN.md`): tema claro y oscuro (sigue al sistema; se cambia con el botón del encabezado). Falta pasar el tema oscuro a DESIGN.md.
 - Proveedor de emails en producción (Resend, Amazon SES, etc.): solo hace falta configurar SMTP.
 - Dónde se aloja (servidor propio con Docker o una plataforma) y el dominio definitivo.
-- Servicio de seguimiento de errores: Sentry (hay plan gratis) o GlitchTip alojado por uno mismo;
-  y quién recibe las alertas (de errores, de la web caída y de las copias que fallan).
+- Sentry: crear la cuenta (plan gratis), cargar su `SENTRY_DSN` en `.env.production` y elegir
+  quién recibe las alertas (de errores, de la web caída y de las copias que fallan).
 - Cuántos días se guardan las copias de la base (hoy 7 en el servidor y 30 en el bucket).
 - CDN de vistas previas: si se usa, con qué dominio y cuánto tiempo puede guardar cada copia
   (`CDN_PREVIEWS_MAX_AGE_SECONDS`, hoy 1 h: es lo que tarda en dejar de verse una foto retirada
